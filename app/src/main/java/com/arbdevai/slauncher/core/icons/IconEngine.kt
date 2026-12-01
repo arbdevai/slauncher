@@ -2,6 +2,7 @@ package com.arbdevai.slauncher.core.icons
 
 import android.content.ComponentName
 import android.graphics.Bitmap
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Informasi satu icon pack yang terinstal.
@@ -23,6 +24,13 @@ data class IconPackInfo(
  * Tidak ada jalur di UI yang menampilkan ikon mentah dari PackageManager.
  */
 interface IconEngine {
+
+    /**
+     * Menghitung setiap pembatalan cache ikon. Naik saat icon pack diganti
+     * atau cache dibatalkan; UI memakai nilai ini sebagai kunci muat ulang
+     * ikon agar pergantian pack langsung terlihat tanpa restart aplikasi.
+     */
+    val iconGeneration: StateFlow<Long>
 
     /**
      * Memuat ikon aplikasi yang sudah dinormalisasi ke plate squircle.

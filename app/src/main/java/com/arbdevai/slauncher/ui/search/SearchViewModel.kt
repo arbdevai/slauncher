@@ -6,12 +6,15 @@ import androidx.lifecycle.viewModelScope
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.model.ShortcutInfo
 import com.arbdevai.slauncher.data.repository.AppRepository
+import com.arbdevai.slauncher.data.repository.LauncherDataRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -25,18 +28,29 @@ data class SearchUiState(
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
-    private val appRepository: AppRepository
+    private val appRepository: AppRepository,
+    private val launcherDataRepository: LauncherDataRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
+
+    private val hiddenPackages: StateFlow<Set<String>> =
+        launcherDataRepository.hiddenPackages.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptySet()
+        )
 
     fun setQuery(query: String) {
         viewModelScope.launch {
             val results = if (query.isBlank()) {
                 emptyList()
             } else {
-                appRepository.search(query)
+                val hidden = hiddenPackages.value
+                appRepository.search(query).filter { app ->
+                    app.packageName !in hidden
+                }
             }
             val firstShortcuts = if (results.isNotEmpty()) {
                 withContext(Dispatchers.Default) {

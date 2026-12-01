@@ -45,6 +45,19 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Admin perangkat untuk kunci layar dengan ketuk dua kali di Home. -->
+        <receiver
+            android:name=".core.device.SlauncherDeviceAdminReceiver"
+            android:exported="false"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
     </application>
 
 </manifest>

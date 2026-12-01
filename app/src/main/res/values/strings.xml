@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Slauncher</string>
+    <string name="device_admin_label">Slauncher</string>
+    <string name="device_admin_description">Mengizinkan Slauncher mengunci layar saat Home diketuk dua kali.</string>
 </resources>

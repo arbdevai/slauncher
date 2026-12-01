@@ -14,6 +14,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
@@ -52,6 +55,9 @@ class IconEngineImpl @Inject constructor(
 
     /** Naik setiap kali cache dibatalkan; dipakai untuk menolak cache hit basi. */
     private val generation = AtomicLong(0L)
+
+    private val _iconGeneration = MutableStateFlow(0L)
+    override val iconGeneration: StateFlow<Long> = _iconGeneration.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -94,7 +100,7 @@ class IconEngineImpl @Inject constructor(
     }
 
     override fun invalidateAll() {
-        generation.incrementAndGet()
+        _iconGeneration.value = generation.incrementAndGet()
         scope.launch { iconCache.clear() }
     }
 

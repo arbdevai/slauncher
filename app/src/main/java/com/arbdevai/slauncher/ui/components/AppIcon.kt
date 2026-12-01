@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -24,9 +25,11 @@ import android.content.ComponentName
 /**
  * Menampilkan ikon aplikasi yang sudah dinormalisasi oleh IconEngine.
  *
- * Bitmap dimuat sekali per kombinasi aplikasi, versionCode, dan ukuran
- * render. Selama loading atau bila pemuatan gagal, yang tampil adalah
- * plate squircle solid netral (placeholder, bukan spinner) dengan ukuran
+ * Bitmap dimuat sekali per kombinasi aplikasi, versionCode, ukuran
+ * render, dan generasi cache ikon (naik saat icon pack diganti),
+ * sehingga pergantian pack langsung me-render ulang semua ikon.
+ * Selama loading atau bila pemuatan gagal, yang tampil adalah plate
+ * squircle solid netral (placeholder, bukan spinner) dengan ukuran
  * yang sama, sehingga layout tidak bergeser.
  *
  * Bitmap sudah berasal dari cache disk IconEngine sendiri, jadi composable
@@ -50,7 +53,15 @@ fun AppIcon(
         ).iconEngine()
     }
     val sizePx = (size.value * density).toInt().coerceAtLeast(1)
-    val bitmap by produceState<ImageBitmap?>(null, packageName, componentName, versionCode, sizePx) {
+    val iconGeneration by iconEngine.iconGeneration.collectAsStateWithLifecycle()
+    val bitmap by produceState<ImageBitmap?>(
+        null,
+        packageName,
+        componentName,
+        versionCode,
+        sizePx,
+        iconGeneration
+    ) {
         value = try {
             iconEngine.loadIcon(packageName, componentName, versionCode, sizePx)
                 .asImageBitmap()

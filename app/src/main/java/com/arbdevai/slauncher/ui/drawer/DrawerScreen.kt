@@ -40,6 +40,7 @@ import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.ui.components.AppIcon
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
 import com.arbdevai.slauncher.ui.components.SkeletonBox
+import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
 
 /**
  * App drawer: daftar semua aplikasi terinstal, diurutkan alfabetis.
@@ -52,8 +53,10 @@ fun DrawerScreen(
     onOpenSettings: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var menuApp by remember { mutableStateOf<AppInfo?>(null) }
+    var addToFolderApp by remember { mutableStateOf<AppInfo?>(null) }
 
     Scaffold(
         topBar = {
@@ -98,7 +101,7 @@ fun DrawerScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                items(uiState.apps, key = { it.packageName }) { app ->
+                items(uiState.apps, key = { app -> app.packageName }) { app ->
                     Box {
                         DrawerRow(
                             app = app,
@@ -115,12 +118,25 @@ fun DrawerScreen(
                             onDismiss = { menuApp = null },
                             onLaunch = { viewModel.launch(context, app) },
                             onAppInfo = { viewModel.openAppInfo(context, app) },
-                            onUninstall = { viewModel.uninstall(context, app) }
+                            onUninstall = { viewModel.uninstall(context, app) },
+                            onAddToFolder = { addToFolderApp = app },
+                            onHideApp = { viewModel.hideApp(app) }
                         )
                     }
                 }
             }
         }
+    }
+
+    val pendingApp = addToFolderApp
+    if (pendingApp != null) {
+        AddToFolderDialog(
+            app = pendingApp,
+            folders = folders,
+            onDismiss = { addToFolderApp = null },
+            onPickFolder = { folderId -> viewModel.addToFolder(folderId, pendingApp) },
+            onCreateFolder = { name -> viewModel.createFolder(name, pendingApp) }
+        )
     }
 }
 

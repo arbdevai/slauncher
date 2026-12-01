@@ -14,8 +14,9 @@ import com.arbdevai.slauncher.ui.theme.GlassMenuContainerColor
 
 /**
  * Menu konteks long-press untuk satu aplikasi: luncurkan, info aplikasi,
- * hapus instalasi, tambah/hapus dari dock, lalu daftar shortcut aplikasi
- * (bila ada). Wadah menu memakai permukaan kaca frosted.
+ * hapus instalasi, tambah/hapus dari dock, tambah ke folder, sembunyikan,
+ * lalu daftar shortcut aplikasi (bila ada). Wadah menu memakai permukaan
+ * kaca frosted.
  */
 @Composable
 fun AppLongPressMenu(
@@ -27,6 +28,9 @@ fun AppLongPressMenu(
     onUninstall: () -> Unit,
     onAddToDock: (() -> Unit)? = null,
     onRemoveFromDock: (() -> Unit)? = null,
+    onAddToFolder: (() -> Unit)? = null,
+    onHideApp: (() -> Unit)? = null,
+    onRemoveFromFolder: (() -> Unit)? = null,
     shortcuts: List<ShortcutInfo> = emptyList(),
     onShortcutClick: (String) -> Unit = {}
 ) {
@@ -74,6 +78,33 @@ fun AppLongPressMenu(
                 onClick = {
                     onDismiss()
                     onRemoveFromDock()
+                }
+            )
+        }
+        if (onAddToFolder != null) {
+            DropdownMenuItem(
+                text = { Text("Tambah ke folder") },
+                onClick = {
+                    onDismiss()
+                    onAddToFolder()
+                }
+            )
+        }
+        if (onRemoveFromFolder != null) {
+            DropdownMenuItem(
+                text = { Text("Keluarkan dari folder") },
+                onClick = {
+                    onDismiss()
+                    onRemoveFromFolder()
+                }
+            )
+        }
+        if (onHideApp != null) {
+            DropdownMenuItem(
+                text = { Text("Sembunyikan aplikasi") },
+                onClick = {
+                    onDismiss()
+                    onHideApp()
                 }
             )
         }

@@ -1,7 +1,10 @@
 package com.arbdevai.slauncher.ui.home
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.Icon
@@ -26,8 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Velocity
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,23 +48,97 @@ import com.arbdevai.slauncher.feature.widgets.WidgetArea
 import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
 import com.arbdevai.slauncher.ui.components.SkeletonBox
+import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
+import com.arbdevai.slauncher.ui.folder.FolderGridItem
+import com.arbdevai.slauncher.ui.folder.FolderSheet
 import com.arbdevai.slauncher.ui.theme.GlassDock
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 
 /**
- * Layar utama launcher: area widget, grid semua aplikasi, dan dock kaca
- * di atas wallpaper sistem.
+ * Layar utama launcher: area widget, grid aplikasi + folder, dan dock
+ * kaca di atas wallpaper sistem.
+ *
+ * Gesture: geser ke atas di ujung bawah grid membuka drawer, geser ke
+ * bawah di ujung atas grid membuka pencarian; keduanya hanya terpicu
+ * dari sisa scroll yang tidak termakan grid, jadi scroll dan long-press
+ * yang sudah ada tidak terganggu. Ketuk dua kali di area kosong Home
+ * mengunci layar bila admin perangkat aktif, bila belum aktif membuka
+ * pencarian sebagai fallback.
  */
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
-    onOpenDrawer: () -> Unit
+    onOpenDrawer: () -> Unit,
+    onOpenSearch: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val density = LocalDensity.current
     var menuApp by remember { mutableStateOf<AppInfo?>(null) }
+    var addToFolderApp by remember { mutableStateOf<AppInfo?>(null) }
+    var openFolderId by remember { mutableStateOf<Long?>(null) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val swipeThresholdPx = with(density) { SWIPE_THRESHOLD_DP.toPx() }
+    val gridState = rememberLazyGridState()
+    val nestedScrollConnection = remember(swipeThresholdPx) {
+        object : NestedScrollConnection {
+            private var pendingUp = 0f
+            private var pendingDown = 0f
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (available.y < 0f) {
+                    pendingUp += available.y
+                    pendingDown = 0f
+                    if (pendingUp <= -swipeThresholdPx) {
+                        pendingUp = 0f
+                        onOpenDrawer()
+                    }
+                } else if (available.y > 0f) {
+                    pendingDown += available.y
+                    pendingUp = 0f
+                    if (pendingDown >= swipeThresholdPx) {
+                        pendingDown = 0f
+                        onOpenSearch()
+                    }
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(
+                consumed: Velocity,
+                available: Velocity
+            ): Velocity {
+                if (available.y < -FLING_VELOCITY_THRESHOLD) {
+                    onOpenDrawer()
+                } else if (available.y > FLING_VELOCITY_THRESHOLD) {
+                    onOpenSearch()
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
+    val openFolder = uiState.folders.firstOrNull { folder ->
+        folder.id == openFolderId
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(viewModel) {
+                detectTapGestures(
+                    onDoubleTap = {
+                        if (!viewModel.tryLockScreen()) {
+                            onOpenSearch()
+                        }
+                    }
+                )
+            }
+    ) {
         WallpaperBackground(modifier = Modifier.fillMaxSize())
 
         Scaffold(containerColor = Color.Transparent) { innerPadding ->
@@ -73,32 +158,61 @@ fun HomeScreen(
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(uiState.gridColumns),
+                    state = gridState,
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        .fillMaxWidth()
+                        .nestedScroll(nestedScrollConnection),
+                    contentPadding = PaddingValues(
                         horizontal = 16.dp,
                         vertical = 8.dp
                     ),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(uiState.apps, key = { it.packageName }) { app ->
-                        Box {
-                            AppGridItem(
-                                app = app,
-                                onClick = { viewModel.launch(context, app) },
-                                onLongClick = { menuApp = app }
-                            )
-                            AppLongPressMenu(
-                                app = app,
-                                expanded = menuApp == app,
-                                onDismiss = { menuApp = null },
-                                onLaunch = { viewModel.launch(context, app) },
-                                onAppInfo = { viewModel.openAppInfo(context, app) },
-                                onUninstall = { viewModel.uninstall(context, app) },
-                                onAddToDock = { viewModel.addToDock(app) }
-                            )
+                    items(
+                        uiState.gridItems,
+                        key = { item ->
+                            when (item) {
+                                is HomeGridItem.AppItem -> "app:${item.app.packageName}"
+                                is HomeGridItem.FolderItem -> "folder:${item.folder.id}"
+                            }
+                        }
+                    ) { item ->
+                        when (item) {
+                            is HomeGridItem.AppItem -> {
+                                val app = item.app
+                                Box {
+                                    AppGridItem(
+                                        app = app,
+                                        onClick = { viewModel.launch(context, app) },
+                                        onLongClick = { menuApp = app }
+                                    )
+                                    AppLongPressMenu(
+                                        app = app,
+                                        expanded = menuApp == app,
+                                        onDismiss = { menuApp = null },
+                                        onLaunch = { viewModel.launch(context, app) },
+                                        onAppInfo = { viewModel.openAppInfo(context, app) },
+                                        onUninstall = { viewModel.uninstall(context, app) },
+                                        onAddToDock = { viewModel.addToDock(app) },
+                                        onAddToFolder = { addToFolderApp = app },
+                                        onHideApp = { viewModel.hideApp(app) }
+                                    )
+                                }
+                            }
+                            is HomeGridItem.FolderItem -> {
+                                val folder = item.folder
+                                val members = uiState.allApps.filter { app ->
+                                    app.packageName in folder.packages
+                                }
+                                FolderGridItem(
+                                    folder = folder,
+                                    memberApps = members,
+                                    onClick = { openFolderId = folder.id },
+                                    onLongClick = { openFolderId = folder.id }
+                                )
+                            }
                         }
                     }
                 }
@@ -113,6 +227,8 @@ fun HomeScreen(
                 onAppInfo = { app -> viewModel.openAppInfo(context, app) },
                 onUninstall = { app -> viewModel.uninstall(context, app) },
                 onRemoveFromDock = { app -> viewModel.removeFromDock(app) },
+                onAddToFolder = { app -> addToFolderApp = app },
+                onHideApp = { app -> viewModel.hideApp(app) },
                 onOpenDrawer = onOpenDrawer,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -120,6 +236,45 @@ fun HomeScreen(
             )
             }
         }
+    }
+
+    val folderToShow = openFolder
+    if (folderToShow != null) {
+        val memberApps = uiState.allApps.filter { app ->
+            app.packageName in folderToShow.packages
+        }
+        val eligibleApps = uiState.allApps.filter { app ->
+            uiState.folders.none { folder ->
+                app.packageName in folder.packages
+            }
+        }
+        FolderSheet(
+            folder = folderToShow,
+            memberApps = memberApps,
+            eligibleApps = eligibleApps,
+            onDismiss = { openFolderId = null },
+            onRename = { name -> viewModel.renameFolder(folderToShow.id, name) },
+            onDelete = {
+                viewModel.deleteFolder(folderToShow.id)
+                openFolderId = null
+            },
+            onLaunchApp = { app -> viewModel.launch(context, app) },
+            onAppInfo = { app -> viewModel.openAppInfo(context, app) },
+            onUninstall = { app -> viewModel.uninstall(context, app) },
+            onRemoveApp = { app -> viewModel.removeFromFolder(folderToShow.id, app) },
+            onAddApp = { app -> viewModel.addToFolder(folderToShow.id, app) }
+        )
+    }
+
+    val pendingApp = addToFolderApp
+    if (pendingApp != null) {
+        AddToFolderDialog(
+            app = pendingApp,
+            folders = uiState.folders,
+            onDismiss = { addToFolderApp = null },
+            onPickFolder = { folderId -> viewModel.addToFolder(folderId, pendingApp) },
+            onCreateFolder = { name -> viewModel.createFolder(name, pendingApp) }
+        )
     }
 }
 
@@ -133,6 +288,8 @@ private fun DockBar(
     onAppInfo: (AppInfo) -> Unit,
     onUninstall: (AppInfo) -> Unit,
     onRemoveFromDock: (AppInfo) -> Unit,
+    onAddToFolder: (AppInfo) -> Unit,
+    onHideApp: (AppInfo) -> Unit,
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -158,7 +315,9 @@ private fun DockBar(
                         onLaunch = { onAppClick(app) },
                         onAppInfo = { onAppInfo(app) },
                         onUninstall = { onUninstall(app) },
-                        onRemoveFromDock = { onRemoveFromDock(app) }
+                        onRemoveFromDock = { onRemoveFromDock(app) },
+                        onAddToFolder = { onAddToFolder(app) },
+                        onHideApp = { onHideApp(app) }
                     )
                 }
             }
@@ -184,12 +343,12 @@ private fun HomeSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
         columns = GridCells.Fixed(columns),
         modifier = modifier
             .fillMaxWidth(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+        contentPadding = PaddingValues(
             horizontal = 16.dp,
             vertical = 8.dp
         ),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(12) {
             Column(
@@ -206,3 +365,6 @@ private fun HomeSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
         }
     }
 }
+
+private val SWIPE_THRESHOLD_DP = 72.dp
+private const val FLING_VELOCITY_THRESHOLD = 1000f

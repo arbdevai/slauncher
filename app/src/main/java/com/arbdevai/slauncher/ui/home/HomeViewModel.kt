@@ -3,10 +3,12 @@ package com.arbdevai.slauncher.ui.home
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.arbdevai.slauncher.core.device.ScreenLockManager
 import com.arbdevai.slauncher.core.icons.IconEngine
-import com.arbdevai.slauncher.core.icons.IconPackRepository
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.repository.AppRepository
+import com.arbdevai.slauncher.data.repository.FolderWithApps
+import com.arbdevai.slauncher.data.repository.LauncherDataRepository
 import com.arbdevai.slauncher.data.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -14,11 +16,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+/** Satu baris grid Home: aplikasi biasa atau satu folder. */
+sealed interface HomeGridItem {
+    data class AppItem(val app: AppInfo) : HomeGridItem
+    data class FolderItem(val folder: FolderWithApps) : HomeGridItem
+}
+
 data class HomeUiState(
-    val apps: List<AppInfo> = emptyList(),
+    val gridItems: List<HomeGridItem> = emptyList(),
+    val allApps: List<AppInfo> = emptyList(),
+    val folders: List<FolderWithApps> = emptyList(),
     val gridColumns: Int = 4,
     val dockApps: List<AppInfo> = emptyList(),
     val loading: Boolean = true
@@ -28,8 +40,9 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     private val appRepository: AppRepository,
     private val settingsRepository: SettingsRepository,
-    private val iconPackRepository: IconPackRepository,
-    private val iconEngine: IconEngine
+    private val launcherDataRepository: LauncherDataRepository,
+    private val iconEngine: IconEngine,
+    private val screenLockManager: ScreenLockManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -46,18 +59,47 @@ class HomeViewModel @Inject constructor(
             combine(
                 appRepository.apps,
                 settingsRepository.settings,
+                launcherDataRepository.folders,
+                launcherDataRepository.hiddenPackages,
                 _refreshDone
-            ) { apps, settings, refreshDone ->
-                Triple(apps, settings, refreshDone)
-            }.collect { (apps, settings, refreshDone) ->
-                val dock = resolveDock(apps, settings.dockApps)
-                _uiState.value = HomeUiState(
-                    apps = apps,
+            ) { apps, settings, folders, hidden, refreshDone ->
+                val folderPackages = folders
+                    .flatMap { folder -> folder.packages }
+                    .toSet()
+                val visibleApps = apps.filter { app ->
+                    app.packageName !in hidden &&
+                        app.packageName !in folderPackages
+                }
+                val allApps = apps.filter { app ->
+                    app.packageName !in hidden
+                }
+                val dock = resolveDock(allApps, settings.dockApps)
+                HomeUiState(
+                    gridItems = folders.map { folder ->
+                        HomeGridItem.FolderItem(folder)
+                    } + visibleApps.map { app ->
+                        HomeGridItem.AppItem(app)
+                    },
+                    allApps = allApps,
+                    folders = folders,
                     gridColumns = settings.gridColumns,
                     dockApps = dock,
                     loading = apps.isEmpty() && !refreshDone
                 )
+            }.collect { state ->
+                _uiState.value = state
             }
+        }
+        // Terapkan icon pack tersimpan ke IconEngine saat aplikasi mulai:
+        // tanpa ini, pack kembali ke bawaan sistem setiap proses restart
+        // karena IconEngine menyimpan pack aktif hanya di memori.
+        viewModelScope.launch {
+            settingsRepository.settings
+                .map { settings -> settings.iconPackPackage }
+                .distinctUntilChanged()
+                .collect { pack ->
+                    iconEngine.setIconPack(pack)
+                }
         }
     }
 
@@ -71,6 +113,58 @@ class HomeViewModel @Inject constructor(
 
     fun uninstall(context: Context, app: AppInfo) {
         appRepository.uninstall(context, app)
+    }
+
+    /**
+     * Mengunci layar bila admin perangkat sudah aktif. Mengembalikan false
+     * bila admin belum aktif, sehingga pemanggil memakai fallback.
+     */
+    fun tryLockScreen(): Boolean {
+        return screenLockManager.lockNow()
+    }
+
+    fun createFolder(name: String, firstApp: AppInfo? = null) {
+        viewModelScope.launch {
+            val trimmed = name.trim()
+            if (trimmed.isEmpty()) return@launch
+            val folderId = launcherDataRepository.createFolder(trimmed)
+            if (firstApp != null) {
+                launcherDataRepository.addAppToFolder(folderId, firstApp.packageName)
+            }
+        }
+    }
+
+    fun addToFolder(folderId: Long, app: AppInfo) {
+        viewModelScope.launch {
+            launcherDataRepository.addAppToFolder(folderId, app.packageName)
+        }
+    }
+
+    fun removeFromFolder(folderId: Long, app: AppInfo) {
+        viewModelScope.launch {
+            launcherDataRepository.removeAppFromFolder(folderId, app.packageName)
+        }
+    }
+
+    fun renameFolder(folderId: Long, name: String) {
+        viewModelScope.launch {
+            val trimmed = name.trim()
+            if (trimmed.isNotEmpty()) {
+                launcherDataRepository.renameFolder(folderId, trimmed)
+            }
+        }
+    }
+
+    fun deleteFolder(folderId: Long) {
+        viewModelScope.launch {
+            launcherDataRepository.deleteFolder(folderId)
+        }
+    }
+
+    fun hideApp(app: AppInfo) {
+        viewModelScope.launch {
+            launcherDataRepository.hideApp(app.packageName)
+        }
     }
 
     /**

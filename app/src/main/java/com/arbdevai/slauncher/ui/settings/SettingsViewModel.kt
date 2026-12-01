@@ -1,10 +1,16 @@
 package com.arbdevai.slauncher.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.arbdevai.slauncher.core.device.ScreenLockManager
 import com.arbdevai.slauncher.core.icons.IconEngine
 import com.arbdevai.slauncher.core.icons.IconPackInfo
 import com.arbdevai.slauncher.core.icons.IconPackRepository
+import com.arbdevai.slauncher.data.backup.BackupManager
+import com.arbdevai.slauncher.data.repository.AppRepository
+import com.arbdevai.slauncher.data.repository.LauncherDataRepository
 import com.arbdevai.slauncher.data.settings.LauncherSettings
 import com.arbdevai.slauncher.data.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,15 +20,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Satu aplikasi tersembunyi beserta labelnya untuk daftar di Settings. */
+data class HiddenAppItem(
+    val packageName: String,
+    val label: String
+)
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val iconPackRepository: IconPackRepository,
-    private val iconEngine: IconEngine
+    private val iconEngine: IconEngine,
+    private val appRepository: AppRepository,
+    private val launcherDataRepository: LauncherDataRepository,
+    private val screenLockManager: ScreenLockManager,
+    private val backupManager: BackupManager
 ) : ViewModel() {
 
     val settings: StateFlow<LauncherSettings> = settingsRepository.settings
@@ -34,6 +51,33 @@ class SettingsViewModel @Inject constructor(
 
     private val _iconPacks = MutableStateFlow<List<IconPackInfo>>(emptyList())
     val iconPacks: StateFlow<List<IconPackInfo>> = _iconPacks.asStateFlow()
+
+    /**
+     * Daftar aplikasi tersembunyi dengan label yang bisa dibaca.
+     * Paket yang sudah tidak terinstal tetap tampil dengan package name.
+     */
+    val hiddenApps: StateFlow<List<HiddenAppItem>> = combine(
+        appRepository.apps,
+        launcherDataRepository.hiddenPackages
+    ) { apps, hidden ->
+        val byPackage = apps.associateBy { app -> app.packageName }
+        hidden.map { packageName ->
+            HiddenAppItem(
+                packageName = packageName,
+                label = byPackage[packageName]?.label ?: packageName
+            )
+        }.sortedBy { item -> item.label }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    private val _deviceAdminActive = MutableStateFlow(screenLockManager.isAdminActive())
+    val deviceAdminActive: StateFlow<Boolean> = _deviceAdminActive.asStateFlow()
+
+    private val _backupStatus = MutableStateFlow<String?>(null)
+    val backupStatus: StateFlow<String?> = _backupStatus.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -73,5 +117,58 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.setIconPack(pkg)
             iconEngine.setIconPack(pkg)
         }
+    }
+
+    /** Membaca ulang status admin perangkat dari sistem. */
+    fun refreshDeviceAdminState() {
+        _deviceAdminActive.value = screenLockManager.isAdminActive()
+    }
+
+    /** Intent sistem untuk meminta pengguna mengaktifkan admin perangkat. */
+    fun deviceAdminActivationIntent(): Intent {
+        return screenLockManager.activationIntent()
+    }
+
+    /** Menonaktifkan admin perangkat Slauncher. */
+    fun deactivateDeviceAdmin() {
+        screenLockManager.deactivateAdmin()
+        refreshDeviceAdminState()
+    }
+
+    fun unhideApp(packageName: String) {
+        viewModelScope.launch {
+            launcherDataRepository.unhideApp(packageName)
+        }
+    }
+
+    /** Menulis cadangan ke URI yang dipilih pengguna lewat SAF. */
+    fun exportBackup(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                backupManager.exportTo(uri)
+                _backupStatus.value = "Cadangan tersimpan."
+            } catch (e: Exception) {
+                _backupStatus.value = "Cadangan gagal: ${e.message}"
+            }
+        }
+    }
+
+    /** Membaca file cadangan dan menggabungkannya dengan data saat ini. */
+    fun importBackup(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val summary = backupManager.importFrom(uri)
+                _backupStatus.value = "Pulih: ${summary.foldersCreated} folder baru, " +
+                    "${summary.foldersMerged} folder digabung, " +
+                    "${summary.appsAdded} aplikasi ditambah, " +
+                    "${summary.hiddenAdded} aplikasi tersembunyi."
+            } catch (e: Exception) {
+                _backupStatus.value = "Pulihkan gagal: ${e.message}"
+            }
+        }
+    }
+
+    fun clearBackupStatus() {
+        _backupStatus.value = null
     }
 }
