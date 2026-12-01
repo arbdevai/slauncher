@@ -217,7 +217,7 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .background(
-                                        Color(wallpaper.topColor),
+                                        Color(wallpaper.color),
                                         RoundedCornerShape(8.dp)
                                     )
                             )

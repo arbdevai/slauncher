@@ -11,7 +11,8 @@
 - **v1.1.2 — hotfix per bagian (mode otonom, 2026-12-01):** feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): load berat, ikon kotak putih, label terpotong, Settings jelek, log tak lengkap, widget tak support. Dikerjakan per bagian (lihat "Hotfix v1.1.2" di bawah): 1/4 performa (ed268c3f, CI 46615688786), 2/4 ikon + label (4907ac9f, CI 46617207358), 3/4 Settings UI/UX (b5b50548 + 106df22b, CI 46618110956 + 46618776447), 4/4 widget (85dbc6d9 + ad98acd9, CI 46619921723 + 46620867676), redo log (eec83dc5 + 80b8a4d4, CI 46621716664 + 46622703871). R8 TETAP MATI di v1.1.2. RILIS v1.1.2 TERBIT 2026-12-01: commit `Release v1.1.2` d56b4cb8, CI hijau run 46623315461, GitHub Release live dengan 5 APK.
 - **v1.1.3 — arah desain baru (mode otonom, 2026-12-01):** palet OLED hitam + volt lime #C6F135 dikunci user ("ya gw mau ini", 17:35 WIB) sebagai house style arbdevai; menjawab 4 keluhan v1.1.2 (ikon masih kotak, kaca cuma glassmorphism, delay buka drawer, UI/UX kuno). Dikerjakan per bagian (lihat "v1.1.3" di bawah): 1/5 palet (33aaf7e8, CI 46628904362), 2/5 ikon bertema (e82c1565, CI 46630992270), 3/5 kaca real (d8da45ab, CI 46633188067), 4/5 delay drawer (a2e80ebb, CI 46635703196), 5/5 UI/UX fresh (1a161f74, CI 46638047361). R8 TETAP MATI di v1.1.3. RILIS v1.1.3 TERBIT 2026-12-01: commit `Release v1.1.3` 0dd0dc14, CI hijau run 46639138514, GitHub Release live dengan 5 APK.
 - **v1.1.4 — cabut Liquid Glass, permukaan solid (mode otonom, 2026-12-01):** keputusan user 2026-12-01 19:48 WIB — hapus SEMUA efek blur + liquid glass, ganti permukaan solid (OLED hitam + volt lime); animasi drawer vertikal (buka bawah→atas, tutup atas→bawah). Dikerjakan per bagian (lihat "v1.1.4" di bawah): 1/3 hapus blur + liquid glass (commit 93252bad, CI hijau run 46650862974), 2/3 samakan semua permukaan ke solid (commit 246f3185, CI hijau run 46652956029), 3/3 animasi drawer vertikal — SUDAH mendarat lebih dulu di remote head e3de2a11 (commit e3de2a11, CI hijau run 46650332233). Rilis v1.1.4: lihat "Rilis v1.1.4" di bawah. R8 TETAP MATI di v1.1.4.
-- **Versi Terakhir:** v1.1.3 (versionCode: 10103)
+- **v1.1.5 — hotfix (mode otonom, 2026-12-02):** feedback user 02:43 WIB — drawer force close + masih ada gradien di dock/background aplikasi. Bagian 1/2 drawer force close SELESAI (commit 30cc3f44, CI hijau run 46730932737); Bagian 2/2 hapus sisa gradien ke solid SELESAI (commit + run CI menyusul — lihat "v1.1.5 — Bagian 2/2" di bawah). R8 TETAP MATI di v1.1.5.
+- **Versi Terakhir:** v1.1.4 (versionCode: 10104)
 - **Status CI Terakhir:** Run 46639138514 (commit 0dd0dc14, Release v1.1.3) SUCCESS — semua step hijau termasuk "Publish tagged release".
 - **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 964499312e7816667175df6f023390372ff6d26a).
 - **Keystore/Secrets:** Release keystore di keystore/slauncher-release.keystore (gitignored), kredensial di ~/.slauncher-release-signing.env (600, jangan hilang). 4 secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) sudah di-set via PAT + sealed-box. keytool dari Temurin JRE 17 tarball via curl+proxy (/tmp/jre17) karena apt-get di VM ini hang (apt tidak pakai proxy).
@@ -560,6 +561,60 @@ Laporan user 2026-12-02 02:43 WIB: membuka drawer ("Semua aplikasi") di v1.1.4 l
 ### Sisa risiko
 - Paket pemicu duplikat persisnya belum bisa dipastikan tanpa HP/log (bug laten sejak Fase 4; daftar aplikasi HP berubah antara v1.1.3 dan v1.1.4). Catatan user 2026-12-02 02:58 WIB: user TIDAK BISA kirim log crash — satu-satunya jalan ke Settings (dan Diagnostik) adalah lewat drawer, dan drawer-nya yang force close. Jadi verifikasi bagian ini murni "drawer terbuka tanpa force close"; bila drawer masih crash, tidak ada jejak yang bisa diambil user — laporkan saja drawer masih crash dan di HP mana. Handler crash baru tetap berguna untuk crash lain yang tidak memblokir jalan ke Diagnostik (jejak tersimpan di `filesDir/logs/crash-*.txt` + entri `[crash]`).
 - `warmUpIcons` + render massal cache-dingin pasca-update tetap membebani CPU di HP low-RAM (bukan crash deterministik); bila drawer terasa berat di buka pertama setelah update, itu pemanasan, bukan regresi.
+
+## v1.1.5 — Bagian 2/2 Hapus sisa gradien ke solid (hotfix, SELESAI — CI menyusul)
+
+Laporan user 2026-12-02 02:43 WIB: di v1.1.4 masih ada warna GRADIEN di dock dan background aplikasi, padahal v1.1.4 mengklaim semua permukaan solid. Audit menyeluruh bagian ini menemukan 5 gradien visual yang lolos dari v1.1.4 — semuanya dihapus, tanpa pengecualian. R8 TETAP MATI di v1.1.5. `versionCode`/`versionName` tetap 10104/1.1.4 (bump dilakukan di commit Release oleh koordinator). Logika drawer force close Bagian 1/2 TIDAK disentuh (satu-satunya file yang sama, `AppIcon.kt`, hanya diubah bagian placeholder sheen-nya; `catch (e: Throwable)` di `produceState` tidak diubah).
+
+### Audit (seluruh `app/src` + `app/src/main/res`)
+Grep: `Gradient|Brush\.`, `Shader|TileMode|LinearGradient|RadialGradient|SweepGradient`, `<gradient` (XML), `copy(alpha`, `.shadow(|elevation`, `background(|border(` dengan brush, plus baca `ui/theme/Theme.kt` penuh. Hasil: 5 gradien visual di Kotlin, 0 di XML drawable (ikon launcher `ic_launcher_*` solid: background #000000, glyph lime #C6F135).
+
+### Temuan + perbaikan (5 gradien visual — semua dihapus)
+1. **`ui/theme/Glass.kt:81` — `glassEdgeLightBrush()` (Brush.verticalGradient lime 0.55/0.14/0.30).** Dipakai sebagai border 1 dp SEMUA `GlassSurface` (dock, bilah pencarian, sheet folder, folder) + `GlassMenuBorder()` menu long-press — ini kemungkinan besar gradien yang terlihat di dock. Pengganti: `glassEdgeLightColor()` solid `Color(0xFFC6F135).copy(alpha = 0.55f)` (nilai stop teratas lama, supaya tepi tetap terbaca di wallpaper ramai). Import `Brush` dihapus; tidak ada lagi `Brush` di file ini.
+2. **`core/icons/IconEngineImpl.kt:604` — `LinearGradient` sheen plate ikon.** Sheen lime 0.12 -> transparan di separuh atas plate bitmap (di-clip ke squircle). Pengganti: DIHAPUS total, bukan diganti pita solid — pita lime datar setengah plate justru terlihat seperti garis keras; plate kini polos #1E1E1E + border lime 0.90. Konstanta `PLATE_SHEEN_ALPHA_GLASS/FROSTED` + `PLATE_SHEEN_HEIGHT_FRACTION` dihapus; import `LinearGradient`/`Shader` dihapus; KDoc class + `drawPlate` + `GLYPH_BACKING_COLOR` dibetulkan (tidak lagi menyebut sheen sebagai perilaku saat ini).
+3. **`ui/components/AppIcon.kt:148` — `Brush.verticalGradient` sheen placeholder.** Cermin #2 di `GlassIconPlaceholder` (dipakai juga slot kosong mini-grid folder di `FolderGridItem.kt:117`). Pengganti: DIHAPUS total — placeholder kini polos satu warna + border, identik dengan bitmap hasil render. Variabel `sheenAlpha` + import `Brush`/`fillMaxWidth`/`fillMaxHeight`/`Alignment` dihapus.
+4. **`ui/components/SkeletonComponents.kt:44` — `Brush.linearGradient` shimmer bergerak.** Sapuan gradien base -> highlight -> base yang digeser -500..1300 px. Pengganti: PULSE SOLID — satu warna solid yang berdenyut halus antara `baseColor` dan `highlightColor` via `lerp` (`rememberInfiniteTransition`, `RepeatMode.Reverse`, durasi sama 1100 ms). Tetap animasi loading (bukan spinner, sesuai aturan skill), tanpa kuas gradien apa pun. Import `Brush`/`Offset` dihapus, tambah `lerp`.
+5. **`data/wallpaper/WallpaperRepository.kt:291` — `LinearGradient` wallpaper bawaan.** Keempat pilihan (Grafit, Kabut, Arang, Abu) digenerate sebagai gradien vertikal topColor -> bottomColor — ini gradien "background aplikasi" yang dilaporkan user. Pengganti: SOLID satu warna per pilihan (titik tengah gradien lama, supaya klasifikasi terang/gelap tiap pilihan tetap sama): Grafit #292929 (58/24 -> 41), Kabut #D6D6D6 (232/196 -> 214), Arang #131313 (30/8 -> 19), Abu #828282 (150/110 -> 130). Model `BuiltinWallpaper` berubah `topColor`/`bottomColor` -> `color: Int`; `loadBuiltinWallpaper` kini bitmap 1x1 + `drawColor` (lebih hemat dari 1xH lama); preview swatch di `SettingsScreen.kt:220` ikut `wallpaper.color`; import `LinearGradient`/`Shader`/`Paint` dihapus.
+
+### Cache ikon
+- `core/icons/IconCache.kt`: `CACHE_KEY_VERSION` 6 -> **7** (plate bitmap berubah — sheen hilang — bitmap lama tidak boleh kena-hit; file lama terhapus sendiri oleh `trimToSize`, seperti pola v6).
+
+### Diperiksa, BUKAN gradien — dipertahankan
+- Tint lime/putih 0.06–0.08 di `GlassSurface` (`Glass.kt:67-70`): warna solid translusen di ATAS dasar opak — tidak ada peralihan warna, bukan gradien.
+- Scrim hitam 0.22 di wallpaper terang + bayangan teks hitam 0.5–0.55 (`AppGridItem.kt:102`, `DrawerScreen.kt:337`, `HomeScreen.kt:697`): overlay/bayangan warna solid — keterbacaan di wallpaper terang.
+- `Modifier.shadow(24.dp, shape)` (`Glass.kt`): bayangan jatuh standar Compose, bukan kuas gradien.
+- Pemisah Settings `outline` alpha 0.5: garis solid 1 dp.
+- `ui/theme/Theme.kt`: semua role warna solid (tidak ada brush/gradien); DarkLime #5C7000 tema terang tidak berubah.
+- Drawable XML: tidak ada `<gradient` di `res/` mana pun.
+
+### Pengecualian: NOL
+Tidak ada gradien visual yang disisakan. Grep pasca-perbaikan: 0 pemakaian `Brush`/`Gradient` di kode — yang tersisa hanya sebutan "gradien/sheen" di KDoc sebagai riwayat penghapusan.
+
+### File kunci Bagian 2/2
+- `ui/theme/Glass.kt` (edge light gradien -> solid lime 0.55)
+- `core/icons/IconEngineImpl.kt` (hapus sheen bitmap) + `core/icons/IconCache.kt` (cache v6 -> v7)
+- `ui/components/AppIcon.kt` (hapus sheen placeholder) + `ui/components/SkeletonComponents.kt` (shimmer gradien -> pulse solid)
+- `data/wallpaper/WallpaperRepository.kt` (wallpaper bawaan gradien -> solid) + `ui/settings/SettingsScreen.kt` (preview swatch)
+- TIDAK disentuh: logika drawer force close Bagian 1/2 (`LauncherAppsRepository`, `DrawerScreen`, `SearchScreen`, `FolderSheet`, `HomeScreen`, `AppLogger`, `SlauncherApp`), `ui/navigation/SlauncherNav.kt`, versionCode/versionName (tetap 10104/1.1.4), dependensi, Manifest.
+
+### Verifikasi
+- Validator `verify_kotlin_syntax.py`: 0 hard error (60 file Kotlin, 10 XML).
+- Commit: (menyusul — push 1 bagian ini) — CI hijau run (menyusul).
+
+### Smoke test Bagian 2/2 (jalankan di kedua HP setelah instal build ini)
+- [ ] Dock, bilah pencarian drawer/search, sheet folder, folder, menu long-press: border lime SOLID merata di seluruh tepi (tidak ada lagi terang-di-atas/redup-di-tengah); permukaan tetap opak, wallpaper tidak menembus.
+- [ ] Semua ikon (Home, drawer, folder, hasil search): plate polos #1E1E1E + border lime tegas, TANPA kilau lime di separuh atas; placeholder saat loading identik dengan ikon hasil render.
+- [ ] Setelah update dari build Bagian 1/2 (bukan instal baru): tidak ada ikon yang masih tampil dengan sheen lama (cache v6 tidak kena-hit; render ulang malas per ikon).
+- [ ] Wallpaper bawaan: Grafit / Kabut / Arang / Abu kini warna solid datar (tidak ada lagi peralihan gelap-terang vertikal); Kabut tetap terang (scrim 0.22 muncul), ketiganya tetap gelap (tanpa scrim).
+- [ ] Skeleton loading (drawer/search saat memuat): denyut solid halus, bukan sapuan gradien bergerak.
+- [ ] Wallpaper terang (sistem/custom): label + judul tetap terbaca (scrim 0.22 + bayangan teks utuh).
+- [ ] Tema terang: border lime solid di permukaan terang; DarkLime #5C7000 tidak berubah.
+- [ ] Regresi: drawer force close (Bagian 1/2) tetap sembuh; favorit, folder, gesture, wallpaper, updater, widget, backup/restore — semua seperti Bagian 1/2.
+
+### Sisa risiko
+- Border solid lime 0.55 merata di semua tepi terasa lebih mencolok daripada gradien lama yang redup di tengah — itu trade-off yang diminta (solid, bukan gradien). Bila user merasa terlalu mencolok, opsi: turunkan alpha border seragam (mis. 0.30–0.40), BUKAN kembali ke gradien.
+- Wallpaper "Abu" solid #828282 punya luminance ~0,51, tepat di atas ambang terang 0,5 — sama seperti rata-rata gradien lamanya; bila scrim terasa muncul di batas, itu perilaku lama juga, bukan regresi bagian ini.
+- Verifikasi visual murni di HP (tidak ada emulator di VM): hilangnya gradien hanya bisa dipastikan lewat screenshot di kedua HP.
 
 ## v1.1.3 — Bagian 1/5 Palet OLED hitam + volt lime (SELESAI)
 

@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
@@ -70,21 +69,15 @@ private val GlassTintSheet = Color(0xFFC6F135).copy(alpha = 0.06f)
 private val GlassTintFolder = Color(0xFFC6F135).copy(alpha = 0.08f)
 
 /**
- * Kuas edge light untuk semua permukaan solid: gradien vertikal LIME —
- * terang di tepi atas, redup di tengah, sedikit naik lagi di bawah —
- * sebagai border 1 dp. Satu-satunya penanda tepi sejak v1.1.4 (dulu
- * hanya pengganti highlight shader di mode solid / menu popup; kini
- * dipakai semua permukaan karena tidak ada lagi highlight shader).
- * v1.1.3 Bagian 3/5: ditegaskan (0.28/0.08/0.16 → 0.55/0.14/0.30)
- * supaya tepi terbaca di wallpaper ramai.
+ * Warna edge light untuk semua permukaan solid: LIME SOLID alpha 0.55
+ * sebagai border 1 dp. v1.1.5 Bagian 2/2: dulu gradien vertikal lime
+ * (0.55 atas / 0.14 tengah / 0.30 bawah) — gradien itulah yang terlihat
+ * sebagai gradien di dock + background aplikasi di v1.1.4, jadi diganti
+ * warna solid tunggal (nilai stop teratas lama, 0.55, supaya tepi tetap
+ * terbaca di wallpaper ramai). Tidak ada lagi Brush di file ini.
  */
-private fun glassEdgeLightBrush(): Brush = Brush.verticalGradient(
-    listOf(
-        Color(0xFFC6F135).copy(alpha = 0.55f),
-        Color(0xFFC6F135).copy(alpha = 0.14f),
-        Color(0xFFC6F135).copy(alpha = 0.30f)
-    )
-)
+private fun glassEdgeLightColor(): Color =
+    Color(0xFFC6F135).copy(alpha = 0.55f)
 
 /**
  * Latar belakang layar launcher: wallpaper aktif dari
@@ -167,7 +160,7 @@ fun GlassSurface(
         modifier = modifier
             .shadow(24.dp, shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-            .border(1.dp, glassEdgeLightBrush(), shape),
+            .border(1.dp, glassEdgeLightColor(), shape),
     ) {
         if (tint != Color.Transparent) {
             Box(
@@ -251,9 +244,9 @@ fun GlassMenuContainerColor(): Color {
 
 /**
  * Garis tepi menu long-press, senada dengan permukaan lainnya: memakai
- * kuas edge light lime yang sama.
+ * warna edge light lime yang sama.
  */
 @Composable
 fun GlassMenuBorder(): BorderStroke {
-    return BorderStroke(1.dp, glassEdgeLightBrush())
+    return BorderStroke(1.dp, glassEdgeLightColor())
 }

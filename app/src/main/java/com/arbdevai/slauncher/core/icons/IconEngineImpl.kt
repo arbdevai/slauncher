@@ -6,11 +6,9 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
-import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -35,7 +33,8 @@ import javax.inject.Singleton
  * 2. Ambil drawable mentah: icon pack aktif dulu, bila tidak ada ikon
  *    untuk komponen ini, jatuh ke `PackageManager.getActivityIcon`.
  * 3. Render ke bitmap: plate squircle SOLID opak (isi #1E1E1E penuh
- *    + sheen lime + border lime tegas), isi drawable di
+ *    + border lime tegas, tanpa sheen — sheen gradien lime dihapus
+ *    v1.1.5 Bagian 2/2), isi drawable di
  *    tengah dengan ukuran 70% dari sisi plate, lalu isi di-mask ke
  *    squircle yang sama dengan plate (saveLayer + DST_IN — lihat
  *    [drawIconContent]). Ikon bertema (v1.1.3 Bagian 2/5): background
@@ -51,7 +50,7 @@ import javax.inject.Singleton
  * PNG lalu di-cache, jadi plate TIDAK bisa berubah mengikuti wallpaper
  * secara live. Sejak v1.1.4 Bagian 2/3 plate ikon solid opak seperti
  * permukaan launcher ([GlassSurface]) — wallpaper tidak terlihat
- * menembus plate; sheen dan border lime di atas isi opak hanya aksen.
+ * menembus plate; border lime di atas isi opak hanya aksen.
  * (Bagian 1/3 v1.1.4 sempat mempertahankan plate translusen v1.1.3;
  * Bagian 2/3 menyamakannya ke solid.)
  *
@@ -581,13 +580,15 @@ class IconEngineImpl @Inject constructor(
     }
 
     /**
-     * Menggambar plate solid ke [canvas]: isi squircle opak #1E1E1E,
-     * sheen lime tipis di separuh atas (gradien -> transparan,
-     * di-clip ke plate, di atas isi yang opak — bukan tembus
-     * pandang), lalu border lime tegas di sekeliling plate.
-     * Sejak v1.1.4 Bagian 2/3 wallpaper TIDAK terlihat menembus
-     * plate; alpha bitmap hanya tersisa di sudut-sudut luar
-     * squircle.
+     * Menggambar plate solid ke [canvas]: isi squircle opak #1E1E1E
+     * + border lime tegas di sekeliling plate. v1.1.5 Bagian 2/2:
+     * sheen lime gradien di separuh atas plate DIHAPUS total — gradien
+     * lime 0.12 -> transparan itu salah satu sisa gradien yang
+     * terlihat di v1.1.4, dan versi solid-nya (pita lime datar
+     * setengah plate) justru terlihat seperti garis keras, jadi
+     * plate kini polos satu warna + border. Sejak v1.1.4 Bagian 2/3
+     * wallpaper TIDAK terlihat menembus plate; alpha bitmap hanya
+     * tersisa di sudut-sudut luar squircle.
      */
     private fun drawPlate(canvas: Canvas, sizePx: Int) {
         val path = SquircleShape.createAndroidSquirclePath(sizePx.toFloat())
@@ -598,32 +599,6 @@ class IconEngineImpl @Inject constructor(
             style = Paint.Style.FILL
         }
         canvas.drawPath(path, fillPaint)
-
-        val sheenAlpha = if (frostedPlate) PLATE_SHEEN_ALPHA_FROSTED else PLATE_SHEEN_ALPHA_GLASS
-        val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, 0f, sizePx * PLATE_SHEEN_HEIGHT_FRACTION,
-                intArrayOf(
-                    Color.argb(
-                        (sheenAlpha * 255f).toInt().coerceIn(0, 255),
-                        Color.red(PLATE_ACCENT_COLOR),
-                        Color.green(PLATE_ACCENT_COLOR),
-                        Color.blue(PLATE_ACCENT_COLOR)
-                    ),
-                    Color.TRANSPARENT
-                ),
-                floatArrayOf(0f, 1f),
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.save()
-        canvas.clipPath(path)
-        canvas.drawRect(
-            0f, 0f,
-            sizePx.toFloat(), sizePx * PLATE_SHEEN_HEIGHT_FRACTION,
-            sheenPaint
-        )
-        canvas.restore()
 
         val borderAlpha = if (frostedPlate) PLATE_BORDER_ALPHA_FROSTED else PLATE_BORDER_ALPHA_GLASS
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -641,11 +616,12 @@ class IconEngineImpl @Inject constructor(
 
         /**
          * Warna aksen plate: volt lime #C6F135 (house style arbdevai,
-         * Bagian 1/5). Satu sumber kebenaran untuk border + sheen
-         * plate di bitmap ([drawPlate]) dan di placeholder
+         * Bagian 1/5). Satu sumber kebenaran untuk border plate di
+         * bitmap ([drawPlate]) dan di placeholder
          * [com.arbdevai.slauncher.ui.components.GlassIconPlaceholder]
          * — keduanya membaca konstanta ini, jadi tidak bisa pecah
-         * konsistensi.
+         * konsistensi. Sheen gradien lime dihapus v1.1.5 Bagian 2/2
+         * (lihat [drawPlate]).
          */
         val PLATE_ACCENT_COLOR: Int = 0xFFC6F135.toInt()
 
@@ -653,7 +629,7 @@ class IconEngineImpl @Inject constructor(
          * Warna backing glyph gelap: putih netral nyaris penuh
          * (lihat [drawGlyphBacking]). Sengaja bukan lime — backing
          * adalah latar netral supaya glyph warna apa pun terbaca,
-         * lime sudah dipakai border/sheen plate.
+         * lime sudah dipakai border plate.
          */
         private const val GLYPH_BACKING_COLOR: Int = 0xFFF5F5F5.toInt()
 
@@ -705,13 +681,6 @@ class IconEngineImpl @Inject constructor(
         /** Opasitas border lime di sekeliling plate — tegas (v1.1.4 Bagian 2/3). */
         const val PLATE_BORDER_ALPHA_GLASS: Float = 0.90f
         const val PLATE_BORDER_ALPHA_FROSTED: Float = 0.90f
-
-        /** Opasitas puncak sheen lime di tepi atas plate. */
-        const val PLATE_SHEEN_ALPHA_GLASS: Float = 0.12f
-        const val PLATE_SHEEN_ALPHA_FROSTED: Float = 0.12f
-
-        /** Tinggi sheen sebagai fraksi sisi plate (separuh atas). */
-        private const val PLATE_SHEEN_HEIGHT_FRACTION: Float = 0.5f
 
         /** Lebar border sebagai fraksi sisi plate (min 1 px). */
         private const val PLATE_BORDER_WIDTH_FRACTION: Float = 0.012f

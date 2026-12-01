@@ -5,17 +5,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -38,9 +34,9 @@ import android.content.ComponentName
  * sehingga pergantian pack langsung me-render ulang semua ikon.
  * Selama loading atau bila pemuatan gagal, yang tampil adalah plate
  * solid yang sama dengan hasil render [IconEngineImpl] (isi opak
- * #1E1E1E + sheen lime atas + border lime tegas, bukan spinner dan
- * bukan lagi kotak solid) dengan ukuran yang sama, sehingga layout
- * tidak bergeser dan tidak ada kedipan saat ikon selesai dimuat.
+ * #1E1E1E + border lime tegas, bukan spinner dan bukan lagi kotak
+ * solid) dengan ukuran yang sama, sehingga layout tidak bergeser dan
+ * tidak ada kedipan saat ikon selesai dimuat.
  * Aturan opasitas placeholder sama dengan bitmap agar keduanya
  * identik di semua HP (sejak v1.1.4 Bagian 2/3 keduanya solid
  * penuh, tanpa perbedaan kaca/frosted).
@@ -125,11 +121,10 @@ fun GlassIconPlaceholder(
     } else {
         IconEngineImpl.PLATE_BORDER_ALPHA_GLASS
     }
-    val sheenAlpha = if (frostedPlate) {
-        IconEngineImpl.PLATE_SHEEN_ALPHA_FROSTED
-    } else {
-        IconEngineImpl.PLATE_SHEEN_ALPHA_GLASS
-    }
+    // v1.1.5 Bagian 2/2: sheen gradien lime di separuh atas plate
+    // DIHAPUS (sama seperti bitmap di IconEngineImpl.drawPlate) —
+    // placeholder kini polos satu warna + border, identik dengan
+    // ikon hasil render.
     Box(
         modifier = modifier
             .size(size)
@@ -138,21 +133,5 @@ fun GlassIconPlaceholder(
                 SquircleShape()
             )
             .border(1.dp, Color(IconEngineImpl.PLATE_ACCENT_COLOR).copy(alpha = borderAlpha), SquircleShape())
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.5f)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(IconEngineImpl.PLATE_ACCENT_COLOR).copy(alpha = sheenAlpha),
-                            Color.Transparent
-                        )
-                    ),
-                    SquircleShape()
-                )
-        )
-    }
+    )
 }

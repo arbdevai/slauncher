@@ -6,10 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
-import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.SystemClock
@@ -42,14 +39,17 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Satu wallpaper bawaan: gradien netral dua warna yang digenerate di
- * kode (tanpa aset gambar). Semua warna true neutral (R = G = B).
+ * Satu wallpaper bawaan: warna SOLID netral yang digenerate di kode
+ * (tanpa aset gambar). v1.1.5 Bagian 2/2: dulu gradien vertikal dua
+ * warna (topColor -> bottomColor) — itu gradien visual yang terlihat
+ * sebagai background gradien di v1.1.4, jadi diganti satu warna solid
+ * (titik tengah gradien lama, supaya terang/gelap tiap pilihan tetap
+ * sama). Semua warna true neutral (R = G = B).
  */
 data class BuiltinWallpaper(
     val id: String,
     val label: String,
-    val topColor: Int,
-    val bottomColor: Int
+    val color: Int
 )
 
 /** Status wallpaper aktif yang dipakai WallpaperBackground. */
@@ -273,29 +273,20 @@ class WallpaperRepository @Inject constructor(
     }
 
     /**
-     * Wallpaper bawaan: gradien vertikal netral seukuran layar.
-     * Gradiennya murni vertikal (tiap kolom piksel identik), jadi
-     * bitmap selebar 1 px yang direntangkan Image (ContentScale.Crop)
-     * menghasilkan gambar yang SAMA PERSIS dengan bitmap selebar
-     * layar — hemat ~16 MB heap di Pixel 9 Pro XL (1344x2992
-     * ARGB_8888) dan ~4,6 MB di Redmi 9C (720x1600) per load.
+     * Wallpaper bawaan: warna SOLID netral seukuran layar.
+     * v1.1.5 Bagian 2/2: dulu gradien vertikal (LinearGradient
+     * topColor -> bottomColor) — diganti solid satu warna. Bitmap
+     * cukup 1x1 px yang direntangkan Image (ContentScale.Crop):
+     * warna solid direntangkan ke layar mana pun hasilnya SAMA
+     * PERSIS, dan heap yang dipakai nyaris nol.
      */
     private fun loadBuiltinWallpaper(id: String): Bitmap? {
-        val (_, height) = screenSizePx()
         val wallpaper = BUILTIN_WALLPAPERS.firstOrNull { it.id == id }
             ?: BUILTIN_WALLPAPERS.first { it.id == WALLPAPER_BUILTIN_GRAPHITE }
         return runCatching {
-            val bitmap = Bitmap.createBitmap(1, height, Bitmap.Config.ARGB_8888)
+            val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
-            val paint = Paint().apply {
-                shader = LinearGradient(
-                    0f, 0f, 0f, height.toFloat(),
-                    wallpaper.topColor,
-                    wallpaper.bottomColor,
-                    Shader.TileMode.CLAMP
-                )
-            }
-            canvas.drawRect(0f, 0f, 1f, height.toFloat(), paint)
+            canvas.drawColor(wallpaper.color)
             bitmap
         }.getOrElse { e ->
             Log.d(TAG, "wallpaper bawaan $id gagal digenerate: ${e.message}")
@@ -415,26 +406,26 @@ class WallpaperRepository @Inject constructor(
             BuiltinWallpaper(
                 id = WALLPAPER_BUILTIN_GRAPHITE,
                 label = "Grafit",
-                topColor = Color.rgb(58, 58, 58),
-                bottomColor = Color.rgb(24, 24, 24)
+                // Titik tengah gradien lama (58 -> 24).
+                color = Color.rgb(41, 41, 41)
             ),
             BuiltinWallpaper(
                 id = "mist",
                 label = "Kabut",
-                topColor = Color.rgb(232, 232, 232),
-                bottomColor = Color.rgb(196, 196, 196)
+                // Titik tengah gradien lama (232 -> 196).
+                color = Color.rgb(214, 214, 214)
             ),
             BuiltinWallpaper(
                 id = "charcoal",
                 label = "Arang",
-                topColor = Color.rgb(30, 30, 30),
-                bottomColor = Color.rgb(8, 8, 8)
+                // Titik tengah gradien lama (30 -> 8).
+                color = Color.rgb(19, 19, 19)
             ),
             BuiltinWallpaper(
                 id = "ash",
                 label = "Abu",
-                topColor = Color.rgb(150, 150, 150),
-                bottomColor = Color.rgb(110, 110, 110)
+                // Titik tengah gradien lama (150 -> 110).
+                color = Color.rgb(130, 130, 130)
             )
         )
     }
