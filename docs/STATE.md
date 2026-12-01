@@ -1,11 +1,11 @@
 # Project State & Session Memory — Slauncher
 
 ## Status Saat Ini
-- **Fase Aktif:** Fase 1 + Fase 2 + Fase 3 + Fase 4 SELESAI dan sudah push (CI hijau, run 46584850341). In-app updater SELESAI, push commit a099fafd, CI hijau run 46586105090. Rilis v1.0.0: commit `Release v1.0.0` (push via PAT, 2026-12-01) — memicu step "Publish tagged release" di workflow, tag v1.0.0. Berikutnya: smoke test di kedua HP setelah instal APK dari GitHub Release.
+- **Fase Aktif:** Fase 1 + Fase 2 + Fase 3 + Fase 4 SELESAI dan sudah push (CI hijau, run 46584850341). In-app updater SELESAI, push commit a099fafd, CI hijau run 46586105090. Rilis v1.0.0 TERBIT 2026-12-01: commit `Release v1.0.0` 96449931, CI hijau run 46587270869, GitHub Release v1.0.0 live dengan 5 APK. Berikutnya: smoke test di kedua HP setelah instal APK dari GitHub Release.
 - **Kesenjangan yang diketahui:** tidak ada kesenjangan terbuka untuk v1.0.0. Updater in-app yang sebelumnya tercatat di sini sudah diimplementasikan (lihat "In-App Updater").
 - **Versi Terakhir:** v1.0.0 (versionCode: 10000)
-- **Status CI Terakhir:** Run 46586105090 (commit a099fafd, updater) SUCCESS. Rilis v1.0.0: run CI rilis dicatat setelah push commit `Release v1.0.0` (lihat "Rilis v1.0.0" di bawah).
-- **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 974f4ec1c8da68c05c588c172a2d2390aa4203d6).
+- **Status CI Terakhir:** Run 46587270869 (commit 96449931, Release v1.0.0) SUCCESS — semua step hijau termasuk "Publish tagged release".
+- **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 964499312e7816667175df6f023390372ff6d26a).
 - **Keystore/Secrets:** Release keystore di keystore/slauncher-release.keystore (gitignored), kredensial di ~/.slauncher-release-signing.env (600, jangan hilang). 4 secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) sudah di-set via PAT + sealed-box. keytool dari Temurin JRE 17 tarball via curl+proxy (/tmp/jre17) karena apt-get di VM ini hang (apt tidak pakai proxy).
 
 ## Keputusan Terkunci (2026-12-01)
@@ -141,12 +141,13 @@ Pola-pola berikut SUDAH menjadi rule deterministik di `verify_kotlin_syntax.py` 
 
 ## Rilis v1.0.0 (2026-12-01)
 
-- Commit `Release v1.0.0` (pesan diawali persis itu — memicu step "Check for Release" di workflow, tag v1.0.0 diekstrak dari pesan commit) push via PAT helper. Hash commit + run CI rilis dicatat di sini setelah push/CI selesai.
+- Commit `Release v1.0.0` (pesan diawali persis itu — memicu step "Check for Release" di workflow, tag v1.0.0 diekstrak dari pesan commit) push via PAT helper. Hash: 964499312e7816667175df6f023390372ff6d26a. URL: https://github.com/arbdevai/slauncher/commit/964499312e7816667175df6f023390372ff6d26a
+- CI rilis: run 46587270869 SUCCESS (https://github.com/arbdevai/slauncher/actions/runs/46587270869) — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release".
+- GitHub Release TERBIT: https://github.com/arbdevai/slauncher/releases/tag/v1.0.0 (tag v1.0.0, bukan draft, bukan prerelease, dibuat 2026-12-01T06:01:25Z). Aset APK (5 file, format `Slauncher-{abi}-v1.0.0.apk`): Slauncher-arm64-v8a-v1.0.0.apk (48.704.497 byte), Slauncher-armeabi-v7a-v1.0.0.apk (48.703.586), Slauncher-universal-v1.0.0.apk (48.726.086), Slauncher-x86-v1.0.0.apk (48.704.559), Slauncher-x86_64-v1.0.0.apk (48.704.393).
 - Workflow `.github/workflows/build-apk.yml`: rename APK ke `Slauncher-{abi}-v<version>.apk`, step "Generate professional zero-emoji release notes" (`.github/scripts/generate_release_notes.py` -> `RELEASE_NOTES.md`), step "Publish tagged release" (softprops/action-gh-release@v2, tag v1.0.0, files `app/build/outputs/apk/release/*.apk`).
 - R8 TETAP MATI di v1.0.0 (lihat "Keputusan R8 (Fase 4)"). versionCode 10000, versionName 1.0.0 — tidak diubah di commit rilis.
 
 ## Tugas Aktif Selanjutnya (Next Actions)
-1. Verifikasi GitHub Release v1.0.0 terbit (tag v1.0.0, nama file APK `Slauncher-{abi}-v1.0.0.apk`) lalu catat hash commit + run CI rilis di "Rilis v1.0.0" di atas.
-2. Jalankan smoke test checklist Fase 4 di atas di kedua HP setelah instal APK dari GitHub Release (termasuk cek visual kaca Pixel 9 Pro XL + Redmi 9C).
+1. Jalankan smoke test checklist Fase 4 di atas di kedua HP setelah instal APK dari GitHub Release (termasuk cek visual kaca Pixel 9 Pro XL + Redmi 9C).
 3. Smoke test updater di HP (setelah ada rilis v1.0.1 di GitHub): buka Settings > Pembaruan > Periksa update (harus menemukan v1.0.1), unduh (progres tampil), instal (izin sumber tak dikenal bila belum aktif), verifikasi versi terpasang berubah. Cek berkala 24 jam + notifikasi tidak bisa diuji cepat tanpa menunggu — verifikasi lewat log WorkManager bila perlu.
 4. Jalankan `python3 ~/workspace/custom-skills/android-compose-builder/scripts/verify_kotlin_syntax.py .` sebelum push apa pun.
