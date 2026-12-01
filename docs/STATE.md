@@ -516,7 +516,7 @@ Keputusan user DIKUNCI 2026-12-01: ikon bertema — BUANG background kotak ikon,
 
 Menjawab keluhan user 2026-12-01 17:26 WIB: "Liquid glass lu gak real cuma kek glassmorphism." Referensi visual: `1000003132_5_2zex.png` (Home) + `1000003133_6_3f2y.png` (drawer) v1.1.2 — dock/search tampak seperti panel gelap datar, rim nyaris tak ada.
 
-- Commit: (diisi setelah push) — CI hijau run (diisi setelah CI hijau).
+- Commit: d8da45ab3a4541212ffa14cb7fbc713dd0a1dd34 — CI hijau run 46633188067 (https://github.com/arbdevai/slauncher/actions/runs/46633188067), semua step success.
 
 ### Diagnosis — akar masalah (bukti kode + sumber library, bukan tebakan)
 - Jalur refraksi SUDAH benar: `MainActivity.kt` menyediakan satu `rememberLayerBackdrop()` + `rememberGlassMode(...)` lewat `LocalGlassBackdrop`/`LocalGlassMode`; `WallpaperBackground` mendaftarkan wallpaper via `Modifier.layerBackdrop(backdrop)`; `GlassSurface` memanggil `lens()` di semua token pada mode REFRACTION. Plumbing bukan penyebab — nilainya yang membunuh efek.
