@@ -528,9 +528,10 @@ Verifikasi kode menemukan animasi drawer sudah vertikal sejak Wave 2 v1.1.0 (mas
 - Bagian 1/2 drawer force close: commit 30cc3f44, CI hijau run 46730932737; docs susulan 40d9dd54 (CI 46731881768) + 5dbb8b50 (CI 46732648826).
 - Bagian 2/2 hapus sisa gradien ke solid: commit 0ff82a80, CI hijau run 46734296449; docs susulan c51eeb05, CI hijau run 46735282317.
 - Bagian 3/3 menu long-press area kosong Home: commit 924ae24f, CI hijau run 46737318373; docs susulan 5dc17ddb, CI hijau run 46738158703.
-- Commit `Release v1.1.5` (version bump 10105/1.1.5 + PRD bagian 13 + STATE.md), CI hijau run — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release". (Nomor run + daftar APK diisi di commit docs susulan setelah CI hijau.)
+- Commit `Release v1.1.5` a570c3868872fe638404b341d2c20b6780f89b85 (version bump 10105/1.1.5 + PRD bagian 13 + STATE.md), CI hijau run 46738949053 — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release".
+- Release (terverifikasi via GitHub API): https://github.com/arbdevai/slauncher/releases/tag/v1.1.5 — tag v1.1.5, published 2026-12-01T20:35:04Z, bukan draft/prerelease, 5 APK: Slauncher-arm64-v8a-v1.1.5.apk (45.67 MB, SHA-256 b22f7ec94d89382de04539600a984fd596216becf8161be5d2b2bc158e25a42d), Slauncher-armeabi-v7a-v1.1.5.apk (45.67 MB, SHA-256 967309925b2a798771f1aa83b11d4a64a1b1d457c017f0d5942b7c41451520cc), Slauncher-universal-v1.1.5.apk (45.69 MB, SHA-256 836eb6a9c8662fd525f7e4df7fd316a95cd5a1399a0be2b555c0732a90c6033d), Slauncher-x86-v1.1.5.apk (45.67 MB, SHA-256 b70e065aa3abcbfb3dcd91d389e923acf5c7a9bda718413f5851ecbae5707215), Slauncher-x86_64-v1.1.5.apk (45.67 MB, SHA-256 4e5ac44674b717c1e29bda3211a93dd398cbe67efd8e8789448ba3fdea6b2bb9).
 
-## v1.1.5 — Bagian 1/2 Drawer force close (hotfix, SELESAI — CI menyusul)
+## v1.1.5 — Bagian 1/2 Drawer force close (hotfix, SELESAI)
 
 Laporan user 2026-12-02 02:43 WIB: membuka drawer ("Semua aplikasi") di v1.1.4 langsung FORCE CLOSE; di v1.1.3 drawer normal. R8 TETAP MATI di v1.1.5. `versionCode`/`versionName` tetap 10104/1.1.4 (bump dilakukan di commit Release oleh koordinator).
 
