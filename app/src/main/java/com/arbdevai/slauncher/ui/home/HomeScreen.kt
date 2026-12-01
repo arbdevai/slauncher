@@ -65,7 +65,7 @@ fun HomeScreen(
             )
 
             if (uiState.loading) {
-                HomeSkeletonGrid(columns = uiState.gridColumns)
+                HomeSkeletonGrid(columns = uiState.gridColumns, modifier = Modifier.weight(1f))
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(uiState.gridColumns),
@@ -178,11 +178,10 @@ private fun DockBar(
 
 /** Grid skeleton saat daftar aplikasi masih dimuat: 12 item squircle + label. */
 @Composable
-private fun HomeSkeletonGrid(columns: Int) {
+private fun HomeSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             horizontal = 16.dp,
