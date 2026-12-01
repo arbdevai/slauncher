@@ -5,16 +5,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -22,7 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,6 +59,12 @@ import java.util.Locale
 
 /**
  * Pengaturan launcher. Semua perubahan langsung tersimpan, tanpa tombol Simpan.
+ *
+ * Tata letak: 4 grup logis (Tampilan, Aplikasi, Sistem, Diagnostik & Pembaruan).
+ * Setiap grup berisi satu atau dua kartu berisi sub-bagian; hierarki tipografi:
+ * judul grup titleMedium, sub-judul kartu titleSmall, judul item bodyLarge,
+ * deskripsi bodySmall. Semua sakelar, picker, tombol, dan navigasi bekerja
+ * sama seperti sebelum penataan ulang ini — hanya presentasi yang berubah.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,488 +128,461 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(bottom = 24.dp)
         ) {
+            // ---- Grup 1: Tampilan ----
             item {
-                SettingSectionTitle("Kolom grid")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Jumlah kolom di home",
-                        modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    IconButton(
-                        onClick = { viewModel.setGridColumns(settings.gridColumns - 1) },
-                        enabled = settings.gridColumns > 3
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Remove,
-                            contentDescription = "Kurangi kolom"
-                        )
-                    }
-                    Text(text = settings.gridColumns.toString())
-                    IconButton(
-                        onClick = { viewModel.setGridColumns(settings.gridColumns + 1) },
-                        enabled = settings.gridColumns < 6
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = "Tambah kolom"
-                        )
-                    }
-                }
-            }
-
-            item {
-                SettingSectionTitle("Tema")
-                ThemeOptionRow(
-                    label = "Sistem",
-                    selected = settings.themeMode == "system",
-                    onClick = { viewModel.setThemeMode("system") }
-                )
-                ThemeOptionRow(
-                    label = "Terang",
-                    selected = settings.themeMode == "light",
-                    onClick = { viewModel.setThemeMode("light") }
-                )
-                ThemeOptionRow(
-                    label = "Gelap",
-                    selected = settings.themeMode == "dark",
-                    onClick = { viewModel.setThemeMode("dark") }
-                )
-            }
-
-            item {
-                SettingSectionTitle("Tampilan")
-                SwitchRow(
-                    label = "Liquid Glass",
-                    checked = settings.glassEnabled,
-                    onCheckedChange = { viewModel.setGlassEnabled(it) }
-                )
-                SwitchRow(
-                    label = "Mode hemat",
-                    checked = settings.powerSaver,
-                    onCheckedChange = { viewModel.setPowerSaver(it) }
-                )
-            }
-
-            item {
-                SettingSectionTitle("Wallpaper")
-                ThemeOptionRow(
-                    label = "Sistem",
-                    selected = settings.wallpaperSource == WALLPAPER_SOURCE_SYSTEM,
-                    onClick = { viewModel.setWallpaperSource(WALLPAPER_SOURCE_SYSTEM) }
-                )
-                Text(
-                    text = "Wallpaper bawaan (digenerate di aplikasi, tanpa unduhan)",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-                for (wallpaper in viewModel.builtinWallpapers) {
+                SettingsGroupTitle("Tampilan", topPadding = 16.dp)
+                SettingsCard {
+                    SettingsCardSubtitle("Kolom grid")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Jumlah kolom di home",
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        IconButton(
+                            onClick = { viewModel.setGridColumns(settings.gridColumns - 1) },
+                            enabled = settings.gridColumns > 3
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Remove,
+                                contentDescription = "Kurangi kolom"
+                            )
+                        }
+                        Text(
+                            text = settings.gridColumns.toString(),
+                            modifier = Modifier.width(24.dp),
+                            textAlign = TextAlign.Center
+                        )
+                        IconButton(
+                            onClick = { viewModel.setGridColumns(settings.gridColumns + 1) },
+                            enabled = settings.gridColumns < 6
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = "Tambah kolom"
+                            )
+                        }
+                    }
+                    SettingsDivider()
+                    SettingsCardSubtitle("Tema")
+                    ThemeOptionRow(
+                        label = "Sistem",
+                        selected = settings.themeMode == "system",
+                        onClick = { viewModel.setThemeMode("system") }
+                    )
+                    ThemeOptionRow(
+                        label = "Terang",
+                        selected = settings.themeMode == "light",
+                        onClick = { viewModel.setThemeMode("light") }
+                    )
+                    ThemeOptionRow(
+                        label = "Gelap",
+                        selected = settings.themeMode == "dark",
+                        onClick = { viewModel.setThemeMode("dark") }
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        label = "Liquid Glass",
+                        checked = settings.glassEnabled,
+                        onCheckedChange = { viewModel.setGlassEnabled(it) }
+                    )
+                    SwitchRow(
+                        label = "Mode hemat",
+                        checked = settings.powerSaver,
+                        onCheckedChange = { viewModel.setPowerSaver(it) }
+                    )
+                }
+                SettingsCard {
+                    SettingsCardSubtitle("Wallpaper")
+                    ThemeOptionRow(
+                        label = "Sistem",
+                        selected = settings.wallpaperSource == WALLPAPER_SOURCE_SYSTEM,
+                        onClick = { viewModel.setWallpaperSource(WALLPAPER_SOURCE_SYSTEM) }
+                    )
+                    SettingsDescription(
+                        "Wallpaper bawaan (digenerate di aplikasi, tanpa unduhan)"
+                    )
+                    for (wallpaper in viewModel.builtinWallpapers) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = settings.wallpaperSource ==
+                                    WALLPAPER_SOURCE_BUILTIN &&
+                                    settings.wallpaperBuiltinId == wallpaper.id,
+                                onClick = { viewModel.setWallpaperBuiltin(wallpaper.id) }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .background(
+                                        Color(wallpaper.topColor),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = wallpaper.label,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
-                            selected = settings.wallpaperSource ==
-                                WALLPAPER_SOURCE_BUILTIN &&
-                                settings.wallpaperBuiltinId == wallpaper.id,
-                            onClick = { viewModel.setWallpaperBuiltin(wallpaper.id) }
+                            selected = settings.wallpaperSource == WALLPAPER_SOURCE_CUSTOM,
+                            onClick = { wallpaperLauncher.launch("image/*") }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .background(
-                                    Color(wallpaper.topColor),
-                                    RoundedCornerShape(8.dp)
-                                )
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = wallpaper.label,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
-                        selected = settings.wallpaperSource == WALLPAPER_SOURCE_CUSTOM,
-                        onClick = { wallpaperLauncher.launch("image/*") }
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Gambar sendiri",
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Pilih gambar dari galeri atau file. Disimpan di aplikasi.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    TextButton(onClick = { wallpaperLauncher.launch("image/*") }) {
-                        Text("Pilih gambar")
-                    }
-                }
-                val wallpaperMessage = wallpaperStatus
-                if (wallpaperMessage != null) {
-                    Text(
-                        text = wallpaperMessage,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            item {
-                SettingSectionTitle("Favorit")
-                Text(
-                    text = if (favoriteApps.isEmpty()) {
-                        "Belum ada aplikasi favorit di Home."
-                    } else {
-                        "${favoriteApps.size} aplikasi favorit di Home."
-                    },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-                Text(
-                    text = "Tekan lama aplikasi di Home atau drawer untuk " +
-                        "menambah atau menghapus favorit.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            item {
-                SettingSectionTitle("Urutan drawer")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
-                        selected = settings.drawerSort == "name",
-                        onClick = { viewModel.setDrawerSort("name") }
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Nama",
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-
-            item {
-                SettingSectionTitle("Icon pack")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Pack aktif",
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = activePackLabel,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    TextButton(onClick = { showIconPackDialog = true }) {
-                        Text("Pilih")
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            item {
-                SettingSectionTitle("Aplikasi tersembunyi")
-                if (hiddenApps.isEmpty()) {
-                    Text(
-                        text = "Tidak ada aplikasi tersembunyi",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            items(
-                hiddenApps,
-                key = { item -> item.packageName },
-                contentType = { "hidden-app" }
-            ) { item ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = item.label,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = item.packageName,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    TextButton(onClick = { viewModel.unhideApp(item.packageName) }) {
-                        Text("Tampilkan")
-                    }
-                }
-            }
-
-            item {
-                SettingSectionTitle("Kunci layar")
-                SwitchRow(
-                    label = "Ketuk dua kali kunci layar",
-                    checked = deviceAdminActive,
-                    onCheckedChange = { checked ->
-                        if (checked) {
-                            adminLauncher.launch(viewModel.deviceAdminActivationIntent())
-                        } else {
-                            viewModel.deactivateDeviceAdmin()
-                        }
-                    }
-                )
-                Text(
-                    text = "Bila akses admin belum aktif, ketuk dua kali di Home membuka pencarian.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            item {
-                SettingSectionTitle("Aplikasi terkini")
-                SwitchRow(
-                    label = "Geser ke atas + tahan buka Recent",
-                    checked = settings.recentsGestureEnabled,
-                    onCheckedChange = { viewModel.setRecentsGestureEnabled(it) }
-                )
-                Text(
-                    text = "Di Home, geser ke atas lalu tahan jari sebentar untuk " +
-                        "membuka layar aplikasi terkini. Pada navigasi gestur " +
-                        "sistem, geser ke atas + tahan sudah ditangani sistem " +
-                        "sendiri, jadi gesture ini hanya relevan saat " +
-                        "navigasi 3 tombol aktif.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-                Text(
-                    text = if (recentsServiceActive) {
-                        "Layanan aksesibilitas aktif."
-                    } else {
-                        "Layanan aksesibilitas belum aktif. Aktifkan " +
-                            "Slauncher Recent di Pengaturan > Aksesibilitas " +
-                            "agar gesture ini berfungsi."
-                    },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-                if (settings.recentsGestureEnabled && !recentsServiceActive) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Buka pengaturan aksesibilitas",
-                            modifier = Modifier.weight(1f),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        TextButton(onClick = {
-                            recentsLauncher.launch(
-                                viewModel.recentsAccessibilitySettingsIntent()
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Gambar sendiri",
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                        }) {
-                            Text("Buka pengaturan")
+                            Text(
+                                text = "Pilih gambar dari galeri atau file. Disimpan di aplikasi.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = { wallpaperLauncher.launch("image/*") }) {
+                            Text("Pilih gambar")
                         }
                     }
+                    val wallpaperMessage = wallpaperStatus
+                    if (wallpaperMessage != null) {
+                        SettingsDescription(wallpaperMessage)
+                    }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
             }
 
+            // ---- Grup 2: Aplikasi ----
             item {
-                SettingSectionTitle("Diagnostik")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Log aplikasi",
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Lihat log in-app terbaru, salin ke " +
-                                "clipboard, bagikan, atau simpan sebagai " +
-                                "file teks. Log sentuhan ikut tercatat " +
-                                "bila pencatatannya dinyalakan di layar log.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    TextButton(onClick = onOpenDiagnostics) {
-                        Text("Buka log")
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            item {
-                SettingSectionTitle("Cadangan")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Cadangkan pengaturan",
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Simpan pengaturan, folder, favorit, wallpaper, " +
-                                "dan aplikasi tersembunyi ke file JSON.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    TextButton(onClick = { exportLauncher.launch(backupFileName) }) {
-                        Text("Cadangkan")
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Pulihkan pengaturan",
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Gabung isi file cadangan dengan pengaturan saat ini.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    TextButton(onClick = {
-                        importLauncher.launch(arrayOf("application/json"))
-                    }) {
-                        Text("Pulihkan")
-                    }
-                }
-                val status = backupStatus
-                if (status != null) {
-                    Text(
-                        text = status,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                SettingsGroupTitle("Aplikasi")
+                SettingsCard {
+                    SettingsCardSubtitle("Favorit")
+                    SettingsDescription(
+                        if (favoriteApps.isEmpty()) {
+                            "Belum ada aplikasi favorit di Home."
+                        } else {
+                            "${favoriteApps.size} aplikasi favorit di Home."
+                        }
                     )
+                    SettingsDescription(
+                        "Tekan lama aplikasi di Home atau drawer untuk " +
+                            "menambah atau menghapus favorit."
+                    )
+                    SettingsDivider()
+                    SettingsCardSubtitle("Urutan drawer")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = settings.drawerSort == "name",
+                            onClick = { viewModel.setDrawerSort("name") }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Nama",
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    SettingsDivider()
+                    SettingsCardSubtitle("Icon pack")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Pack aktif",
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = activePackLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = { showIconPackDialog = true }) {
+                            Text("Pilih")
+                        }
+                    }
+                    SettingsDivider()
+                    SettingsCardSubtitle("Aplikasi tersembunyi")
+                    if (hiddenApps.isEmpty()) {
+                        SettingsDescription("Tidak ada aplikasi tersembunyi")
+                    } else {
+                        for (item in hiddenApps) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.label,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = item.packageName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                TextButton(onClick = {
+                                    viewModel.unhideApp(item.packageName)
+                                }) {
+                                    Text("Tampilkan")
+                                }
+                            }
+                        }
+                    }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
             }
 
+            // ---- Grup 3: Sistem ----
             item {
-                SettingSectionTitle("Pembaruan")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Versi saat ini",
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = updateViewModel.currentVersion,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                SettingsGroupTitle("Sistem")
+                SettingsCard {
+                    SettingsCardSubtitle("Kunci layar")
+                    SwitchRow(
+                        label = "Ketuk dua kali kunci layar",
+                        checked = deviceAdminActive,
+                        onCheckedChange = { checked ->
+                            if (checked) {
+                                adminLauncher.launch(viewModel.deviceAdminActivationIntent())
+                            } else {
+                                viewModel.deactivateDeviceAdmin()
+                            }
+                        }
+                    )
+                    SettingsDescription(
+                        "Bila akses admin belum aktif, ketuk dua kali di Home membuka pencarian."
+                    )
+                    SettingsDivider()
+                    SettingsCardSubtitle("Aplikasi terkini")
+                    SwitchRow(
+                        label = "Geser ke atas + tahan buka Recent",
+                        checked = settings.recentsGestureEnabled,
+                        onCheckedChange = { viewModel.setRecentsGestureEnabled(it) }
+                    )
+                    SettingsDescription(
+                        "Di Home, geser ke atas lalu tahan jari sebentar untuk " +
+                            "membuka layar aplikasi terkini. Pada navigasi gestur " +
+                            "sistem, geser ke atas + tahan sudah ditangani sistem " +
+                            "sendiri, jadi gesture ini hanya relevan saat " +
+                            "navigasi 3 tombol aktif."
+                    )
+                    SettingsDescription(
+                        if (recentsServiceActive) {
+                            "Layanan aksesibilitas aktif."
+                        } else {
+                            "Layanan aksesibilitas belum aktif. Aktifkan " +
+                                "Slauncher Recent di Pengaturan > Aksesibilitas " +
+                                "agar gesture ini berfungsi."
+                        }
+                    )
+                    if (settings.recentsGestureEnabled && !recentsServiceActive) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Buka pengaturan aksesibilitas",
+                                modifier = Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            TextButton(onClick = {
+                                recentsLauncher.launch(
+                                    viewModel.recentsAccessibilitySettingsIntent()
+                                )
+                            }) {
+                                Text("Buka pengaturan")
+                            }
+                        }
                     }
-                    TextButton(
-                        onClick = { updateViewModel.checkForUpdates() },
-                        enabled = updateState !is UpdateState.Checking &&
-                            updateState !is UpdateState.Downloading
-                    ) {
-                        Text("Periksa update")
-                    }
-                }
-                val updateStatusText = when (val state = updateState) {
-                    is UpdateState.NotChecked -> "Belum diperiksa."
-                    is UpdateState.Checking -> "Memeriksa pembaruan..."
-                    is UpdateState.UpToDate -> "Sudah versi terbaru."
-                    is UpdateState.Available -> "Versi v${state.versionName} tersedia " +
-                        "(${formatMegabytes(state.sizeBytes)})."
-                    is UpdateState.Downloading -> "Mengunduh... " +
-                        "${(state.progress * 100).toInt()}%"
-                    is UpdateState.Downloaded -> "Unduhan terverifikasi. Siap dipasang."
-                    is UpdateState.Failed -> "Gagal: ${state.reason}"
-                }
-                Text(
-                    text = updateStatusText,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-                if (updateState is UpdateState.Available) {
+                    SettingsDivider()
+                    SettingsCardSubtitle("Cadangan")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Unduh versi terbaru dari GitHub Release.",
-                            modifier = Modifier.weight(1f),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        TextButton(onClick = { updateViewModel.downloadUpdate() }) {
-                            Text("Unduh & instal")
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Cadangkan pengaturan",
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Simpan pengaturan, folder, favorit, wallpaper, " +
+                                    "dan aplikasi tersembunyi ke file JSON.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = { exportLauncher.launch(backupFileName) }) {
+                            Text("Cadangkan")
                         }
                     }
-                }
-                if (updateState is UpdateState.Downloaded) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Berkas sudah terverifikasi.",
-                            modifier = Modifier.weight(1f),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        TextButton(onClick = { updateViewModel.installDownloaded() }) {
-                            Text("Instal")
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Pulihkan pengaturan",
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Gabung isi file cadangan dengan pengaturan saat ini.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = {
+                            importLauncher.launch(arrayOf("application/json"))
+                        }) {
+                            Text("Pulihkan")
+                        }
+                    }
+                    val status = backupStatus
+                    if (status != null) {
+                        SettingsDescription(status)
+                    }
+                }
+            }
+
+            // ---- Grup 4: Diagnostik & Pembaruan ----
+            item {
+                SettingsGroupTitle("Diagnostik & Pembaruan")
+                SettingsCard {
+                    SettingsCardSubtitle("Diagnostik")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Log aplikasi",
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Lihat log in-app terbaru, salin ke " +
+                                    "clipboard, bagikan, atau simpan sebagai " +
+                                    "file teks. Log sentuhan ikut tercatat " +
+                                    "bila pencatatannya dinyalakan di layar log.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = onOpenDiagnostics) {
+                            Text("Buka log")
+                        }
+                    }
+                    SettingsDivider()
+                    SettingsCardSubtitle("Pembaruan")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Versi saat ini",
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = updateViewModel.currentVersion,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(
+                            onClick = { updateViewModel.checkForUpdates() },
+                            enabled = updateState !is UpdateState.Checking &&
+                                updateState !is UpdateState.Downloading
+                        ) {
+                            Text("Periksa update")
+                        }
+                    }
+                    val updateStatusText = when (val state = updateState) {
+                        is UpdateState.NotChecked -> "Belum diperiksa."
+                        is UpdateState.Checking -> "Memeriksa pembaruan..."
+                        is UpdateState.UpToDate -> "Sudah versi terbaru."
+                        is UpdateState.Available -> "Versi v${state.versionName} tersedia " +
+                            "(${formatMegabytes(state.sizeBytes)})."
+                        is UpdateState.Downloading -> "Mengunduh... " +
+                            "${(state.progress * 100).toInt()}%"
+                        is UpdateState.Downloaded -> "Unduhan terverifikasi. Siap dipasang."
+                        is UpdateState.Failed -> "Gagal: ${state.reason}"
+                    }
+                    SettingsDescription(updateStatusText)
+                    if (updateState is UpdateState.Available) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Unduh versi terbaru dari GitHub Release.",
+                                modifier = Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            TextButton(onClick = { updateViewModel.downloadUpdate() }) {
+                                Text("Unduh & instal")
+                            }
+                        }
+                    }
+                    if (updateState is UpdateState.Downloaded) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Berkas sudah terverifikasi.",
+                                modifier = Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            TextButton(onClick = { updateViewModel.installDownloaded() }) {
+                                Text("Instal")
+                            }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -640,12 +624,69 @@ fun SettingsScreen(
     }
 }
 
+/** Judul grup: titleMedium, warna primary, jarak atas konsisten antar grup. */
 @Composable
-private fun SettingSectionTitle(title: String) {
+private fun SettingsGroupTitle(text: String, topPadding: Dp = 24.dp) {
     Text(
-        text = title,
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+        modifier = Modifier.padding(
+            start = 16.dp,
+            end = 16.dp,
+            top = topPadding,
+            bottom = 8.dp
+        )
+    )
+}
+
+/** Kartu pembungkus sub-bagian dalam satu grup. */
+@Composable
+private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+    ) {
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            content()
+        }
+    }
+}
+
+/** Sub-judul di dalam kartu: titleSmall. */
+@Composable
+private fun SettingsCardSubtitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+    )
+}
+
+/** Pemisah antar sub-bagian di dalam kartu. */
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    )
+}
+
+/** Teks deskripsi: bodySmall, warna onSurfaceVariant. */
+@Composable
+private fun SettingsDescription(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
     )
 }
 
@@ -664,7 +705,7 @@ private fun ThemeOptionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = onClick)
@@ -685,7 +726,7 @@ private fun SwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -706,7 +747,7 @@ private fun IconPackOptionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = onClick)

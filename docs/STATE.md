@@ -449,6 +449,32 @@ Feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): panel raksasa hilan
 - [ ] Label Home/dock/folder/search: konsisten 2 baris (grid/folder) / ellipsis (search); dock tanpa label tidak berubah.
 - [ ] Regresi: favorit, folder, gesture, wallpaper, updater — semua seperti v1.1.1.
 
+### Bagian 3/4 — Settings UI/UX (SELESAI)
+
+#### Pengelompokan akhir (4 grup, 12 sub-bagian lama dipertahankan utuh)
+- **Tampilan** — Kolom grid (stepper), Tema (Sistem/Terang/Gelap), Liquid Glass + Mode hemat, Wallpaper (sistem / bawaan 4 gradien / gambar sendiri + status). Dua kartu: kartu 1 grid+tema+glass, kartu 2 wallpaper.
+- **Aplikasi** — Favorit (info jumlah + petunjuk long-press), Urutan drawer (Nama), Icon pack (pack aktif + dialog pilih), Aplikasi tersembunyi (daftar + tombol Tampilkan / teks kosong).
+- **Sistem** — Kunci layar (switch admin + penjelasan), Aplikasi terkini (switch gesture + penjelasan + status layanan + tombol buka pengaturan aksesibilitas bila aktif tapi layanan belum aktif), Cadangan (Cadangkan / Pulihkan + status).
+- **Diagnostik & Pembaruan** — Diagnostik (Log aplikasi → layar log), Pembaruan (versi saat ini + status + Periksa update / Unduh & instal / Instal).
+
+#### Perubahan presentasi (hanya presentasi — tanpa perubahan fungsi/perilaku)
+- Setiap grup: judul grup `titleMedium` warna primary + satu/dua kartu `surfaceContainerHigh` (netral, mengikuti tema gelap/terang) sudut 16dp, padding horizontal 16dp, jarak antar kartu 12dp, jarak antar grup 24dp (grup pertama 16dp dari TopAppBar), padding bawah list 24dp.
+- Hierarki tipografi: judul grup titleMedium → sub-judul kartu titleSmall → judul item bodyLarge → deskripsi bodySmall (onSurfaceVariant). Sebelumnya judul section tanpa style (bodyLarge default, warna primary) dan deskripsi tanpa style — hierarki tidak terbaca.
+- Pemisah rapi: `HorizontalDivider` (outline 50%) antar sub-bagian di dalam kartu; sebelumnya tidak ada pemisah sama sekali dan jarak antar section timpang (sebagian diakhiri Spacer 16dp, sebagian menempel langsung ke section berikut).
+- Spacing item konsisten: baris radio 8dp vertikal, baris switch 10dp vertikal, deskripsi 4dp vertikal — sebelumnya semua baris memakai vertical 4dp yang sama rapatnya dengan teks deskripsi, sehingga item dan deskripsi sulit dibedakan.
+- Angka stepper kolom grid diberi lebar tetap 24dp rata tengah supaya tidak bergeser saat angka berubah.
+- Daftar aplikasi tersembunyi dipindah dari `items()` LazyColumn ke `forEach` di dalam Column kartu (daftar kecil, biasanya < 10 item) — satu-satunya perubahan struktural, tanpa perubahan perilaku: tombol Tampilkan tetap memanggil `unhideApp` yang sama.
+- Semua teks Indonesia, label, sakelar, picker, tombol, dan navigasi dipertahankan persis; zero emoji; warna netral mengikuti tema yang ada.
+
+#### File kunci Bagian 3/4
+- `ui/settings/SettingsScreen.kt` (satu-satunya file yang diubah; komponen baru: `SettingsGroupTitle`, `SettingsCard`, `SettingsCardSubtitle`, `SettingsDivider`, `SettingsDescription`)
+- TIDAK disentuh: `SettingsViewModel.kt`, `core/icons/*`, `ui/components/*`, `feature/widgets/*`, `feature/diagnostics/*`, versionCode/versionName (10101/1.1.1).
+
+#### Smoke test Bagian 3/4 (jalankan di kedua HP setelah instal build ini)
+- [ ] 4 grup tampil berurutan dengan judul jelas; kartu rapi, tidak ada section menempel atau jarak timpang.
+- [ ] Semua kontrol bekerja seperti v1.1.1: stepper kolom, tema, glass/hemat, wallpaper (sistem/bawaan/custom), icon pack, unhide, kunci layar, gesture recent, backup/restore, periksa update, buka log.
+- [ ] Teks terbaca di tema gelap maupun terang; deskripsi bodySmall tidak tertukar dengan judul item.
+
 ## Tugas Aktif Selanjutnya (Next Actions)
 1. Jalankan smoke test v1.1.1 di kedua HP setelah instal APK dari GitHub Release (lihat "Smoke Test v1.1.1" di atas) — terutama Redmi 9C mode SOLID: panel raksasa hilang + drawer menampilkan semua aplikasi.
 2. Smoke test updater di HP (setelah rilis v1.1.1 di GitHub): buka Settings > Pembaruan > Periksa update (harus menemukan v1.1.1 saat terpasang v1.1.0), unduh (progres tampil), instal (izin sumber tak dikenal bila belum aktif), verifikasi versi terpasang berubah. Cek berkala 24 jam + notifikasi tidak bisa diuji cepat tanpa menunggu — verifikasi lewat log WorkManager bila perlu.
