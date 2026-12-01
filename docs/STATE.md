@@ -554,11 +554,11 @@ Laporan user 2026-12-02 02:43 WIB: membuka drawer ("Semua aplikasi") di v1.1.4 l
 - [ ] Drawer: buka dari Home (tombol grid / geser ke atas) — TIDAK force close; grid alfabetis penuh tampil; scroll panjang mulus.
 - [ ] Drawer tetap menampilkan semua aplikasi (tidak ada aplikasi yang hilang karena dedup — dedup hanya membuang activity launcher kedua dari paket yang sama).
 - [ ] Search, folder (isi + tambah aplikasi), Home favorit: buka semua — tidak ada force close.
-- [ ] Diagnostik: buka layar Diagnostik — entri `[crash]` dari v1.1.4 TIDAK ada (crash lama tidak tercatat karena handler baru dipasang di v1.1.5); bila drawer masih crash, entri `[crash]` + nama file `logs/crash-*.txt` HARUS muncul di sini — kirim isi entri itu untuk diagnosis lanjut.
+- [ ] Diagnostik (hanya bila drawer sudah bisa dibuka — satu-satunya jalan ke Settings adalah lewat drawer, jadi bila drawer masih crash, layar Diagnostik tidak bisa dicapai dan tidak ada log yang bisa dikirim user): buka layar Diagnostik — entri `[crash]` dari v1.1.4 TIDAK ada (crash lama tidak tercatat karena handler baru dipasang di v1.1.5); bila crash lain terjadi nanti, entri `[crash]` + nama file `logs/crash-*.txt` muncul di sini.
 - [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget, backup/restore — semua seperti v1.1.4.
 
 ### Sisa risiko
-- Paket pemicu duplikat persisnya belum bisa dipastikan tanpa HP/log (bug laten sejak Fase 4; daftar aplikasi HP berubah antara v1.1.3 dan v1.1.4). Bila drawer masih crash setelah bagian ini, jejaknya kini TERCATAT (handler crash baru) — baca entri `[crash]` di Diagnostik sebelum menebak lagi.
+- Paket pemicu duplikat persisnya belum bisa dipastikan tanpa HP/log (bug laten sejak Fase 4; daftar aplikasi HP berubah antara v1.1.3 dan v1.1.4). Catatan user 2026-12-02 02:58 WIB: user TIDAK BISA kirim log crash — satu-satunya jalan ke Settings (dan Diagnostik) adalah lewat drawer, dan drawer-nya yang force close. Jadi verifikasi bagian ini murni "drawer terbuka tanpa force close"; bila drawer masih crash, tidak ada jejak yang bisa diambil user — laporkan saja drawer masih crash dan di HP mana. Handler crash baru tetap berguna untuk crash lain yang tidak memblokir jalan ke Diagnostik (jejak tersimpan di `filesDir/logs/crash-*.txt` + entri `[crash]`).
 - `warmUpIcons` + render massal cache-dingin pasca-update tetap membebani CPU di HP low-RAM (bukan crash deterministik); bila drawer terasa berat di buka pertama setelah update, itu pemanasan, bukan regresi.
 
 ## v1.1.3 — Bagian 1/5 Palet OLED hitam + volt lime (SELESAI)
