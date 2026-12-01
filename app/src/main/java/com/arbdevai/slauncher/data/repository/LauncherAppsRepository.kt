@@ -59,8 +59,9 @@ class LauncherAppsRepository @Inject constructor(
      * [Dispatchers.Default]; [refresh] yang dipanggil HomeViewModel
      * sesaat sesudahnya tidak perlu mengulang pemindaian
      * getActivityList + getPackageInfo yang sama. Receiver paket
-     * tetap selalu memanggil [loadApps] langsung, jadi instalasi
-     * atau hapus aplikasi tidak pernah terlewat oleh flag ini.
+     * tetap selalu memanggil [loadApps] dengan force=true, jadi
+     * instalasi atau hapus aplikasi tidak pernah terlewat oleh
+     * flag ini.
      */
     private val initialLoadCompleted = AtomicBoolean(false)
 
@@ -76,11 +77,21 @@ class LauncherAppsRepository @Inject constructor(
     private val loadInProgress = AtomicBoolean(false)
 
     /**
-     * True bila ada permintaan [loadApps] yang dilewati karena
-     * pemuatan sedang berjalan. Pemuatan yang berjalan mengulang
+     * True bila ada permintaan muat ulang PAKSA ([loadApps] dengan
+     * force=true, yaitu dari receiver perubahan paket) yang dilewati
+     * karena pemuatan sedang berjalan. Pemuatan yang berjalan mengulang
      * sekali di akhir bila flag ini menyala, supaya perubahan paket
      * (instal/hapus) yang terjadi selagi pemuatan berjalan tidak
      * hilang — permintaan digabung, bukan dibuang.
+     *
+     * v1.2.0 Bagian 4/6: flag ini HANYA boleh disetel pemanggil paksa.
+     * Sebelumnya SETIAP pemanggil yang dilewati menyetelnya, termasuk
+     * [refresh] duplikat saat startup — akibatnya satu pemuatan awal
+     * selalu diikuti satu pemindaian penuh kedua yang tidak perlu
+     * (log v1.1.5: loadApps 3-4x per launch), dan tiap broadcast paket
+     * yang datang selagi pemuatan berjalan menambah satu pemindaian
+     * lagi. Pemanggil non-paksa yang dilewati kini diam-diam memakai
+     * hasil pemuatan yang sedang berjalan, tanpa meminta ulang.
      */
     private val reloadRequested = AtomicBoolean(false)
 
@@ -95,7 +106,9 @@ class LauncherAppsRepository @Inject constructor(
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            scope.launch { loadApps() }
+            // Perubahan paket nyata (instal/hapus/ubah): muat ulang
+            // paksa — pemuatan ulang yang sah, bukan duplikat startup.
+            scope.launch { loadApps(force = true) }
         }
     }
 
@@ -182,18 +195,42 @@ class LauncherAppsRepository @Inject constructor(
         }
     }
 
-    private fun loadApps() {
+    private fun loadApps(force: Boolean = false) {
+        // Pemuatan awal sudah selesai dan ini bukan muat ulang paksa:
+        // tidak ada yang perlu dipindai lagi.
+        if (!force && initialLoadCompleted.get()) return
         // Pemuatan sudah berjalan (init vs refresh HomeViewModel vs
         // receiver paket): lewati, jangan tumpuk pemindaian penuh
-        // kedua; pemuatan yang berjalan mengulang sekali di akhir
-        // bila ada permintaan reload (lihat finally di bawah).
+        // kedua. Hanya pemanggil PAKSA (receiver perubahan paket)
+        // yang meminta ulang sekali di akhir; pemanggil non-paksa
+        // (init/refresh) memakai hasil pemuatan yang sedang berjalan
+        // — v1.2.0 Bagian 4/6: sebelum perbaikan, refresh duplikat
+        // saat startup ikut menyetel reloadRequested sehingga satu
+        // pemuatan awal selalu diikuti satu pemindaian penuh kedua,
+        // dan tiap broadcast paket selagi memuat menambah satu lagi
+        // (log v1.1.5: loadApps 3-4x per launch).
         if (!loadInProgress.compareAndSet(false, true)) {
-            reloadRequested.set(true)
-            AppLogger.log("performa", "loadApps dilewati: pemuatan sedang berjalan")
+            if (force) {
+                reloadRequested.set(true)
+                AppLogger.log(
+                    "performa",
+                    "loadApps dilewati: pemuatan sedang berjalan " +
+                        "(muat ulang dijadwalkan sekali di akhir)"
+                )
+            } else {
+                AppLogger.log(
+                    "performa",
+                    "loadApps dilewati: pemuatan awal sedang berjalan"
+                )
+            }
             return
         }
         val startMs = SystemClock.uptimeMillis()
         try {
+            // Balapan: pemuatan awal selesai di antara pemeriksaan
+            // completed di atas dan CAS — jangan memindai ulang
+            // daftar yang baru saja selesai dimuat.
+            if (!force && initialLoadCompleted.get()) return
             val activities = runCatching {
                 launcherApps?.getActivityList(null, Process.myUserHandle()).orEmpty()
             }.getOrElse { return }
@@ -252,7 +289,11 @@ class LauncherAppsRepository @Inject constructor(
         } finally {
             loadInProgress.set(false)
             if (reloadRequested.compareAndSet(true, false)) {
-                scope.launch { loadApps() }
+                // Muat ulang HARUS paksa: initialLoadCompleted kini
+                // true, jadi loadApps() biasa langsung kembali tanpa
+                // memindai — perubahan paket yang dijadwalkan ulang
+                // akan hilang bila tidak paksa.
+                scope.launch { loadApps(force = true) }
             }
         }
     }

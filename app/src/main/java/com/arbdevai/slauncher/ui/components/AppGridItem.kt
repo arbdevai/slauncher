@@ -72,19 +72,31 @@ fun AppGridItem(
                 // ("APKMirror I...", "Mobile Lege...") padahal sel
                 // grid masih punya ruang vertikal. Ellipsis tetap
                 // aktif untuk nama yang bahkan 2 baris tidak muat.
+                // v1.2.0 Bagian 4/6: 13sp/16sp -> 12sp/15sp. Sel grid
+                // 5 kolom hanya ~58dp lebarnya, jadi di 13sp nama
+                // 19 huruf ("APKMirror Installer") tidak muat 2
+                // baris; di 12sp tiap baris memuat ~9 huruf sehingga
+                // nama itu tampil penuh ("APKMirror" / "Installer").
+                // Nama yang butuh 3 baris ("Bus Simulator
+                // Indonesia", 23 huruf) tetap terpotong ellipsis di
+                // baris kedua — batas grid 5 kolom, bukan bug: kolom
+                // tidak dikecilkan demi nama panjang.
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 // Label duduk langsung di atas wallpaper di grid
                 // Home/drawer: bayangan tipis lokal menjamin kontras
                 // di wallpaper terang tanpa mengubah layout/warna.
-                // v1.1.3 Bagian 5/5: 12sp → 13sp Medium, lineHeight
+                // v1.1.3 Bagian 5/5: 12sp -> 13sp Medium, lineHeight
                 // 16sp — label terbaca tanpa terlihat seperti
                 // catatan kaki; konsisten dengan nama folder.
+                // v1.2.0 Bagian 4/6: kembali ke 12sp (alasan di
+                // atas) — item ini dipakai Home dan drawer bersama,
+                // jadi label Home ikut 12sp, tetap konsisten.
                 style = TextStyle(
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    lineHeight = 16.sp,
+                    lineHeight = 15.sp,
                     shadow = AppLabelShadow
                 ),
                 color = MaterialTheme.colorScheme.onSurface

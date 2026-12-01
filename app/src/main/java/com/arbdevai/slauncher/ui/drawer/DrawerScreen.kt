@@ -52,11 +52,15 @@ import com.arbdevai.slauncher.ui.theme.SlauncherSearchBar
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 
 /**
- * App drawer (Wave 2): grid 5 kolom, scroll vertikal, tiap sel ikon +
- * label (AppGridItem yang sama dengan Home). Bilah pencarian solid di
- * atas memfilter grid secara live lewat FuzzySearch yang sama dengan
- * layar Search (lihat DrawerViewModel). Wallpaper ditampilkan di
- * belakang grid.
+ * App drawer (Wave 2, dibangun ulang v1.2.0 Bagian 4/6): grid 5 kolom
+ * solid, scroll vertikal, tiap sel ikon polos + label (AppGridItem
+ * yang sama dengan Home — tanpa wrapper plate/border/shadow di item
+ * grid, ikon langsung dari AppIcon Bagian 2/6). Bilah pencarian
+ * solid token Bagian 1/6 di atas memfilter grid secara live lewat
+ * FuzzySearch yang sama dengan layar Search (lihat DrawerViewModel).
+ * Wallpaper ditampilkan di belakang grid. Menu long-press di-hoist
+ * (satu menu per layar, di luar grid), animasi vertikal diatur di
+ * SlauncherNav (buka bawah->atas, tutup atas->bawah).
  */
 @Composable
 fun DrawerScreen(
@@ -223,7 +227,12 @@ fun DrawerScreen(
                             horizontal = 20.dp,
                             vertical = 12.dp
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        // v1.2.0 Bagian 4/6: jarak antar sel 12dp ->
+                        // 8dp — sel grid melebar ~54dp -> ~58dp
+                        // sehingga label 2 baris 12sp memuat lebih
+                        // banyak huruf (lihat AppGridItem); jumlah
+                        // kolom tetap 5, padding tepi tidak berubah.
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(
@@ -307,7 +316,9 @@ private fun DrawerSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
             horizontal = 20.dp,
             vertical = 12.dp
         ),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        // Jarak antar sel sama dengan grid isi (8dp, Bagian 4/6)
+        // supaya skeleton sejajar dengan grid saat daftar tampil.
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(15) {

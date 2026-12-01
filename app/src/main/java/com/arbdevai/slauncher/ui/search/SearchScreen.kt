@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -51,8 +52,13 @@ import com.arbdevai.slauncher.ui.theme.SlauncherSearchBar
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 
 /**
- * Pencarian aplikasi + shortcut. TextField autofocus dengan keyboard
- * langsung tampil; hasil menampilkan label dan package name.
+ * Pencarian aplikasi + shortcut (dibangun ulang v1.2.0 Bagian 4/6).
+ * TextField autofocus dengan keyboard langsung tampil; hasil
+ * menampilkan label dan package name. Bilah pencarian memakai token
+ * solid Bagian 1/6, ikon hasil polos Bagian 2/6 (AppIcon langsung,
+ * tanpa plate/border), chip shortcut solid tanpa border (bukan
+ * AssistChip outline bawaan). Logika filter + dedup + kunci lazy
+ * list tidak berubah (lihat SearchViewModel + DrawerViewModel).
  */
 @Composable
 fun SearchScreen(
@@ -269,6 +275,17 @@ private fun SearchRow(
                     AssistChip(
                         onClick = { onShortcutClick(shortcut.id) },
                         label = { Text(shortcut.shortLabel) },
+                        // v1.2.0 Bagian 4/6: chip shortcut solid
+                        // tanpa border — AssistChip bawaan adalah
+                        // chip outline (border outlineVariant);
+                        // permukaan solid surfaceContainerHigh
+                        // (#1E1E1E tema gelap) + border null sesuai
+                        // aturan token Bagian 1/6.
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme
+                                .surfaceContainerHigh
+                        ),
+                        border = null,
                         modifier = Modifier.padding(end = 8.dp)
                     )
                 }
