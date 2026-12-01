@@ -476,6 +476,51 @@ Feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): panel raksasa hilan
 - [ ] Semua kontrol bekerja seperti v1.1.1: stepper kolom, tema, glass/hemat, wallpaper (sistem/bawaan/custom), icon pack, unhide, kunci layar, gesture recent, backup/restore, periksa update, buka log.
 - [ ] Teks terbaca di tema gelap maupun terang; deskripsi bodySmall tidak tertukar dengan judul item.
 
+### Bagian 4/4 — Widget (SELESAI)
+
+#### Akar masalah — diagnosis dari kode (bukan tebakan)
+- `WidgetPicker.kt` BUKAN dead code: `WidgetArea.kt:82` memanggil `rememberWidgetAddLauncher(manager, store)` dan `:99` memanggil `addLauncher.addWidget(activity)` dari pill — wiring utuh.
+- Satu-satunya jalur tambah widget adalah picker sistem: `WidgetPicker.kt` lama `:48-68` — `addWidget` mengalokasi id lalu `pickLauncher.launch(Intent(ACTION_APPWIDGET_PICK))`; bila HP tidak punya activity yang menangani intent itu, `ActivityNotFoundException` ditangkap di `:57`, id dihapus, dan fungsi kembali TANPA callback, log, atau umpan balik UI apa pun. Di HP user (Redmi 9C, LineageOS 21) pill persis berperilaku seperti ini: tap, tidak ada apa-apa.
+- Tidak ada jalur cadangan: `WidgetHostManager.kt:53` sudah menyediakan `getProviders()` (`AppWidgetManager.installedProviders`), tapi grep seluruh `app/src` membuktikan fungsi itu TIDAK PERNAH dipanggil di mana pun. Pemilih dalam aplikasi belum pernah ada.
+- Umpan balik nol di semua sisi: `WidgetArea.kt:99` lama — bila `activity == null`, pill juga diam saja. Pembatalan picker oleh pengguna pun tidak dibedakan dari kegagalan sistem.
+- Tinggi wadah tidak cocok dengan ukuran yang diteruskan ke provider: `WidgetArea.kt:134` lama — wadah `height(160.dp * placement.spanY / 2)` = 80/160/320 dp untuk Kecil/Sedang/Besar, sementara menu ukuran meneruskan `minHeight`/`maxHeight` 120/200/320 dp ke `updateAppWidgetOptions` — isi widget Kecil (120) dan Sedang (200) lebih tinggi dari wadahnya (80/160) sehingga terpotong. `AndroidView` di `:142` lama juga hanya `fillMaxWidth()` (tanpa tinggi), jadi tinggi host view tidak terikat wadah.
+- Jalur bind langsung lama tidak memeriksa `info.configure`: di jalur picker sistem konfigurasi ditangani picker itu sendiri, tapi jalur dalam-aplikasi yang baru WAJIB menanganinya sendiri (lihat perbaikan).
+- `WidgetHostManager.launchBindFlow` lama (startActivity tanpa hasil) tidak pernah dipakai di mana pun — dihapus.
+
+#### Perbaikan
+- Pemilih provider DALAM aplikasi sebagai jalur UTAMA (bukan cadangan): `WidgetProviderPickerDialog` (WidgetPicker.kt) — daftar semua provider dari `getInstalledProviders()`, diurutkan alfabetis, tiap baris ikon provider (`loadIcon`) + nama widget (`loadLabel`) + nama aplikasi pemiliknya. `ACTION_APPWIDGET_PICK` tidak lagi dipakai sama sekali: pemilih tidak bergantung pada activity milik launcher sistem, jadi selalu bisa dibuka selama ada provider terpasang.
+- Flow bind yang benar: alokasi id via AppWidgetHost → `bindAppWidgetIdIfAllowed` → bila belum diizinkan, intent sistem `ACTION_APPWIDGET_BIND` lewat ActivityResultLauncher (dialog persetujuan sistem) → bila provider punya `configure != null`, activity konfigurasinya dibuka lewat `ACTION_APPWIDGET_CONFIGURE` (`WidgetHostManager.createConfigureIntent`) → placement baru disimpan HANYA setelah bind + konfigurasi RESULT_OK. Izin `BIND_APPWIDGET` TIDAK dideklarasikan di Manifest (signature|privileged, tidak bisa dimiliki aplikasi biasa) — verifikasi grep: tidak ada `BIND_APPWIDGET` di repo.
+- Umpan balik selalu ada: bila tidak ada provider terpasang, Snackbar "Tidak ada widget yang bisa ditambahkan"; bila bind ditolak / konfigurasi dibatalkan, Snackbar "Widget tidak ditambahkan"; bila activity bind/konfigurasi tidak ditemukan, Snackbar "Widget tidak dapat ditambahkan di perangkat ini"; bila activity null, Snackbar "Tidak dapat membuka penambah widget". SnackbarHost menempel di `WidgetArea` (overlay bawah, tidak mengubah layout HomeScreen).
+- Tinggi wadah diperbaiki: `WidgetSize` pindah dari `WidgetArea.kt` ke `WidgetModels.kt` (satu sumber kebenaran, dipakai picker + area): wadah `height(size.heightDp.dp)` dengan nilai yang SAMA dengan opsi `updateAppWidgetOptions` (120/200/320) — tidak ada lagi pemotongan. `AndroidView` kini `fillMaxSize()` sehingga host view mengisi wadah. Ukuran awal widget baru diturunkan dari `info.minHeight` provider (`WidgetSize.forMinHeight`: <=150 Kecil, <=260 Sedang, sisanya Besar) supaya tidak terpotong sejak pertama tampil. Wadah kosong (belum ada widget) tetap hanya pill tambah — kecil, tidak makan layar.
+- Placement yatim dibersihkan: bila `createHostView` melempar (provider sudah dihapus dari HP), `WidgetHostItem` menghapus placement + id lewat `LaunchedEffect` (sebelumnya baris kosong menumpuk selamanya).
+- Log widget ke `AppLogger` (sumber `"widget"`, tanpa nama paket/aplikasi): ditambahkan / dihapus / ukuran diubah / tidak ada provider / bind ditolak / konfigurasi dibatalkan — terlihat di layar Diagnostik (Bagian 3/4).
+- TIDAK disentuh: `core/icons/*`, `ui/components/AppIcon.kt`, `ui/components/AppGridItem.kt`, `ui/settings/SettingsScreen.kt`, `feature/diagnostics/*`, `HomeScreen.kt`, `MainActivity.kt`, Manifest, versionCode/versionName (10101/1.1.1).
+
+#### File kunci Bagian 4/4
+- `feature/widgets/WidgetPicker.kt` (ditulis ulang: `WidgetAddLauncher` tanpa jalur picker sistem, launcher bind + konfigurasi, `WidgetProviderPickerDialog`)
+- `feature/widgets/WidgetArea.kt` (SnackbarHost + state dialog pemilih, tinggi wadah = `WidgetSize.heightDp`, `AndroidView fillMaxSize`, bersih-bersih placement yatim)
+- `feature/widgets/WidgetModels.kt` (`WidgetSize` + `fromSpanY` + `forMinHeight`)
+- `feature/widgets/WidgetHostManager.kt` (baru: `createConfigureIntent`; hapus: `launchBindFlow` yang tak terpakai + import yang ikut mati)
+- TIDAK diubah: `WidgetPlacementStore.kt` (penyimpanan placement sudah benar).
+
+#### Batasan yang diketahui
+- Pemilih dalam aplikasi menampilkan ikon + nama, BUKAN gambar pratinjau besar widget seperti picker sistem (preview image tidak ditampilkan — daftar tetap ringkas; pratinjau penuh hanya terlihat setelah widget terpasang).
+- `getInstalledProviders()` mengembalikan provider yang terlihat oleh launcher; provider dari profil kerja / profil lain tidak dijamin muncul (keterbatasan API, bukan bug).
+- Belum ada drag-and-drop untuk memindah urutan widget (posisi = urutan tambah; hapus + tambah ulang untuk menyusun ulang). Di luar scope hotfix.
+- Belum terverifikasi di HP: dialog pemilih di Redmi 9C (apakah semua provider muncul), dialog persetujuan bind sistem, activity konfigurasi widget yang butuhnya (mis. widget jam/kalender), dan tinggi wadah vs isi widget nyata.
+
+#### Smoke test Bagian 4/4 (jalankan di kedua HP setelah instal build ini)
+- [ ] Tap pill "Tambah widget" — dialog "Pilih widget" terbuka, menampilkan daftar widget terpasang (ikon + nama + nama aplikasi).
+- [ ] Pilih satu widget — bila sistem meminta persetujuan bind, dialog sistem muncul; setujui — widget tampil di Home dengan tinggi yang pas (tidak terpotong, tidak ada ruang kosong besar).
+- [ ] Pilih widget yang butuh konfigurasi (bila ada di HP, mis. widget jam) — activity konfigurasinya terbuka; selesaikan — widget tampil; batalkan — widget tidak tampil + Snackbar "Widget tidak ditambahkan".
+- [ ] Tolak dialog bind sistem — widget tidak tampil + Snackbar "Widget tidak ditambahkan", tidak ada crash.
+- [ ] Ubah ukuran dari menu titik tiga (Kecil/Sedang/Besar) — wadah + isi widget berubah bersama, tidak terpotong.
+- [ ] Hapus widget dari menu titik tiga — widget hilang dari Home; tutup paksa aplikasi lalu buka lagi — widget yang tersisa tetap ada (placement tersimpan).
+- [ ] HP tanpa widget terpasang (atau sembunyikan semua provider): tap pill — Snackbar "Tidak ada widget yang bisa ditambahkan".
+- [ ] Hapus aplikasi pemilik widget yang terpasang, buka Slauncher — baris widget usang hilang sendiri (tidak ada baris kosong).
+- [ ] Diagnostik: Settings → Diagnostik → "Buka log" — event widget (ditambahkan/dihapus/ukuran diubah) tercatat.
+- [ ] Regresi: favorit, folder, drawer, gesture, wallpaper, updater — semua seperti v1.1.1.
+
 ## Tugas Aktif Selanjutnya (Next Actions)
 1. Jalankan smoke test v1.1.1 di kedua HP setelah instal APK dari GitHub Release (lihat "Smoke Test v1.1.1" di atas) — terutama Redmi 9C mode SOLID: panel raksasa hilang + drawer menampilkan semua aplikasi.
 2. Smoke test updater di HP (setelah rilis v1.1.1 di GitHub): buka Settings > Pembaruan > Periksa update (harus menemukan v1.1.1 saat terpasang v1.1.0), unduh (progres tampil), instal (izin sumber tak dikenal bila belum aktif), verifikasi versi terpasang berubah. Cek berkala 24 jam + notifikasi tidak bisa diuji cepat tanpa menunggu — verifikasi lewat log WorkManager bila perlu.

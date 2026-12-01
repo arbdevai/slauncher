@@ -1,11 +1,9 @@
 package com.arbdevai.slauncher.feature.widgets
 
-import android.app.Activity
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -111,25 +109,15 @@ class WidgetHostManager @Inject constructor(
     }
 
     /**
-     * Mengirim intent ACTION_APPWIDGET_BIND lewat [Activity.startActivity].
-     * Jalur ini tidak mengembalikan hasil bind ke pemanggil; pemanggil yang
-     * butuh hasil harus memakai [createBindIntent] dengan
-     * ActivityResultLauncher.
-     *
-     * @return true bila intent terkirim, false bila provider tidak lagi
-     * tersedia, binding ternyata sudah diizinkan, atau tidak ada activity
-     * sistem yang menangani intent.
+     * Membangun intent sistem ACTION_APPWIDGET_CONFIGURE untuk
+     * [appWidgetId]. Dipakai pemanggil yang butuh hasil konfigurasi
+     * lewat ActivityResultLauncher: placement baru disimpan hanya bila
+     * hasilnya OK.
      */
-    fun launchBindFlow(activity: Activity, appWidgetId: Int, provider: ComponentName): Boolean {
-        if (getAppWidgetInfo(appWidgetId) == null) return false
-        if (bindAppWidgetIdIfAllowed(appWidgetId, provider)) return false
-        return try {
-            activity.startActivity(createBindIntent(appWidgetId, provider))
-            true
-        } catch (e: ActivityNotFoundException) {
-            false
-        } catch (e: SecurityException) {
-            false
+    fun createConfigureIntent(appWidgetId: Int, configure: ComponentName): Intent {
+        return Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            component = configure
         }
     }
 
