@@ -176,8 +176,8 @@ fun HomeScreen(
                                     TouchLogger.log(
                                         "pointer-observer",
                                         "press",
-                                        x = firstChange?.position.x,
-                                        y = firstChange?.position.y,
+                                        x = firstChange?.position?.x,
+                                        y = firstChange?.position?.y,
                                         detail = "pointers=${event.changes.size}"
                                     )
                                 }
@@ -190,8 +190,8 @@ fun HomeScreen(
                                         TouchLogger.log(
                                             "pointer-observer",
                                             "move",
-                                            x = firstChange?.position.x,
-                                            y = firstChange?.position.y,
+                                            x = firstChange?.position?.x,
+                                            y = firstChange?.position?.y,
                                             detail = "pointers=${event.changes.size}"
                                         )
                                     }
@@ -203,8 +203,8 @@ fun HomeScreen(
                                         TouchLogger.log(
                                             "pointer-observer",
                                             "release",
-                                            x = firstChange?.position.x,
-                                            y = firstChange?.position.y,
+                                            x = firstChange?.position?.x,
+                                            y = firstChange?.position?.y,
                                             detail = "pointers=${event.changes.size}"
                                         )
                                     }
