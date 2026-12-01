@@ -477,6 +477,7 @@ Feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): panel raksasa hilan
 - [ ] Teks terbaca di tema gelap maupun terang; deskripsi bodySmall tidak tertukar dengan judul item.
 
 ### Bagian 4/4 — Widget (SELESAI)
+- Commit 85dbc6d9e4f91f2be5e0312b97602509e3214fdc, CI hijau run 46619921723.
 
 #### Akar masalah — diagnosis dari kode (bukan tebakan)
 - `WidgetPicker.kt` BUKAN dead code: `WidgetArea.kt:82` memanggil `rememberWidgetAddLauncher(manager, store)` dan `:99` memanggil `addLauncher.addWidget(activity)` dari pill — wiring utuh.
