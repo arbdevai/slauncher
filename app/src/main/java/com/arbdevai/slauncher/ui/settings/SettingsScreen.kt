@@ -565,13 +565,14 @@ private fun SettingsGroupTitle(text: String, topPadding: Dp = 24.dp) {
     )
 }
 
-/** Kartu pembungkus sub-bagian dalam satu grup. */
+/** Kartu pembungkus sub-bagian dalam satu grup: permukaan solid tanpa shadow (v1.2.0 Bagian 5/6 — Card M3 default elevation 1dp, memberi bayangan + tonal lift yang melanggar aturan permukaan solid). */
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()

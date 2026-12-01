@@ -1,6 +1,7 @@
 package com.arbdevai.slauncher
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -22,6 +23,23 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Wallpaper sistem digambar OS di belakang jendela
+        // (v1.2.0 Bagian 5/6): aplikasi biasa TIDAK BISA lagi membaca
+        // wallpaper sistem langsung — mulai Android 13 getDrawable /
+        // getWallpaperFile mengembalikan wallpaper bawaan yang salah,
+        // dan mulai Android 14 keduanya selalu melempar
+        // SecurityException (dok. resmi WallpaperManager; hanya
+        // pemegang MANAGE_EXTERNAL_STORAGE yang masih bisa). Satu-satunya
+        // cara menampilkan wallpaper sistem (statis maupun live) adalah
+        // FLAG_SHOW_WALLPAPER + latar jendela transparan — cara yang
+        // dipakai semua launcher (dok. getDrawable sendiri menunjuk ke
+        // flag ini). WallpaperBackground menggambar bitmap sendiri bila
+        // ada, atau tidak menggambar apa-apa (transparan) bila wallpaper
+        // digambar sistem, jadi flag ini aman dinyalakan permanen:
+        // sumber bawaan / gambar sendiri tetap menutupinya dengan
+        // bitmap opak mereka.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        window.setBackgroundDrawableResource(android.R.color.transparent)
         enableEdgeToEdge()
         setContent {
             val settingsViewModel: SettingsViewModel = hiltViewModel()

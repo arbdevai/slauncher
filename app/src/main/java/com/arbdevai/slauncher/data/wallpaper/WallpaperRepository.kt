@@ -1,7 +1,10 @@
 package com.arbdevai.slauncher.data.wallpaper
 
 import android.app.WallpaperManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -9,6 +12,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
@@ -59,7 +63,18 @@ data class WallpaperState(
     val luminance: Float? = null,
     val source: String = WALLPAPER_SOURCE_SYSTEM,
     /** True bila luminance di atas ambang terang: scrim gelap ditambahkan. */
-    val isLight: Boolean = false
+    val isLight: Boolean = false,
+    /**
+     * True bila wallpaper sistem digambar OS di belakang jendela
+     * (FLAG_SHOW_WALLPAPER di MainActivity) dan WallpaperBackground
+     * TIDAK BOLEH menggambar latar opak apa pun di atasnya — latar
+     * tema hitam akan menutup wallpaper. True bila sumbernya sistem
+     * (atau fallback ke sistem) dan tidak ada bitmap yang berhasil
+     * dimuat. Di Android 13+ ini jalur normal, bukan kegagalan:
+     * akses wallpaper langsung diblokir OS (lihat
+     * [WallpaperRepository]).
+     */
+    val showSystemWallpaper: Boolean = false
 )
 
 /** Entry point Hilt untuk WallpaperBackground (pola yang sama dengan WidgetArea/AppIcon). */
@@ -73,24 +88,38 @@ interface WallpaperEntryPoint {
  * Memuat dan menyediakan wallpaper aktif untuk Home/Search.
  *
  * Sumber (dipilih di Settings, tersimpan di DataStore):
- * - sistem: drawable WallpaperManager sistem.
- * - bawaan: gradien netral yang digenerate di kode.
+ * - sistem: wallpaper sistem, digambar OS di belakang jendela
+ *   (FLAG_SHOW_WALLPAPER di MainActivity); bitmap hanya dimuat di
+ *   Android 12 ke bawah untuk luminance, di Android 13+ bitmap
+ *   TIDAK PERNAH dimuat (lihat diagnosis di bawah).
+ * - bawaan: warna solid netral yang digenerate di kode.
  * - sendiri: gambar pengguna (SAF), disimpan di filesDir/wallpaper/custom.jpg.
  *
  * Picker ini HANYA mengubah latar di dalam Slauncher, tidak pernah
  * memanggil WallpaperManager.setBitmap — jadi izin SET_WALLPAPER
  * tidak dibutuhkan dan tidak ditambahkan ke manifest.
  *
- * Diagnosis wallpaper hitam (screenshot user 2026-12-01): kode lama
- * memanggil `drawable?.toBitmap()` tanpa ukuran. Bila drawable sistem
- * punya intrinsic size -1 (atau bukan BitmapDrawable),
- * `toBitmap()` melempar IllegalArgumentException dan runCatching
- * mengembalikan null, sehingga WallpaperBackground jatuh ke warna
- * latar tema (hitam OLED) — persis yang terlihat di screenshot.
- * Perbaikan di sini: ukuran piksel layar eksplisit, `toBitmap(w, h)`
- * yang me-render drawable apa pun lewat Canvas, plus jalur cadangan
- * lewat getWallpaperFile + decode dengan inSampleSize. Setiap
- * kegagalan dicatat Log.d agar bisa dikonfirmasi di HP.
+ * Diagnosis wallpaper hitam (log user v1.1.5, Redmi 9C — Android 14):
+ * WallpaperManager.drawable selalu melempar SecurityException dan
+ * getWallpaperFile selalu gagal, di SETIAP launch, dalam ~7 ms
+ * (tanpa kerja decode sama sekali). BUKAN live wallpaper, BUKAN
+ * ukuran layar, BUKAN drawable null: dok. resmi WallpaperManager
+ * menyatakan mulai Android 13 akses wallpaper langsung "tidak
+ * mungkin lagi" (dikembalikan wallpaper bawaan yang salah) dan mulai
+ * Android 14 getDrawable/getWallpaperFile "selalu melempar
+ * SecurityException" — hanya pemegang MANAGE_EXTERNAL_STORAGE
+ * (akses semua file, tidak pantas diminta launcher) yang masih bisa.
+ * Diagnosis Wave 2 (toBitmap tanpa ukuran) hanya benar untuk
+ * Android 12 ke bawah. Perbaikan v1.2.0 Bagian 5/6: jangan lagi
+ * mencoba membaca bitmap sistem di Android 13+; MainActivity
+ * menyalakan FLAG_SHOW_WALLPAPER + latar jendela transparan, dan
+ * WallpaperBackground tidak menggambar apa-apa yang opak bila
+ * showSystemWallpaper true — sistem yang menggambar wallpaper
+ * (statis maupun live) di belakang jendela, selalu terkini.
+ * Luminance untuk scrim diambil dari getWallpaperColors (API ini
+ * TIDAK diblokir dok. resmi — tanpa catatan batasan akses).
+ * Jalur bitmap lama dipertahankan untuk Android 12 ke bawah.
+ * Setiap kegagalan dicatat Log.d agar bisa dikonfirmasi di HP.
  */
 @Singleton
 class WallpaperRepository @Inject constructor(
@@ -104,12 +133,39 @@ class WallpaperRepository @Inject constructor(
     private val _wallpaperState = MutableStateFlow(WallpaperState())
     val wallpaperState: StateFlow<WallpaperState> = _wallpaperState.asStateFlow()
 
+    // Pilihan terakhir dari DataStore, supaya receiver perubahan
+    // wallpaper sistem bisa memuat ulang tanpa membaca DataStore lagi.
+    @Volatile
+    private var lastSource: String = WALLPAPER_SOURCE_SYSTEM
+    @Volatile
+    private var lastBuiltinId: String = WALLPAPER_BUILTIN_GRAPHITE
+
+    // Wallpaper sistem diganti di luar Slauncher (mis. dari aplikasi
+    // Galeri / Pengaturan): gambarnya digambar ulang otomatis oleh
+    // sistem di belakang jendela, tapi luminance (scrim) di state ini
+    // akan basi bila tidak dimuat ulang. Pola receiver sama dengan
+    // LauncherAppsRepository (application context, @Singleton —
+    // hidup selama proses, tidak perlu unregister).
+    private val wallpaperChangedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            scope.launch { reload(lastSource, lastBuiltinId) }
+        }
+    }
+
     init {
+        runCatching {
+            context.registerReceiver(
+                wallpaperChangedReceiver,
+                IntentFilter(Intent.ACTION_WALLPAPER_CHANGED)
+            )
+        }
         scope.launch {
             settingsRepository.settings
                 .map { settings -> settings.wallpaperSource to settings.wallpaperBuiltinId }
                 .distinctUntilChanged()
                 .collect { (source, builtinId) ->
+                    lastSource = source
+                    lastBuiltinId = builtinId
                     reload(source, builtinId)
                 }
         }
@@ -185,21 +241,38 @@ class WallpaperRepository @Inject constructor(
         // Muat ulang lain sudah dimulai selagi yang ini berjalan:
         // hasil lama dibuang supaya tidak menimpa pilihan terbaru.
         if (generation != loadGeneration.get()) return
+        // Wallpaper sistem yang tidak berhasil dimuat sebagai bitmap
+        // (Android 13+, live wallpaper, atau kegagalan lain) digambar
+        // OS di belakang jendela (FLAG_SHOW_WALLPAPER di MainActivity)
+        // — BUKAN latar tema hitam. Bawaan dikecualikan: bitmap bawaan
+        // praktis tidak pernah gagal, dan bila gagal pun yang benar
+        // adalah latar tema, bukan wallpaper sistem. Aturan yang sama
+        // berlaku untuk sumber sendiri yang filenya hilang lalu jatuh
+        // ke sistem: bila bitmap sistem juga tidak ada, wallpaper
+        // sistem tetap tampil lewat jendela.
+        val showSystemWallpaper = bitmap == null && source != WALLPAPER_SOURCE_BUILTIN
         val luminance = bitmap?.let { calculateLuminance(it) }
+            ?: if (showSystemWallpaper) systemWallpaperLuminance() else null
         _wallpaperState.value = WallpaperState(
             bitmap = bitmap,
             luminance = luminance,
             source = source,
-            isLight = luminance != null && luminance > LIGHT_LUMINANCE_THRESHOLD
+            isLight = luminance != null && luminance > LIGHT_LUMINANCE_THRESHOLD,
+            showSystemWallpaper = showSystemWallpaper
         )
         Log.d(TAG, "wallpaper aktif: source=$source luminance=$luminance " +
-            "bitmap=${bitmap?.width}x${bitmap?.height}")
+            "bitmap=${bitmap?.width}x${bitmap?.height} " +
+            "digambarOS=$showSystemWallpaper")
         AppLogger.log(
             "performa",
-            "wallpaper: source=$source ${bitmap?.width}x${bitmap?.height} " +
-                "dalam ${SystemClock.uptimeMillis() - loadStartMs} ms"
+            "wallpaper: source=$source " +
+                (if (showSystemWallpaper) "digambar-OS"
+                else "${bitmap?.width}x${bitmap?.height}") +
+                " dalam ${SystemClock.uptimeMillis() - loadStartMs} ms"
         )
-        if (bitmap == null) {
+        // bitmap null + showSystemWallpaper BUKAN kegagalan (jalur
+        // normal di Android 13+): jangan catat ERROR seperti dulu.
+        if (bitmap == null && !showSystemWallpaper) {
             AppLogger.log(
                 "wallpaper",
                 "Wallpaper gagal dimuat (source=$source), memakai latar tema.",
@@ -210,12 +283,27 @@ class WallpaperRepository @Inject constructor(
 
     /**
      * Wallpaper sistem dengan ukuran piksel layar eksplisit.
+     * HANYA untuk Android 12 ke bawah — di Android 13+ fungsi ini
+     * langsung mengembalikan null tanpa mencoba apa-apa (lihat di
+     * bawah), dan wallpaper digambar OS di belakang jendela.
      * Jalur 1: drawable.toBitmap(lebar, tinggi) — me-render drawable
      * apa pun (termasuk non-bitmap / intrinsic -1) lewat Canvas.
      * Jalur 2 (cadangan): getWallpaperFile(FLAG_SYSTEM) + decode
      * dengan inSampleSize ke ukuran layar.
      */
     private fun loadSystemWallpaper(): Bitmap? {
+        // Android 13+: getDrawable() mengembalikan wallpaper bawaan
+        // yang SALAH (bukan wallpaper user) dan getWallpaperFile()
+        // sama; Android 14+: keduanya selalu melempar
+        // SecurityException (dok. resmi WallpaperManager). Mencoba
+        // pun hanya membuang waktu dan — di Android 13 — berisiko
+        // menampilkan wallpaper yang salah. Kembalikan null: pemanggil
+        // memakai wallpaper yang digambar OS (showSystemWallpaper).
+        if (Build.VERSION.SDK_INT >= 33) {
+            Log.d(TAG, "wallpaper sistem: akses langsung dilewati " +
+                "(API ${Build.VERSION.SDK_INT} diblokir OS), digambar OS")
+            return null
+        }
         val (width, height) = screenSizePx()
         val wallpaperManager = WallpaperManager.getInstance(context)
         // try/catch biasa (bukan runCatching): validator pre-flight
@@ -267,9 +355,38 @@ class WallpaperRepository @Inject constructor(
             null
         }
         if (fileBitmap == null) {
-            Log.d(TAG, "wallpaper sistem: kedua jalur gagal, fallback latar tema")
+            Log.d(TAG, "wallpaper sistem: kedua jalur gagal, " +
+                "wallpaper digambar OS di belakang jendela")
         }
         return fileBitmap
+    }
+
+    /**
+     * Perkiraan luminance wallpaper sistem TANPA membaca bitmapnya:
+     * warna primer dari WallpaperManager.getWallpaperColors (API ini
+     * TIDAK diblokir seperti getDrawable/getWallpaperFile — dok.
+     * resmi tidak mencantumkan batasan akses; hanya bisa null bila
+     * warna masih diproses sistem atau live wallpaper tidak
+     * mengimplementasikan onComputeColors). Dipakai untuk scrim bila
+     * wallpaper digambar OS. Berjalan di Dispatchers.Default
+     * (reload) — API ini lewat IPC dan tidak boleh dipanggil di
+     * UI thread. Rumus sama dengan [calculateLuminance] (Rec.709,
+     * gamma-space) supaya ambang terang 0.5 tetap konsisten.
+     */
+    private fun systemWallpaperLuminance(): Float? {
+        return runCatching {
+            val colors = WallpaperManager.getInstance(context)
+                .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+                ?: return@runCatching null
+            val argb = colors.primaryColor.toArgb()
+            val r = Color.red(argb) / 255f
+            val g = Color.green(argb) / 255f
+            val b = Color.blue(argb) / 255f
+            0.2126f * r + 0.7152f * g + 0.0722f * b
+        }.getOrElse { e ->
+            Log.d(TAG, "wallpaper sistem: getWallpaperColors gagal: ${e.message}")
+            null
+        }
     }
 
     /**

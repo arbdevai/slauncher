@@ -58,8 +58,20 @@ private const val LIGHT_WALLPAPER_SCRIM_ALPHA = 0.22f
 /**
  * Latar belakang layar launcher: wallpaper aktif dari
  * [WallpaperRepository] (sistem / bawaan / gambar sendiri), di belakang
- * konten. Bila wallpaper tidak tersedia, jatuh ke warna latar tema yang
- * solid.
+ * konten.
+ *
+ * Tiga keadaan, sesuai [WallpaperState]:
+ * - bitmap tersedia (bawaan, gambar sendiri, atau sistem di Android 12
+ *   ke bawah): gambar digambar penuh, ContentScale.Crop.
+ * - showSystemWallpaper (sistem di Android 13+, live wallpaper, atau
+ *   bitmap sistem gagal dimuat): TIDAK menggambar apa-apa yang opak —
+ *   wallpaper digambar OS di belakang jendela (FLAG_SHOW_WALLPAPER di
+ *   MainActivity) dan latar tema hitam di sini justru akan
+ *   menutupinya. Ini perbaikan v1.2.0 Bagian 5/6 atas kegagalan muat
+ *   wallpaper sistem di setiap launch (Android 14 memblokir akses
+ *   wallpaper langsung — lihat WallpaperRepository).
+ * - selain itu (mis. bitmap bawaan gagal digenerate — praktis tidak
+ *   pernah): jatuh ke warna latar tema yang solid.
  *
  * Keterbacaan di wallpaper terang: bila wallpaper tergolong terang,
  * scrim gelap tipis digambar di atas gambar (teks dan ikon di Home
@@ -91,6 +103,17 @@ fun WallpaperBackground(modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
+            if (wallpaperState.isLight) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = LIGHT_WALLPAPER_SCRIM_ALPHA))
+                )
+            }
+        } else if (wallpaperState.showSystemWallpaper) {
+            // Wallpaper sistem digambar OS di belakang jendela:
+            // sengaja tidak menggambar latar apa pun di sini.
+            // Hanya scrim bila wallpaper tergolong terang.
             if (wallpaperState.isLight) {
                 Box(
                     modifier = Modifier

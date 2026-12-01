@@ -97,8 +97,9 @@ fun FolderGridItem(
             text = folder.name,
             // Sama seperti label aplikasi (v1.1.2 Bagian 2/4): nama
             // folder boleh 2 baris, rata tengah, ellipsis bila tetap
-            // tidak muat. v1.1.3 Bagian 5/5: 12sp → 13sp Medium,
-            // lineHeight 16sp — selaras label aplikasi.
+            // tidak muat. 13sp Medium (v1.1.3 Bagian 5/5) dipertahankan:
+            // grid Home 4 kolom (label aplikasi 12sp sejak v1.2.0
+            // Bagian 4/6 karena sel drawer 5 kolom lebih sempit).
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,

@@ -81,6 +81,14 @@ fun WidgetArea(modifier: Modifier = Modifier) {
     val placements by store.placements.collectAsStateWithLifecycle(initialValue = emptyList())
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // v1.2.0 Bagian 5/6 (rapian catatan Bagian 3/6): belum ada widget
+    // terpasang -> jangan render apa-apa. Sebelumnya Box kosong +
+    // padding 12dp vertikal dari HomeScreen menyisakan ~24dp ruang
+    // kosong di Home. Begitu widget pertama ditambah, placements
+    // tidak kosong dan area dirender normal; startListening hanya
+    // berjalan bila ada widget yang perlu didengarkan.
+    if (placements.isEmpty()) return
+
     DisposableEffect(manager) {
         manager.startListening()
         onDispose { manager.stopListening() }
