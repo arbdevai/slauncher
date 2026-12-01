@@ -463,7 +463,7 @@ Arah desain DIKUNCI user 2026-12-01 17:35 WIB: palet DrxTool — OLED hitam + vo
 
 Keputusan user DIKUNCI 2026-12-01: ikon bertema — BUANG background kotak ikon, sisakan glyph-nya saja. User sadar akan risiko glyph gelap (dicatat di v1.1.2) dan tetap memutuskan ini. Referensi visual: `1000003132_5_2zex.png` (Home) + `1000003133_6_3f2y.png` (drawer) v1.1.2 — plate squircle, tapi gambar ikon di dalamnya masih kotak (putih/hijau/teal).
 
-- Commit: (diisi setelah push) — CI hijau run (diisi setelah hijau).
+- Commit: e82c1565fd4adf6df590c5738ad6fa6066b11f64 — CI hijau run 46630992270 (https://github.com/arbdevai/slauncher/actions/runs/46630992270), semua step success.
 
 ### Diagnosis — akar masalah (bukti kode)
 - Jalur render tunggal tetap `IconEngineImpl.drawIconContent()` (v1.1.2): isi digambar lalu di-mask ke squircle yang sama dengan plate (saveLayer + DST_IN). Mask hanya menyeragamkan BENTUK — background AdaptiveIcon (persegi penuh: putih Chrome/Brave/Message, hijau Telepon, teal Alpha) sengaja dipertahankan saat itu karena glyph gelap butuh background-nya. Akibatnya di screenshot v1.1.2 isi ikon tetap tampil sebagai KOTAK di dalam plate squircle — yang diseragamkan bentuk luarnya saja, bukan latarnya.
