@@ -1,0 +1,50 @@
+# Product Requirement Document (PRD) — Slauncher
+
+## 1. Identitas Aplikasi
+- **Nama Aplikasi:** Slauncher
+- **Package Name:** com.arbdevai.slauncher
+- **Repo:** arbdevai/slauncher (lokal: ~/workspace/repos/arbdevai/slauncher)
+- **Min SDK / Target SDK / Compile SDK:** 30 (Android 11) / 36 (Android 16) / 36
+- **Arsitektur:** Single-Activity, Clean Architecture (Data -> Domain -> UI), Jetpack Compose Material 3 Expressive sebagai base.
+- **Build:** GitHub Actions saja, dilarang build Gradle lokal (aturan android-compose-builder). Commit rilis diawali `Release vX.Y.Z`.
+
+## 2. Keputusan Terkunci (2026-12-01)
+- **Stack UI:** Native Kotlin + Jetpack Compose. Bukan Flutter / React Native / KMP untuk UI launcher.
+- **Native layer:** Kotlin dulu. Rust (NDK/UniFFI) hanya opsional nanti kalau profiling menunjukkan bottleneck (misal fuzzy search, indexing). Go ditolak untuk launcher UI (gomobile ditinggalkan, tidak ada akses Compose/LauncherApps/AppWidgetHost).
+- **Liquid Glass:** Bukan blur + alpha. Definisi benar: refraksi geometris real-time dari gambar di belakang kaca via shader AGSL. Engine v1: Kyant0 AndroidLiquidGlass / Backdrop 2.0.0 (`io.github.kyant0:backdrop:2.0.0`) sebagai engine, dibungkus design system sendiri (token GlassDock, GlassSheet, GlassSearchBar, GlassFolder). Material 3 Expressive hanya base frosted glass, bukan refraksi.
+- **Pengecualian aturan skill:** Aturan android-compose-builder yang melarang glassmorphism untuk kartu status/alert TIDAK berlaku untuk material kaca ini — kaca adalah produk inti Slauncher, bukan dekorasi.
+- **Ikon — Glass squircle seragam (terkunci 2026-12-01):** Satu `IconEngine` untuk semua ikon, tidak ada jalur yang menampilkan ikon mentah dari PackageManager di UI. AdaptiveIcon di-render ulang ke satu bentuk squircle, padding dan ukuran sama, isi ikon 68-70% dari plate. Ikon legacy ditaruh di plate netral yang sama. Icon pack hanya 1 aktif global, fallback ke hasil normalisasi (bukan tema lain). Hasil di-cache ke disk.
+- **Performa:** Kaca hanya di permukaan mengambang (dock, search bar, sheet, folder, context menu), bukan di tiap row drawer. Mode hemat otomatis di HP low-end: matikan refraksi, sisakan blur statis / solid. HP test: Pixel 9 Pro XL (Android 14) sebagai utama, Redmi 9C (LineageOS 21 / Android 14, Helio G35, RAM 4 GB) sebagai test low-end.
+
+## 3. Fallback Liquid Glass per SDK
+- **API 30-31 (Android 11-12):** Frosted / solid, tanpa refraksi penuh. RenderEffect blur baru tersedia API 31.
+- **API 32:** Blur, refraksi terbatas.
+- **API 33+ (Android 13+):** Full AGSL refraction.
+- **API 34 (HP user):** Full glass.
+
+## 4. MVP Inti (Fase 1 — disetujui 2026-12-01)
+- [ ] Home: grid app, dock glass, wallpaper, cold start cepat
+- [ ] App drawer: daftar app via LauncherApps, search, loading skeleton (bukan spinner fullscreen)
+- [ ] Search: cari app + shortcut, fuzzy
+- [ ] Widget host: AppWidgetHost, tambah / hapus / resize widget dasar
+- [ ] IconEngine: normalisasi squircle + cache disk
+- [ ] Settings dasar: grid, DataStore
+- [ ] In-app updater (pola skill: streaming .part, verifikasi APK)
+
+## 5. Fase Berikutnya (bukan MVP)
+- Fase 2: Sistem kaca penuh + fallback performa + token glass
+- Fase 3: Folder, gesture, hide app, icon pack picker, backup setting
+- Fase 4: Macrobenchmark, baseline profile, jank test Pixel vs Redmi 9C
+
+## 6. Kebutuhan Teknis
+- **System API:** LauncherApps, PackageManager, ShortcutManager, AppWidgetHost, Drag & Drop.
+- **Permission:** QUERY_ALL_PACKAGES (wajib deklarasi Play Store saat rilis), POST_NOTIFICATIONS, REQUEST_INSTALL_PACKAGES (updater).
+- **Storage:** DataStore (setting), Room (folder / hidden apps / statistik — ditambahkan saat Fase 3).
+- **Image:** Coil + disk cache khusus ikon.
+- **DI:** Hilt (diputuskan untuk project besar; ditambahkan saat Fase 1 membutuhkan).
+- **Bahasa:** Kotlin 2.2, Compose BOM 2025.09.00, AGP 8.13.0.
+
+## 7. Batasan & Desain Sistem
+- Ikuti android-compose-builder: nol dummy data, skeleton shimmer saat loading, nol emoji dekoratif di UI/microcopy/commit, ikon vektor Material, warna netral true neutral/OLED (bukan navy #0F172A dkk), Scaffold + contentWindowInsets + imePadding.
+- Launcher harus tetap responsif 60/120fps; jank di scroll drawer adalah bug P0.
+- Jangan loncat fitur: tuntaskan satu vertical slice (data -> ViewModel/StateFlow -> Compose Screen) sebelum pindah.
