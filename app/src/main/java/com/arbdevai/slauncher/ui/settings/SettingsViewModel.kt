@@ -8,6 +8,7 @@ import com.arbdevai.slauncher.core.device.ScreenLockManager
 import com.arbdevai.slauncher.core.icons.IconEngine
 import com.arbdevai.slauncher.core.icons.IconPackInfo
 import com.arbdevai.slauncher.core.icons.IconPackRepository
+import com.arbdevai.slauncher.core.recents.RecentsManager
 import com.arbdevai.slauncher.data.backup.BackupManager
 import com.arbdevai.slauncher.data.repository.AppRepository
 import com.arbdevai.slauncher.data.repository.LauncherDataRepository
@@ -39,6 +40,7 @@ class SettingsViewModel @Inject constructor(
     private val appRepository: AppRepository,
     private val launcherDataRepository: LauncherDataRepository,
     private val screenLockManager: ScreenLockManager,
+    private val recentsManager: RecentsManager,
     private val backupManager: BackupManager
 ) : ViewModel() {
 
@@ -76,6 +78,10 @@ class SettingsViewModel @Inject constructor(
     private val _deviceAdminActive = MutableStateFlow(screenLockManager.isAdminActive())
     val deviceAdminActive: StateFlow<Boolean> = _deviceAdminActive.asStateFlow()
 
+    private val _recentsServiceActive =
+        MutableStateFlow(recentsManager.isServiceEnabled())
+    val recentsServiceActive: StateFlow<Boolean> = _recentsServiceActive.asStateFlow()
+
     private val _backupStatus = MutableStateFlow<String?>(null)
     val backupStatus: StateFlow<String?> = _backupStatus.asStateFlow()
 
@@ -106,6 +112,23 @@ class SettingsViewModel @Inject constructor(
 
     fun setDrawerSort(sort: String) {
         viewModelScope.launch { settingsRepository.setDrawerSort(sort) }
+    }
+
+    /** Mengaktifkan/mematikan gesture Recent (geser ke atas + tahan). */
+    fun setRecentsGestureEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setRecentsGestureEnabled(enabled)
+        }
+    }
+
+    /** Membaca ulang status service aksesibilitas Recent dari sistem. */
+    fun refreshRecentsServiceState() {
+        _recentsServiceActive.value = recentsManager.isServiceEnabled()
+    }
+
+    /** Intent ke halaman Aksesibilitas sistem untuk mengaktifkan service. */
+    fun recentsAccessibilitySettingsIntent(): Intent {
+        return recentsManager.accessibilitySettingsIntent()
     }
 
     /**

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.arbdevai.slauncher.core.device.ScreenLockManager
 import com.arbdevai.slauncher.core.icons.IconEngine
+import com.arbdevai.slauncher.core.recents.RecentsManager
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.repository.AppRepository
 import com.arbdevai.slauncher.data.repository.FolderWithApps
@@ -32,6 +33,7 @@ data class HomeUiState(
     val allApps: List<AppInfo> = emptyList(),
     val folders: List<FolderWithApps> = emptyList(),
     val gridColumns: Int = 4,
+    val recentsGestureEnabled: Boolean = false,
     val dockApps: List<AppInfo> = emptyList(),
     val loading: Boolean = true
 )
@@ -42,7 +44,8 @@ class HomeViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val launcherDataRepository: LauncherDataRepository,
     private val iconEngine: IconEngine,
-    private val screenLockManager: ScreenLockManager
+    private val screenLockManager: ScreenLockManager,
+    private val recentsManager: RecentsManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -83,6 +86,7 @@ class HomeViewModel @Inject constructor(
                     allApps = allApps,
                     folders = folders,
                     gridColumns = settings.gridColumns,
+                    recentsGestureEnabled = settings.recentsGestureEnabled,
                     dockApps = dock,
                     loading = apps.isEmpty() && !refreshDone
                 )
@@ -121,6 +125,17 @@ class HomeViewModel @Inject constructor(
      */
     fun tryLockScreen(): Boolean {
         return screenLockManager.lockNow()
+    }
+
+    /**
+     * Membuka layar aplikasi terkini bila gesture Recent diaktifkan dan
+     * service aksesibilitas sedang aktif. Mengembalikan false bila
+     * pengaturan mati atau service belum aktif, sehingga pemanggil
+     * (RecentsGestureTracker) tidak melakukan apa-apa.
+     */
+    fun tryOpenRecents(): Boolean {
+        if (!_uiState.value.recentsGestureEnabled) return false
+        return recentsManager.openRecents()
     }
 
     fun createFolder(name: String, firstApp: AppInfo? = null) {

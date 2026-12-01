@@ -28,6 +28,7 @@ data class LauncherSettings(
     val powerSaver: Boolean = false,
     val themeMode: String = "system",
     val drawerSort: String = "name",
+    val recentsGestureEnabled: Boolean = false,
     val dockApps: List<String> = emptyList()
 )
 
@@ -54,6 +55,7 @@ class SettingsRepository @Inject constructor(
                 powerSaver = preferences[Keys.POWER_SAVER] ?: false,
                 themeMode = preferences[Keys.THEME_MODE] ?: "system",
                 drawerSort = preferences[Keys.DRAWER_SORT] ?: "name",
+                recentsGestureEnabled = preferences[Keys.RECENTS_GESTURE_ENABLED] ?: false,
                 dockApps = preferences[Keys.DOCK_APPS]
                     ?.split(",")
                     ?.map { it.trim() }
@@ -103,6 +105,17 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Gesture Recent (geser ke atas + tahan di Home). Default mati:
+     * gesture ini butuh service aksesibilitas aktif, yang hanya bisa
+     * diaktifkan pengguna sendiri di pengaturan sistem.
+     */
+    suspend fun setRecentsGestureEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[Keys.RECENTS_GESTURE_ENABLED] = enabled
+        }
+    }
+
     suspend fun setDockApps(packages: List<String>) {
         dataStore.edit { preferences ->
             preferences[Keys.DOCK_APPS] = packages.joinToString(",")
@@ -116,6 +129,7 @@ class SettingsRepository @Inject constructor(
         val POWER_SAVER = booleanPreferencesKey("power_saver")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DRAWER_SORT = stringPreferencesKey("drawer_sort")
+        val RECENTS_GESTURE_ENABLED = booleanPreferencesKey("recents_gesture_enabled")
         val DOCK_APPS = stringPreferencesKey("dock_apps")
     }
 }

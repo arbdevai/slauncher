@@ -2,6 +2,7 @@
 
 ## Status Saat Ini
 - **Fase Aktif:** Fase 1 + Fase 2 + Fase 3 + Fase 4 SELESAI dan sudah push (CI hijau, run 46584850341). In-app updater SELESAI, push commit a099fafd, CI hijau run 46586105090. Rilis v1.0.0 TERBIT 2026-12-01: commit `Release v1.0.0` 96449931, CI hijau run 46587270869, GitHub Release v1.0.0 live dengan 5 APK. Berikutnya: smoke test di kedua HP setelah instal APK dari GitHub Release.
+- **v1.1.0 — renovasi UI/UX (mode otonom, 2026-12-01):** Wave 1 gesture recent selesai (lihat "Gesture Recent / Quickstep" di bawah); Wave 2 wallpaper + Home baru + drawer 5x5 + animasi vertikal, Wave 3 ikon kaca + tuning Liquid Glass, Wave 4 diagnosis ghost touch, lalu rilis v1.1.0 (versionCode 10100). R8 TETAP MATI di v1.1.0.
 - **Kesenjangan yang diketahui:** tidak ada kesenjangan terbuka untuk v1.0.0. Updater in-app yang sebelumnya tercatat di sini sudah diimplementasikan (lihat "In-App Updater").
 - **Versi Terakhir:** v1.0.0 (versionCode: 10000)
 - **Status CI Terakhir:** Run 46587270869 (commit 96449931, Release v1.0.0) SUCCESS — semua step hijau termasuk "Publish tagged release".
@@ -146,6 +147,67 @@ Pola-pola berikut SUDAH menjadi rule deterministik di `verify_kotlin_syntax.py` 
 - GitHub Release TERBIT: https://github.com/arbdevai/slauncher/releases/tag/v1.0.0 (tag v1.0.0, bukan draft, bukan prerelease, dibuat 2026-12-01T06:01:25Z). Aset APK (5 file, format `Slauncher-{abi}-v1.0.0.apk`): Slauncher-arm64-v8a-v1.0.0.apk (48.704.497 byte), Slauncher-armeabi-v7a-v1.0.0.apk (48.703.586), Slauncher-universal-v1.0.0.apk (48.726.086), Slauncher-x86-v1.0.0.apk (48.704.559), Slauncher-x86_64-v1.0.0.apk (48.704.393).
 - Workflow `.github/workflows/build-apk.yml`: rename APK ke `Slauncher-{abi}-v<version>.apk`, step "Generate professional zero-emoji release notes" (`.github/scripts/generate_release_notes.py` -> `RELEASE_NOTES.md`), step "Publish tagged release" (softprops/action-gh-release@v2, tag v1.0.0, files `app/build/outputs/apk/release/*.apk`).
 - R8 TETAP MATI di v1.0.0 (lihat "Keputusan R8 (Fase 4)"). versionCode 10000, versionName 1.0.0 — tidak diubah di commit rilis.
+
+## Gesture Recent / Quickstep (Wave 1 v1.1.0, 2026-12-01)
+
+### Jalur yang dipilih (hasil riset)
+- Aplikasi launcher biasa TIDAK bisa memakai jalur Quickstep Launcher3
+  (OverviewCommandHelper / SystemUiProxy / IOverviewProxy / animasi
+  Recents): SystemUI hanya mengikat service Quickstep milik komponen
+  recents di config sistem (`config_recentsComponentName`, bawaan
+  `com.android.launcher3`); memanggil IStatusBarService butuh izin
+  signature|privileged `STATUS_BAR_SERVICE`; refleksi
+  `toggleRecentApps()` hilang sejak Nougat; `getRecentTasks()` hanya
+  mengembalikan task sendiri sejak API 21.
+- Satu-satunya API publik: `AccessibilityService.performGlobalAction
+  (GLOBAL_ACTION_RECENTS)`, opt-in. Gesture navigasi sistem (swipe up
+  + tahan) sudah ditangani SystemUI sendiri saat Slauncher jadi
+  launcher default, jadi gesture in-app hanya relevan untuk navigasi
+  3 tombol. Quickstep penuh (animasi transisi, preload) butuh
+  install privileged / overlay QuickSwitch (root) — di luar scope.
+- Aksi ini toggle: bila overview sedang terbuka, aksi yang sama
+  menutupnya.
+
+### Implementasi
+- `core/recents/SlauncherRecentsService.kt` — AccessibilityService,
+  hanya `performGlobalAction(GLOBAL_ACTION_RECENTS)`; `onAccessibilityEvent`
+  kosong; daftar ke RecentsManager via Hilt EntryPoint.
+- `core/recents/RecentsManager.kt` — @Singleton: register/unregister
+  service, `openRecents()`, `isServiceEnabled()` (AccessibilityManager,
+  bandingkan `info.id` dengan `flattenToShortString()`), intent ke
+  Pengaturan Aksesibilitas.
+- `ui/home/RecentsGestureTracker.kt` — arm saat overscroll kumulatif
+  >= 48dp, timer tahan 375ms di-restart tiap gerakan (yang dihitung
+  diamnya jari), fire sekali bila jari masih menempel.
+- `ui/home/HomeScreen.kt` — tracker hanya diberi makan dari sisa scroll
+  `onPostScroll` (bukan drag mentah); pengamat pointer kedua yang tidak
+  mengonsumsi event; drawer (72dp) membatalkan timer; `consumeFired()`
+  mereset sisa scroll supaya tidak pemicu ganda.
+- Settings: `recentsGestureEnabled` (DataStore, default mati) +
+  section "Aplikasi terkini" di SettingsScreen (status aktif/tidak +
+  deep-link aksesibilitas); ikut backup/restore JSON.
+- Konfigurasi service seminimal mungkin (res/xml/
+  recents_accessibility_service_config.xml): eventTypes tidak
+  dicantumkan (default framework 0 — nilai `typeNone` TIDAK valid di
+  AOSP attrs.xml dan akan menggagalkan aapt), `canRetrieveWindowContent
+  =false`, `canPerformGestures=false`.
+- Verifikasi sintaks: verify_kotlin_syntax.py 0 hard error (55 file
+  Kotlin, 10 XML).
+
+### Smoke test (jalankan di HP)
+- [ ] Aktifkan gesture di Settings > Aplikasi terkini, aktifkan
+  "Slauncher Recent" di Pengaturan > Aksesibilitas; status jadi aktif.
+- [ ] Navigasi 3 tombol: geser ke atas lalu tahan ~0,4 detik di Home
+  membuka overview sistem; geser cepat tetap membuka drawer (bukan
+  recent); lepas cepat setelah overscroll pendek tidak membuka recent.
+- [ ] Navigasi gestur sistem: swipe up + tahan bawaan sistem tetap
+  membuka overview (bukan dari Slauncher).
+- [ ] Scroll grid biasa, double-tap kunci layar, long-press menu, dan
+  swipe bawah ke search tidak terganggu dan tidak memicu recent.
+- [ ] Matikan service aksesibilitas: gesture Recent tidak melakukan
+  apa-apa (tidak crash). Nyalakan lagi: gesture kembali berfungsi.
+- [ ] Nilai 48dp / 375ms: cek di tangan apakah arm terlalu sensitif
+  atau tahan terasa lama; sesuaikan bila perlu.
 
 ## Tugas Aktif Selanjutnya (Next Actions)
 1. Jalankan smoke test checklist Fase 4 di atas di kedua HP setelah instal APK dari GitHub Release (termasuk cek visual kaca Pixel 9 Pro XL + Redmi 9C).

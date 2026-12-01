@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Konfigurasi service aksesibilitas Slauncher (hanya buka Recent).
+     Sengaja seminimal mungkin: atribut accessibilityEventTypes TIDAK
+     dicantumkan — framework memberi default 0 (tidak ada event yang
+     diminta, lihat AccessibilityServiceInfo: getInt(..., 0)), jadi
+     service tidak menerima event apa pun. Nilai "typeNone" TIDAK
+     dipakai karena bukan nilai valid di AOSP attrs.xml dan akan
+     menggagalkan aapt. Tidak mengambil isi jendela, tidak mengirim
+     gestur. Service hanya memanggil
+     performGlobalAction(GLOBAL_ACTION_RECENTS) saat UI memintanya
+     lewat RecentsManager. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/recents_service_description"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="false"
+    android:canPerformGestures="false" />

@@ -57,6 +57,7 @@ fun SettingsScreen(
     val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
     val hiddenApps by viewModel.hiddenApps.collectAsStateWithLifecycle()
     val deviceAdminActive by viewModel.deviceAdminActive.collectAsStateWithLifecycle()
+    val recentsServiceActive by viewModel.recentsServiceActive.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     var showIconPackDialog by remember { mutableStateOf(false) }
@@ -76,10 +77,16 @@ fun SettingsScreen(
     ) {
         viewModel.refreshDeviceAdminState()
     }
+    val recentsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        viewModel.refreshRecentsServiceState()
+    }
     val backupFileName = "Slauncher-backup-${LocalDate.now()}.json"
 
     LaunchedEffect(Unit) {
         viewModel.refreshDeviceAdminState()
+        viewModel.refreshRecentsServiceState()
     }
 
     val activePackLabel = iconPacks.firstOrNull {
@@ -264,6 +271,57 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            item {
+                SettingSectionTitle("Aplikasi terkini")
+                SwitchRow(
+                    label = "Geser ke atas + tahan buka Recent",
+                    checked = settings.recentsGestureEnabled,
+                    onCheckedChange = { viewModel.setRecentsGestureEnabled(it) }
+                )
+                Text(
+                    text = "Di Home, geser ke atas lalu tahan jari sebentar untuk " +
+                        "membuka layar aplikasi terkini. Pada navigasi gestur " +
+                        "sistem, geser ke atas + tahan sudah ditangani sistem " +
+                        "sendiri, jadi gesture ini hanya relevan saat " +
+                        "navigasi 3 tombol aktif.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                Text(
+                    text = if (recentsServiceActive) {
+                        "Layanan aksesibilitas aktif."
+                    } else {
+                        "Layanan aksesibilitas belum aktif. Aktifkan " +
+                            "Slauncher Recent di Pengaturan > Aksesibilitas " +
+                            "agar gesture ini berfungsi."
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                if (settings.recentsGestureEnabled && !recentsServiceActive) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Buka pengaturan aksesibilitas",
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        TextButton(onClick = {
+                            recentsLauncher.launch(
+                                viewModel.recentsAccessibilitySettingsIntent()
+                            )
+                        }) {
+                            Text("Buka pengaturan")
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(16.dp))
             }
 

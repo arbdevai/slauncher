@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -61,9 +65,12 @@ import com.arbdevai.slauncher.ui.theme.WallpaperBackground
  * Gesture: geser ke atas di ujung bawah grid membuka drawer, geser ke
  * bawah di ujung atas grid membuka pencarian; keduanya hanya terpicu
  * dari sisa scroll yang tidak termakan grid, jadi scroll dan long-press
- * yang sudah ada tidak terganggu. Ketuk dua kali di area kosong Home
- * mengunci layar bila admin perangkat aktif, bila belum aktif membuka
- * pencarian sebagai fallback.
+ * yang sudah ada tidak terganggu. Geser ke atas lalu TAHAN jari (jarak
+ * overscroll minimal 48dp, lalu diam 375ms) membuka layar aplikasi
+ * terkini bila gesture Recent diaktifkan di Settings dan service
+ * aksesibilitasnya aktif — lihat RecentsGestureTracker. Ketuk dua kali
+ * di area kosong Home mengunci layar bila admin perangkat aktif, bila
+ * belum aktif membuka pencarian sebagai fallback.
  */
 @Composable
 fun HomeScreen(
@@ -79,8 +86,17 @@ fun HomeScreen(
     var openFolderId by remember { mutableStateOf<Long?>(null) }
 
     val swipeThresholdPx = with(density) { SWIPE_THRESHOLD_DP.toPx() }
+    val recentsArmPx = with(density) { RECENTS_ARM_DISTANCE_DP.toPx() }
     val gridState = rememberLazyGridState()
-    val nestedScrollConnection = remember(swipeThresholdPx) {
+    val coroutineScope = rememberCoroutineScope()
+    val recentsTracker = remember(coroutineScope, recentsArmPx) {
+        RecentsGestureTracker(
+            scope = coroutineScope,
+            armDistancePx = recentsArmPx
+        )
+    }
+    recentsTracker.onOpenRecents = { viewModel.tryOpenRecents() }
+    val nestedScrollConnection = remember(swipeThresholdPx, recentsTracker) {
         object : NestedScrollConnection {
             private var pendingUp = 0f
             private var pendingDown = 0f
@@ -90,16 +106,25 @@ fun HomeScreen(
                 available: Offset,
                 source: NestedScrollSource
             ): Offset {
+                // Recent baru saja terbuka dari gesture yang sama: buang
+                // sisa scroll supaya drawer tidak ikut terbuka.
+                if (recentsTracker.consumeFired()) {
+                    pendingUp = 0f
+                    pendingDown = 0f
+                }
                 if (available.y < 0f) {
                     pendingUp += available.y
                     pendingDown = 0f
+                    recentsTracker.onOverscrollUp(-pendingUp)
                     if (pendingUp <= -swipeThresholdPx) {
                         pendingUp = 0f
+                        recentsTracker.disarm()
                         onOpenDrawer()
                     }
                 } else if (available.y > 0f) {
                     pendingDown += available.y
                     pendingUp = 0f
+                    recentsTracker.onOverscrollDown()
                     if (pendingDown >= swipeThresholdPx) {
                         pendingDown = 0f
                         onOpenSearch()
@@ -112,6 +137,12 @@ fun HomeScreen(
                 consumed: Velocity,
                 available: Velocity
             ): Velocity {
+                if (recentsTracker.consumeFired()) {
+                    pendingUp = 0f
+                    pendingDown = 0f
+                }
+                // Jari terangkat (fling): gesture tahan batal.
+                recentsTracker.disarm()
                 if (available.y < -FLING_VELOCITY_THRESHOLD) {
                     onOpenDrawer()
                 } else if (available.y > FLING_VELOCITY_THRESHOLD) {
@@ -160,6 +191,28 @@ fun HomeScreen(
                         }
                     }
                 )
+            }
+            // Pengamat pointer untuk gesture Recent: HANYA mengamati,
+            // tidak pernah mengonsumsi event, jadi scroll grid, tap,
+            // dan long-press tidak terganggu. Melaporkan jari
+            // menempel/terangkat ke RecentsGestureTracker.
+            .pointerInput(recentsTracker) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        when (event.type) {
+                            PointerEventType.Press -> {
+                                recentsTracker.onPointerDown()
+                            }
+                            PointerEventType.Release -> {
+                                if (event.changes.none { change -> change.pressed }) {
+                                    recentsTracker.onPointerUp()
+                                }
+                            }
+                            else -> {}
+                        }
+                    }
+                }
             }
     ) {
         WallpaperBackground(modifier = Modifier.fillMaxSize())
@@ -377,4 +430,5 @@ private fun HomeSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
 }
 
 private val SWIPE_THRESHOLD_DP = 72.dp
+private val RECENTS_ARM_DISTANCE_DP = 48.dp
 private const val FLING_VELOCITY_THRESHOLD = 1000f

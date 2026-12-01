@@ -2,4 +2,6 @@
     <string name="app_name">Slauncher</string>
     <string name="device_admin_label">Slauncher</string>
     <string name="device_admin_description">Mengizinkan Slauncher mengunci layar saat Home diketuk dua kali.</string>
+    <string name="recents_service_label">Slauncher Recent</string>
+    <string name="recents_service_description">Mengizinkan Slauncher membuka layar aplikasi terkini saat Home digeser ke atas lalu ditahan. Layanan ini tidak membaca isi layar dan tidak melakukan apa pun selain membuka aplikasi terkini.</string>
 </resources>

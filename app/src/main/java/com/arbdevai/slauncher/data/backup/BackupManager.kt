@@ -39,6 +39,7 @@ data class BackupSettingsData(
     val powerSaver: Boolean? = null,
     val themeMode: String? = null,
     val drawerSort: String? = null,
+    val recentsGestureEnabled: Boolean? = null,
     val dockApps: List<String>? = null
 )
 
@@ -89,6 +90,7 @@ class BackupManager @Inject constructor(
                 powerSaver = settings.powerSaver,
                 themeMode = settings.themeMode,
                 drawerSort = settings.drawerSort,
+                recentsGestureEnabled = settings.recentsGestureEnabled,
                 dockApps = settings.dockApps
             ),
             folders = folders.map { folder ->
@@ -143,6 +145,10 @@ class BackupManager @Inject constructor(
             }
             backupSettings.drawerSort?.let { sort ->
                 settingsRepository.setDrawerSort(sort)
+                settingsApplied = true
+            }
+            backupSettings.recentsGestureEnabled?.let { enabled ->
+                settingsRepository.setRecentsGestureEnabled(enabled)
                 settingsApplied = true
             }
             backupSettings.dockApps?.let { dock ->
