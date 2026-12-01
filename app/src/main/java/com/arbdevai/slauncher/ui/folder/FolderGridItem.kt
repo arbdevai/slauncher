@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.repository.FolderWithApps
 import com.arbdevai.slauncher.ui.components.AppIcon
@@ -46,8 +47,16 @@ fun FolderGridItem(
     Column(
         modifier = modifier
             .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
+                // Wave 4: lihat AppGridItem — dicatat logger sentuhan
+                // sementara, tanpa koordinat (onClick tidak membawanya).
+                onClick = {
+                    TouchLogger.log("tap-folder", "tap")
+                    onClick()
+                },
+                onLongClick = {
+                    TouchLogger.log("tap-folder", "long-press")
+                    onLongClick()
+                }
             )
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally

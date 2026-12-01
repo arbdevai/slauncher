@@ -32,7 +32,13 @@ data class LauncherSettings(
     val dockApps: List<String> = emptyList(),
     val favoriteApps: List<String> = emptyList(),
     val wallpaperSource: String = WALLPAPER_SOURCE_SYSTEM,
-    val wallpaperBuiltinId: String = WALLPAPER_BUILTIN_GRAPHITE
+    val wallpaperBuiltinId: String = WALLPAPER_BUILTIN_GRAPHITE,
+    /**
+     * Pencatat event sentuhan sementara (Wave 4, diagnosis ghost
+     * touch). Default MATI. Sengaja TIDAK ikut backup/restore JSON:
+     * ini sakelar diagnosis per perangkat, bukan pengaturan produk.
+     */
+    val touchLoggingEnabled: Boolean = false
 )
 
 /** Sumber wallpaper aktif di Home/Search. Nilai disimpan di DataStore. */
@@ -80,7 +86,9 @@ class SettingsRepository @Inject constructor(
                 wallpaperSource = preferences[Keys.WALLPAPER_SOURCE]
                     ?: WALLPAPER_SOURCE_SYSTEM,
                 wallpaperBuiltinId = preferences[Keys.WALLPAPER_BUILTIN_ID]
-                    ?: WALLPAPER_BUILTIN_GRAPHITE
+                    ?: WALLPAPER_BUILTIN_GRAPHITE,
+                touchLoggingEnabled = preferences[Keys.TOUCH_LOGGING_ENABLED]
+                    ?: false
             )
         }
 
@@ -178,6 +186,17 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Pencatat event sentuhan sementara (Wave 4, diagnosis ghost
+     * touch). Default mati; hanya dicatat bila pengguna menyalakan
+     * sakelarnya di Settings.
+     */
+    suspend fun setTouchLoggingEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[Keys.TOUCH_LOGGING_ENABLED] = enabled
+        }
+    }
+
     private object Keys {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val ICON_PACK_PACKAGE = stringPreferencesKey("icon_pack_package")
@@ -190,5 +209,6 @@ class SettingsRepository @Inject constructor(
         val FAVORITE_APPS = stringPreferencesKey("favorite_apps")
         val WALLPAPER_SOURCE = stringPreferencesKey("wallpaper_source")
         val WALLPAPER_BUILTIN_ID = stringPreferencesKey("wallpaper_builtin_id")
+        val TOUCH_LOGGING_ENABLED = booleanPreferencesKey("touch_logging_enabled")
     }
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.arbdevai.slauncher.core.device.ScreenLockManager
 import com.arbdevai.slauncher.core.icons.IconEngine
 import com.arbdevai.slauncher.core.recents.RecentsManager
+import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.repository.AppRepository
 import com.arbdevai.slauncher.data.repository.FolderWithApps
@@ -112,6 +113,18 @@ class HomeViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .collect { pack ->
                     iconEngine.setIconPack(pack)
+                }
+        }
+        // Sinkronkan sakelar logger sentuhan sementara ke TouchLogger
+        // (Wave 4): logger hidup begitu sakelar menyala — termasuk
+        // setelah proses restart dengan sakelar sudah menyala — dan
+        // mati total begitu sakelar dimatikan.
+        viewModelScope.launch {
+            settingsRepository.settings
+                .map { settings -> settings.touchLoggingEnabled }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    TouchLogger.setEnabled(enabled)
                 }
         }
     }

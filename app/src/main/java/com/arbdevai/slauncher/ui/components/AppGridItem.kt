@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.model.AppInfo
 
 /**
@@ -32,8 +33,19 @@ fun AppGridItem(
     Column(
         modifier = modifier
             .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
+                // Wave 4: dicatat logger sentuhan sementara (mati bila
+                // sakelar diagnosis mati — TouchLogger.log langsung
+                // kembali tanpa kerja). Tanpa koordinat: onClick tidak
+                // membawa posisi; korelasi lewat waktu + event
+                // press/release dari pointer-observer.
+                onClick = {
+                    TouchLogger.log("tap-item", "tap")
+                    onClick()
+                },
+                onLongClick = {
+                    TouchLogger.log("tap-item", "long-press")
+                    onLongClick()
+                }
             )
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally

@@ -1,5 +1,6 @@
 package com.arbdevai.slauncher.ui.home
 
+import android.os.SystemClock
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arbdevai.slauncher.core.icons.SquircleShape
+import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.feature.widgets.WidgetArea
 import com.arbdevai.slauncher.ui.components.AppGridItem
@@ -64,9 +66,12 @@ import com.arbdevai.slauncher.ui.theme.WallpaperBackground
  *
  * Gesture: geser ke atas di ujung bawah grid membuka drawer, geser ke
  * bawah di ujung atas grid membuka pencarian; keduanya hanya terpicu
- * dari sisa scroll yang tidak termakan grid, jadi scroll dan long-press
- * yang sudah ada tidak terganggu. Geser ke atas lalu TAHAN jari (jarak
- * overscroll minimal 48dp, lalu diam 375ms) membuka layar aplikasi
+ * dari sisa scroll DRAG yang tidak termakan grid (Wave 4: sisa scroll
+ * fling diabaikan, sisa scroll di-reset saat jari terangkat, dan satu
+ * gesture hanya boleh membuka satu navigasi — lihat
+ * HomeGestureScrollConnection), jadi scroll dan long-press yang sudah
+ * ada tidak terganggu dan drawer/search tidak terbuka sendiri. Geser ke
+ * atas lalu TAHAN jari (jarak overscroll minimal 48dp, lalu diam 375ms) membuka layar aplikasi
  * terkini bila gesture Recent diaktifkan di Settings dan service
  * aksesibilitasnya aktif — lihat RecentsGestureTracker. Ketuk dua kali
  * di area kosong Home mengunci layar bila admin perangkat aktif, bila
@@ -97,60 +102,12 @@ fun HomeScreen(
     }
     recentsTracker.onOpenRecents = { viewModel.tryOpenRecents() }
     val nestedScrollConnection = remember(swipeThresholdPx, recentsTracker) {
-        object : NestedScrollConnection {
-            private var pendingUp = 0f
-            private var pendingDown = 0f
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                // Recent baru saja terbuka dari gesture yang sama: buang
-                // sisa scroll supaya drawer tidak ikut terbuka.
-                if (recentsTracker.consumeFired()) {
-                    pendingUp = 0f
-                    pendingDown = 0f
-                }
-                if (available.y < 0f) {
-                    pendingUp += available.y
-                    pendingDown = 0f
-                    recentsTracker.onOverscrollUp(-pendingUp)
-                    if (pendingUp <= -swipeThresholdPx) {
-                        pendingUp = 0f
-                        recentsTracker.disarm()
-                        onOpenDrawer()
-                    }
-                } else if (available.y > 0f) {
-                    pendingDown += available.y
-                    pendingUp = 0f
-                    recentsTracker.onOverscrollDown()
-                    if (pendingDown >= swipeThresholdPx) {
-                        pendingDown = 0f
-                        onOpenSearch()
-                    }
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPostFling(
-                consumed: Velocity,
-                available: Velocity
-            ): Velocity {
-                if (recentsTracker.consumeFired()) {
-                    pendingUp = 0f
-                    pendingDown = 0f
-                }
-                // Jari terangkat (fling): gesture tahan batal.
-                recentsTracker.disarm()
-                if (available.y < -FLING_VELOCITY_THRESHOLD) {
-                    onOpenDrawer()
-                } else if (available.y > FLING_VELOCITY_THRESHOLD) {
-                    onOpenSearch()
-                }
-                return Velocity.Zero
-            }
-        }
+        HomeGestureScrollConnection(
+            swipeThresholdPx = swipeThresholdPx,
+            recentsTracker = recentsTracker,
+            onOpenDrawer = onOpenDrawer,
+            onOpenSearch = onOpenSearch
+        )
     }
 
     val openFolder = uiState.folders.firstOrNull { folder ->
@@ -186,8 +143,12 @@ fun HomeScreen(
             .pointerInput(viewModel) {
                 detectTapGestures(
                     onDoubleTap = {
+                        TouchLogger.log("double-tap", "double-tap")
                         if (!viewModel.tryLockScreen()) {
+                            TouchLogger.log("double-tap", "fallback-search")
                             onOpenSearch()
+                        } else {
+                            TouchLogger.log("double-tap", "lock-screen")
                         }
                     }
                 )
@@ -195,23 +156,66 @@ fun HomeScreen(
             // Pengamat pointer untuk gesture Recent: HANYA mengamati,
             // tidak pernah mengonsumsi event, jadi scroll grid, tap,
             // dan long-press tidak terganggu. Melaporkan jari
-            // menempel/terangkat ke RecentsGestureTracker.
-            .pointerInput(recentsTracker) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        when (event.type) {
-                            PointerEventType.Press -> {
-                                recentsTracker.onPointerDown()
-                            }
-                            PointerEventType.Release -> {
-                                if (event.changes.none { change -> change.pressed }) {
-                                    recentsTracker.onPointerUp()
+            // menempel/terangkat ke RecentsGestureTracker dan memberi
+            // tahu koneksi nested-scroll saat gesture mulai/berakhir
+            // (reset sisa scroll + penjaga satu-navigasi-per-gesture).
+            // try/finally: bila korutin pengamat dibatalkan saat jari
+            // masih menempel, status pointer di tracker di-reset supaya
+            // tidak macet true (lihat RecentsGestureTracker).
+            .pointerInput(recentsTracker, nestedScrollConnection) {
+                var lastMoveLogUptime = 0L
+                try {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val firstChange = event.changes.firstOrNull()
+                            when (event.type) {
+                                PointerEventType.Press -> {
+                                    recentsTracker.onPointerDown()
+                                    nestedScrollConnection.onGestureStart()
+                                    TouchLogger.log(
+                                        "pointer-observer",
+                                        "press",
+                                        x = firstChange?.position.x,
+                                        y = firstChange?.position.y,
+                                        detail = "pointers=${event.changes.size}"
+                                    )
                                 }
+                                PointerEventType.Move -> {
+                                    // Gerakan dicatat maksimal 1x/150ms
+                                    // supaya logcat tidak kebanjiran.
+                                    val now = SystemClock.uptimeMillis()
+                                    if (now - lastMoveLogUptime >= 150L) {
+                                        lastMoveLogUptime = now
+                                        TouchLogger.log(
+                                            "pointer-observer",
+                                            "move",
+                                            x = firstChange?.position.x,
+                                            y = firstChange?.position.y,
+                                            detail = "pointers=${event.changes.size}"
+                                        )
+                                    }
+                                }
+                                PointerEventType.Release -> {
+                                    if (event.changes.none { change -> change.pressed }) {
+                                        recentsTracker.onPointerUp()
+                                        nestedScrollConnection.onGestureEnd()
+                                        TouchLogger.log(
+                                            "pointer-observer",
+                                            "release",
+                                            x = firstChange?.position.x,
+                                            y = firstChange?.position.y,
+                                            detail = "pointers=${event.changes.size}"
+                                        )
+                                    }
+                                }
+                                else -> {}
                             }
-                            else -> {}
                         }
                     }
+                } finally {
+                    recentsTracker.resetPointerState()
+                    nestedScrollConnection.onGestureEnd()
                 }
             }
     ) {
@@ -453,6 +457,163 @@ private fun HomeSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
                 SkeletonBox(modifier = Modifier.width(48.dp).height(12.dp))
             }
         }
+    }
+}
+
+/**
+ * Koneksi nested-scroll Home (Wave 4 — perbaikan ghost touch).
+ *
+ * Tiga penjaga yang tidak ada sebelum Wave 4:
+ * 1. Hanya drag jari ([NestedScrollSource.Drag]) yang dihitung menuju
+ *    ambang drawer/search dan meng-arm RecentsGestureTracker. Sisa
+ *    scroll dari fling (jari sudah terangkat) dan dari sumber lain
+ *    diabaikan dan sisa pending-nya dibuang — sebelumnya fling grid
+ *    biasa yang mencapai ujung bisa membuka drawer/search sendiri
+ *    setelah jari terangkat.
+ * 2. Sisa scroll (pendingUp/pendingDown) di-reset saat jari terangkat
+ *    ([onGestureEnd]) dan saat sentuhan baru dimulai ([onGestureStart]):
+ *    sebelumnya overscroll parsial menumpuk lintas gesture, jadi
+ *    sapuan kecil setelah sapuan parsial sebelumnya bisa membuka
+ *    drawer/search.
+ * 3. Satu navigasi per gesture ([navigationFired]): onPostScroll saat
+ *    drag dan onPostFling setelah jari terangkat bisa sama-sama lolos
+ *    ambang dalam satu gesture; tanpa penjaga ini drawer/search
+ *    terdorong DUA kali ke back stack (navigate tanpa launchSingleTop
+ *    di SlauncherNav — file itu tidak boleh diubah) dan tombol kembali
+ *    dari drawer kembali ke drawer — terlihat seperti drawer terbuka
+ *    sendiri. Penjaga dibuka lagi saat sentuhan baru dimulai, dan
+ *    membuka Recent dari gesture yang sama juga menguncinya.
+ */
+private class HomeGestureScrollConnection(
+    private val swipeThresholdPx: Float,
+    private val recentsTracker: RecentsGestureTracker,
+    private val onOpenDrawer: () -> Unit,
+    private val onOpenSearch: () -> Unit
+) : NestedScrollConnection {
+    private var pendingUp = 0f
+    private var pendingDown = 0f
+    private var navigationFired = false
+
+    /** Sentuhan baru dimulai: satu navigasi per gesture, sisa scroll nol. */
+    fun onGestureStart() {
+        navigationFired = false
+        pendingUp = 0f
+        pendingDown = 0f
+    }
+
+    /** Jari terangkat / gesture berakhir: buang sisa scroll. */
+    fun onGestureEnd() {
+        pendingUp = 0f
+        pendingDown = 0f
+    }
+
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource
+    ): Offset {
+        // Recent baru saja terbuka dari gesture yang sama: buang sisa
+        // scroll dan kunci navigasi supaya drawer/search tidak ikut
+        // terbuka dari gesture yang sama.
+        if (recentsTracker.consumeFired()) {
+            pendingUp = 0f
+            pendingDown = 0f
+            navigationFired = true
+        }
+        // Bukan drag jari (mis. momentum fling setelah jari terangkat):
+        // jangan pernah dihitung menuju ambang, dan buang sisa pending
+        // dari fase drag supaya tidak terbawa ke gesture berikutnya.
+        if (source != NestedScrollSource.Drag) {
+            if (pendingUp != 0f || pendingDown != 0f) {
+                TouchLogger.log(
+                    "nested-scroll",
+                    "fling-scroll-diabaikan",
+                    detail = "sisa pendingUp=${pendingUp.toInt()} " +
+                        "pendingDown=${pendingDown.toInt()}"
+                )
+                pendingUp = 0f
+                pendingDown = 0f
+            }
+            return Offset.Zero
+        }
+        if (available.y < 0f) {
+            pendingUp += available.y
+            pendingDown = 0f
+            if (!navigationFired) {
+                recentsTracker.onOverscrollUp(-pendingUp)
+                if (pendingUp <= -swipeThresholdPx) {
+                    pendingUp = 0f
+                    navigationFired = true
+                    recentsTracker.disarm()
+                    TouchLogger.log(
+                        "nested-scroll",
+                        "buka-drawer",
+                        detail = "drag melewati ambang"
+                    )
+                    onOpenDrawer()
+                }
+            }
+        } else if (available.y > 0f) {
+            pendingDown += available.y
+            pendingUp = 0f
+            if (!navigationFired) {
+                recentsTracker.onOverscrollDown()
+                if (pendingDown >= swipeThresholdPx) {
+                    pendingDown = 0f
+                    navigationFired = true
+                    TouchLogger.log(
+                        "nested-scroll",
+                        "buka-search",
+                        detail = "drag melewati ambang"
+                    )
+                    onOpenSearch()
+                }
+            }
+        }
+        return Offset.Zero
+    }
+
+    override suspend fun onPostFling(
+        consumed: Velocity,
+        available: Velocity
+    ): Velocity {
+        if (recentsTracker.consumeFired()) {
+            pendingUp = 0f
+            pendingDown = 0f
+            navigationFired = true
+        }
+        // Jari terangkat (fling): gesture tahan batal.
+        recentsTracker.disarm()
+        if (!navigationFired) {
+            if (available.y < -FLING_VELOCITY_THRESHOLD) {
+                navigationFired = true
+                TouchLogger.log(
+                    "nested-scroll",
+                    "buka-drawer",
+                    detail = "fling ${available.y.toInt()} px/dtk"
+                )
+                onOpenDrawer()
+            } else if (available.y > FLING_VELOCITY_THRESHOLD) {
+                navigationFired = true
+                TouchLogger.log(
+                    "nested-scroll",
+                    "buka-search",
+                    detail = "fling ${available.y.toInt()} px/dtk"
+                )
+                onOpenSearch()
+            }
+        } else if (available.y < -FLING_VELOCITY_THRESHOLD ||
+            available.y > FLING_VELOCITY_THRESHOLD
+        ) {
+            TouchLogger.log(
+                "nested-scroll",
+                "fling-diabaikan",
+                detail = "navigasi sudah terjadi di gesture ini"
+            )
+        }
+        pendingUp = 0f
+        pendingDown = 0f
+        return Velocity.Zero
     }
 }
 

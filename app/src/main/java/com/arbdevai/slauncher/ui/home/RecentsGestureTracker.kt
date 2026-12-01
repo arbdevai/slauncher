@@ -1,5 +1,6 @@
 package com.arbdevai.slauncher.ui.home
 
+import com.arbdevai.slauncher.core.touch.TouchLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,9 +48,28 @@ class RecentsGestureTracker(
     /**
      * Semua jari terangkat dari layar. Membatalkan timer: gesture
      * "tahan" mensyaratkan jari masih menempel saat timer habis.
+     * Juga membersihkan latch [fired]: bila percobaan membuka Recent
+     * gagal (gesture mati / service tidak aktif), tracker tidak boleh
+     * macet mati sampai ada event scroll berikutnya — gesture baru
+     * harus bisa meng-arm lagi dari nol.
      */
     fun onPointerUp() {
         pointerDown = false
+        fired = false
+        disarm()
+    }
+
+    /**
+     * Reset total status pointer (Wave 4): dipanggil bila korutin
+     * pengamat pointer di HomeScreen dibatalkan saat jari masih
+     * menempel (mis. Home keluar komposisi karena navigasi). Tanpa
+     * ini [pointerDown] bisa macet true, lalu overscroll dari sumber
+     * non-sentuh (fling) bisa meng-arm dan menembakkan timer padahal
+     * tidak ada jari di layar.
+     */
+    fun resetPointerState() {
+        pointerDown = false
+        fired = false
         disarm()
     }
 
@@ -60,15 +80,28 @@ class RecentsGestureTracker(
      */
     fun onOverscrollUp(cumulativeDistancePx: Float) {
         if (cumulativeDistancePx < armDistancePx || fired) return
+        val wasArmed = armed
         armed = true
         holdJob?.cancel()
         holdJob = scope.launch {
             delay(holdMillis)
             if (armed && pointerDown && !fired) {
                 fired = true
+                TouchLogger.log(
+                    "recents-tracker",
+                    "fire",
+                    detail = "tahan ${holdMillis}ms, jari menempel"
+                )
                 disarm()
                 onOpenRecents()
             }
+        }
+        if (!wasArmed) {
+            TouchLogger.log(
+                "recents-tracker",
+                "arm",
+                detail = "jarak=${cumulativeDistancePx.toInt()}px"
+            )
         }
     }
 
@@ -79,9 +112,17 @@ class RecentsGestureTracker(
 
     /** Batalkan timer dan keluar dari kondisi armed. */
     fun disarm() {
+        val wasArmed = armed
+        val hadJob = holdJob != null
         armed = false
         holdJob?.cancel()
         holdJob = null
+        // Hanya dicatat bila benar-benar ada timer tahan yang dibatalkan
+        // (bukan panggilan disarm rutin saat tidak ada yang armed —
+        // mis. tiap onPostFling — supaya log tidak kebanjiran).
+        if (wasArmed && !fired && hadJob) {
+            TouchLogger.log("recents-tracker", "disarm")
+        }
     }
 
     /**

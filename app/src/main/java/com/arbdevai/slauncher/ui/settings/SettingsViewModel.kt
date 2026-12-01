@@ -9,6 +9,7 @@ import com.arbdevai.slauncher.core.icons.IconEngine
 import com.arbdevai.slauncher.core.icons.IconPackInfo
 import com.arbdevai.slauncher.core.icons.IconPackRepository
 import com.arbdevai.slauncher.core.recents.RecentsManager
+import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.backup.BackupManager
 import com.arbdevai.slauncher.data.repository.AppRepository
 import com.arbdevai.slauncher.data.repository.LauncherDataRepository
@@ -99,6 +100,16 @@ class SettingsViewModel @Inject constructor(
     val wallpaperStatus: StateFlow<String?> = _wallpaperStatus.asStateFlow()
 
     /**
+     * Teks ring buffer logger sentuhan sementara (Wave 4, diagnosis
+     * ghost touch): 50 event terakhir. Diperbarui lewat
+     * [refreshTouchLog] (otomatis tiap 2 detik selama Settings
+     * menampilkan section diagnosis dan logger menyala).
+     */
+    private val _touchLogText =
+        MutableStateFlow("Logger sentuhan mati.")
+    val touchLogText: StateFlow<String> = _touchLogText.asStateFlow()
+
+    /**
      * Daftar aplikasi favorit di Home dengan label yang bisa dibaca.
      * Paket yang sudah tidak terinstal tetap tampil dengan package name.
      */
@@ -153,6 +164,35 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setRecentsGestureEnabled(enabled)
         }
+    }
+
+    /**
+     * Menghidupkan/mematikan pencatat event sentuhan sementara (Wave 4,
+     * diagnosis ghost touch). Langsung diterapkan ke TouchLogger supaya
+     * berlaku tanpa menunggu Home dibuka lagi.
+     */
+    fun setTouchLoggingEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setTouchLoggingEnabled(enabled)
+            TouchLogger.setEnabled(enabled)
+            refreshTouchLog()
+        }
+    }
+
+    /** Membaca ulang ring buffer logger sentuhan ke teks tampilan. */
+    fun refreshTouchLog() {
+        _touchLogText.value = if (TouchLogger.isEnabled()) {
+            TouchLogger.snapshotText()
+        } else {
+            "Logger sentuhan mati. Nyalakan sakelar di atas untuk " +
+                "mulai mencatat."
+        }
+    }
+
+    /** Mengosongkan ring buffer logger sentuhan. */
+    fun clearTouchLog() {
+        TouchLogger.clear()
+        refreshTouchLog()
     }
 
     /** Membaca ulang status service aksesibilitas Recent dari sistem. */

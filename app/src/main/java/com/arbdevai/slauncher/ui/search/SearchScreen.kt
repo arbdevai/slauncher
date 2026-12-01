@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.model.ShortcutInfo
 import com.arbdevai.slauncher.ui.components.AppIcon
@@ -145,8 +146,16 @@ private fun SearchRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
+                // Wave 4: lihat AppGridItem — dicatat logger sentuhan
+                // sementara, tanpa koordinat (onClick tidak membawanya).
+                onClick = {
+                    TouchLogger.log("tap-search", "tap")
+                    onClick()
+                },
+                onLongClick = {
+                    TouchLogger.log("tap-search", "long-press")
+                    onLongClick()
+                }
             )
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {

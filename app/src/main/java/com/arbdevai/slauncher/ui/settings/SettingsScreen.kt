@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +55,7 @@ import com.arbdevai.slauncher.feature.updater.UpdateState
 import com.arbdevai.slauncher.feature.updater.UpdateViewModel
 import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /**
  * Pengaturan launcher. Semua perubahan langsung tersimpan, tanpa tombol Simpan.
@@ -70,6 +75,8 @@ fun SettingsScreen(
     val recentsServiceActive by viewModel.recentsServiceActive.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    val touchLogText by viewModel.touchLogText.collectAsStateWithLifecycle()
+    val clipboardManager = LocalClipboardManager.current
     var showIconPackDialog by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -102,6 +109,18 @@ fun SettingsScreen(
     LaunchedEffect(Unit) {
         viewModel.refreshDeviceAdminState()
         viewModel.refreshRecentsServiceState()
+    }
+
+    // Selama logger sentuhan menyala, muat ulang tampilan log tiap
+    // 2 detik supaya event terbaru terlihat tanpa menekan tombol.
+    // Berhenti sendiri saat sakelar dimatikan (key berubah).
+    LaunchedEffect(settings.touchLoggingEnabled) {
+        if (!settings.touchLoggingEnabled) return@LaunchedEffect
+        viewModel.refreshTouchLog()
+        while (true) {
+            delay(2000)
+            viewModel.refreshTouchLog()
+        }
     }
 
     val activePackLabel = iconPacks.firstOrNull {
@@ -431,6 +450,66 @@ fun SettingsScreen(
                             )
                         }) {
                             Text("Buka pengaturan")
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            item {
+                SettingSectionTitle("Diagnosis sentuhan (sementara)")
+                SwitchRow(
+                    label = "Catat event sentuhan",
+                    checked = settings.touchLoggingEnabled,
+                    onCheckedChange = { viewModel.setTouchLoggingEnabled(it) }
+                )
+                Text(
+                    text = "Sementara, hanya untuk diagnosis sentuhan hantu. " +
+                        "Mencatat aksi sentuhan (tekan, gerak, lepas), " +
+                        "koordinat, waktu, dan handler yang memprosesnya " +
+                        "(mis. buka-drawer, double-tap, recent). Tidak " +
+                        "merekam isi layar atau teks apa pun. Log juga " +
+                        "tertulis di logcat dengan tag SlauncherTouch. " +
+                        "Matikan lagi setelah diagnosis selesai.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                if (settings.touchLoggingEnabled) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState())
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .padding(8.dp)
+                    ) {
+                        Text(
+                            text = touchLogText,
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { viewModel.refreshTouchLog() }) {
+                            Text("Muat ulang")
+                        }
+                        TextButton(onClick = {
+                            clipboardManager.setText(AnnotatedString(touchLogText))
+                        }) {
+                            Text("Salin")
+                        }
+                        TextButton(onClick = { viewModel.clearTouchLog() }) {
+                            Text("Bersihkan")
                         }
                     }
                 }
