@@ -1,7 +1,7 @@
 # Project State & Session Memory — Slauncher
 
 ## Status Saat Ini
-- **Fase Aktif:** Fase 1 SELESAI (data + IconEngine + UI + widget host); Fase 2 Liquid Glass berikutnya
+- **Fase Aktif:** Fase 1 SELESAI; Fase 2 Liquid Glass SELESAI (kode, belum push — pantau CI run baru sampai hijau)
 - **Versi Terakhir:** v1.0.0 (versionCode: 10000)
 - **Status CI Terakhir:** Run 46579721961 (commit 7f70809f) attempt 1 FAILED resolusi plugin Hilt 2.53.1 (transient — attempt 2 lolos), attempt 2 FAILED di `:app:hiltJavaCompileRelease` — Dagger/DependencyCycle dari `provideSettingsRepository` (lihat Pola Kegagalan CI). Perbaikan sudah diterapkan, push berikutnya memuatnya.
 - **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 42b6d196e2019cd5c1e2536d132585f744fb7369).
@@ -29,10 +29,12 @@
 - [x] Fase 1 IconEngine: glass squircle seragam, icon pack (ADW), disk cache 64 MB, AppIcon composable (commit aa602530)
 - [x] Fase 1 UI: MainActivity + NavHost (home/drawer/search/settings), tema OLED gelap + terang netral, Home (grid + dock + skeleton), Drawer, Search + shortcut, Settings (grid/tema/glass/hemat/icon pack picker) (commit 42b6d196)
 - [x] Fase 1 widget host: AppWidgetHost (id 1024), tambah/hapus/resize dasar, placement DataStore, WidgetArea di Home (commit 42b6d196)
+- [x] Fase 2 Liquid Glass: token GlassDock/GlassSheet/GlassSearchBar/GlassFolder di ui/theme/Glass.kt (Backdrop 2.0.0-alpha03, lens AGSL + blur), GlassSurface generik, CompositionLocal mode + backdrop sekali di MainActivity, wallpaper sistem via WallpaperManager di Home + Search (fallback solid bila tidak ada), fallback satu titik GlassCapabilities.resolveGlassMode (API 33+ refraksi, 31-32 blur, 30 solid; solid juga bila glassEnabled false / powerSaver / low-RAM <= 4 GB), DockBar -> GlassDock, SearchScreen -> GlassSearchBar, menu long-press -> permukaan frosted (containerColor + border kaca)
 - [x] Helper push PAT diperbaiki: tree dibuat bottom-up + PATCH ref retry (lihat Pola Kegagalan Push)
 
 ## Catatan Bug Terselesaikan & Workaround
-- Belum ada catatan bug.
+- **Menu long-press tidak bisa refraksi penuh (Fase 2)** — DropdownMenu tampil di jendela popup terpisah; koordinat lapisan backdrop tidak memetakan antar-jendela, jadi menunya memakai permukaan frosted translusen (alpha 0.88) dari token yang sama, bukan drawBackdrop. Bukan bug; bila suatu saat menu diganti overlay di dalam layout utama, baru bisa memakai GlassSurface penuh.
+- **Nilai lens/alpha kaca belum dicek visual di HP (Fase 2)** — refractionHeight/Amount dan alpha fallback 0.45/0.92 dipilih dari semantik shader (satuan px) dan perlu dicek di Pixel 9 Pro XL (refraksi) serta Redmi 9C (mode solid).
 
 ## Pola Kegagalan CI (CI Failure Patterns)
 - **Backdrop 2.0.0/2.0.1 butuh compileSdk 37** — Run 46576458545 (commit ab086e20) gagal di `:app:checkReleaseAarMetadata`: `Dependency 'io.github.kyant0:backdrop-android:2.0.0' requires libraries and applications that depend on it to compile against version 37 or later`. Terverifikasi dari aar-metadata.properties: 2.0.0-rc01/2.0.0/2.0.1 minCompileSdk=37, sedangkan 2.0.0-alpha03 minCompileSdk=36. Perbaikan: pin Backdrop ke 2.0.0-alpha03. JANGAN naikkan ke 2.0.0+ tanpa menaikkan compileSdk ke 37 + AGP ke versi yang mendukung 37.
@@ -49,7 +51,7 @@
 
 ## Tugas Aktif Selanjutnya (Next Actions)
 1. Push perbaikan siklus `provideSettingsRepository` + STATE.md ini — pantau CI run baru sampai hijau.
-2. Fase 2: Liquid Glass (Backdrop 2.0.0-alpha03, API terverifikasi di ~/workspace/slauncher-backdrop-api/) + token GlassDock/GlassSheet/GlassSearchBar/GlassFolder + fallback per SDK.
+2. Fase 2 SELESAI (kode): push + pantau CI sampai hijau; cek visual kaca di Pixel 9 Pro XL dan Redmi 9C.
 4. Fase 3: Folder, gesture, hide app, icon pack picker, backup/restore JSON.
 5. Fase 4: Performance pass + R8 evaluasi + smoke test, lalu commit `Release v1.0.0` dan pantau CI rilis.
 6. Jalankan `python3 ~/workspace/custom-skills/android-compose-builder/scripts/verify_kotlin_syntax.py .` sebelum push apa pun.

@@ -3,6 +3,7 @@ package com.arbdevai.slauncher.ui.search
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
@@ -37,6 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.model.ShortcutInfo
 import com.arbdevai.slauncher.ui.components.AppIcon
+import com.arbdevai.slauncher.ui.theme.GlassSearchBar
+import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 
 /**
  * Pencarian aplikasi + shortcut. TextField autofocus dengan keyboard
@@ -56,23 +61,39 @@ fun SearchScreen(
         keyboardController?.show()
     }
 
-    Scaffold { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .imePadding()
-        ) {
-            TextField(
-                value = uiState.query,
-                onValueChange = { viewModel.setQuery(it) },
-                placeholder = { Text("Cari aplikasi") },
-                singleLine = true,
+    Box(modifier = Modifier.fillMaxSize()) {
+        WallpaperBackground(modifier = Modifier.fillMaxSize())
+
+        Scaffold(containerColor = Color.Transparent) { innerPadding ->
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .focusRequester(focusRequester)
-            )
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .imePadding()
+            ) {
+                GlassSearchBar(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    TextField(
+                        value = uiState.query,
+                        onValueChange = { viewModel.setQuery(it) },
+                        placeholder = { Text("Cari aplikasi") },
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                    )
+                }
 
             if (uiState.query.isBlank()) {
                 Text(
@@ -101,6 +122,7 @@ fun SearchScreen(
                         )
                     }
                 }
+            }
             }
         }
     }

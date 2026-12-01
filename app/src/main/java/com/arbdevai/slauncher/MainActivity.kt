@@ -5,14 +5,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.arbdevai.slauncher.core.glass.rememberGlassMode
 import com.arbdevai.slauncher.ui.navigation.SlauncherNav
 import com.arbdevai.slauncher.ui.settings.SettingsViewModel
+import com.arbdevai.slauncher.ui.theme.LocalGlassBackdrop
+import com.arbdevai.slauncher.ui.theme.LocalGlassMode
 import com.arbdevai.slauncher.ui.theme.SlauncherTheme
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -36,8 +41,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Lapisan backdrop dan mode kaca disediakan sekali di sini
+            // untuk semua layar: dock, bilah pencarian, dan menu.
+            val backdrop = rememberLayerBackdrop()
+            val glassMode = rememberGlassMode(
+                glassEnabled = settings.glassEnabled,
+                powerSaver = settings.powerSaver
+            )
+
             SlauncherTheme(themeMode = settings.themeMode) {
-                SlauncherNav(navController = navController)
+                CompositionLocalProvider(
+                    LocalGlassMode provides glassMode,
+                    LocalGlassBackdrop provides backdrop
+                ) {
+                    SlauncherNav(navController = navController)
+                }
             }
         }
     }
