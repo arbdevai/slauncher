@@ -459,6 +459,59 @@ Arah desain DIKUNCI user 2026-12-01 17:35 WIB: palet DrxTool — OLED hitam + vo
 - [ ] Tema terang (Settings > Tema > Terang): permukaan terang netral tetap utuh; tombol berisi lime + teks hitam terbaca; CATAT apakah judul grup lime di atas putih terasa kurang terbaca (lihat "Batasan — tema terang" di atas).
 - [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget — semua seperti v1.1.2, hanya warna yang berubah.
 
+## v1.1.3 — Bagian 2/5 Ikon bertema (SELESAI)
+
+Keputusan user DIKUNCI 2026-12-01: ikon bertema — BUANG background kotak ikon, sisakan glyph-nya saja. User sadar akan risiko glyph gelap (dicatat di v1.1.2) dan tetap memutuskan ini. Referensi visual: `1000003132_5_2zex.png` (Home) + `1000003133_6_3f2y.png` (drawer) v1.1.2 — plate squircle, tapi gambar ikon di dalamnya masih kotak (putih/hijau/teal).
+
+- Commit: (diisi setelah push) — CI hijau run (diisi setelah hijau).
+
+### Diagnosis — akar masalah (bukti kode)
+- Jalur render tunggal tetap `IconEngineImpl.drawIconContent()` (v1.1.2): isi digambar lalu di-mask ke squircle yang sama dengan plate (saveLayer + DST_IN). Mask hanya menyeragamkan BENTUK — background AdaptiveIcon (persegi penuh: putih Chrome/Brave/Message, hijau Telepon, teal Alpha) sengaja dipertahankan saat itu karena glyph gelap butuh background-nya. Akibatnya di screenshot v1.1.2 isi ikon tetap tampil sebagai KOTAK di dalam plate squircle — yang diseragamkan bentuk luarnya saja, bukan latarnya.
+- Ikon legacy / icon pack digambar utuh (`drawable.draw`) lalu di-mask yang sama — background menyatu dengan glyph, tidak ada pemisahan sama sekali.
+- Plate + placeholder masih putih: `drawPlate` memakai `Color.WHITE` untuk border dan gradien sheen (255,255,255); `GlassIconPlaceholder` di `AppIcon.kt` memakai `Color.White` yang sama — Bagian 1 sengaja tidak menyentuhnya karena placeholder membaca konstanta yang sama dari `IconEngineImpl` (satu sumber kebenaran).
+- Glyph launcher aplikasi (`ic_launcher_foreground.xml`): `#ECEFF4` di atas hitam — belum lime.
+
+### Implementasi
+- **AdaptiveIcon — foreground saja** (`drawAdaptiveIconContent`): hanya `drawable.foreground` yang digambar (di-render dulu ke bitmap sementara lewat `renderDrawableToBitmap` supaya bisa dianalisis pikselnya); background tidak pernah digambar. Bila foreground null atau kosong/transparan (fraksi opak < 2%), fallback ke background seperti v1.1.2 — ikon tidak pernah kosong.
+- **Legacy / icon pack — chroma-key sudut** (`tryKeyOutBackground`, konservatif): bitmap di-render sementara, lalu keempat sudut (patch 2–6 px) diperiksa — harus opak DAN warna rata-ratanya saling cocok (jarak channel total ≤ 48); bila ya, warna itu dianggap background dan piksel sedekat itu dibuat transparan (jarak < 32), dengan zona feather 32–96 (alpha diskalakan) supaya tepi anti-alias glyph tidak menyisakan halo. Bila sudut tidak seragam, sudut transparan, atau sisa piksel terlihat < 5% luas bitmap (glyph sewarna background — keying akan melubangi glyph), kembalikan null dan pemanggil menggambar drawable utuh seperti v1.1.2 (fallback mask squircle, ikon tidak rusak).
+- **Aturan glyph gelap** (`analyzeGlyph` + `drawGlyphBacking`): luminance rata-rata glyph dihitung Rec.709 (0,2126R + 0,7152G + 0,0722B) dibobot alpha; glyph dengan luminance < **0,40** mendapat backing squircle terang **#F5F5F5 alpha 0,92** sebesar bounding box glyph + padding 6% sisi isi, digambar SEBELUM glyph (di bawahnya, di dalam layer yang sama sehingga mask squircle isi tetap memotongnya). Glyph terang tidak pernah mendapat backing. Backing sengaja putih netral, bukan lime — latar netral supaya glyph warna apa pun terbaca; lime sudah dipakai border/sheen plate. Bila glyph full-bleed (bounding box = isi penuh), backing tertutup seluruhnya oleh glyph dan tidak berpengaruh. Ambang 0,40 dipilih karena plate gelap #1E1E1E berluminance ~0,12 — glyph di bawah 0,40 di atasnya nyaris tidak terbaca.
+- **Bentuk + ukuran dipertahankan**: isi tetap 70% plate (`CONTENT_FRACTION`), mask squircle DST_IN yang sama, plate/fill/alpha tidak diubah.
+- **Sheen/border plate jadi lime**: konstanta baru `PLATE_ACCENT_COLOR = 0xFFC6F135` di companion `IconEngineImpl` — satu sumber kebenaran, dipakai `drawPlate` (border + gradien sheen) DAN `GlassIconPlaceholder` di `AppIcon.kt` (border + sheen) — placeholder tidak lagi memakai `Color.White` hardcode. Isi plate tetap #1E1E1E.
+- **Glyph launcher**: `ic_launcher_foreground.xml` `#ECEFF4` → `#C6F135` (fill + stroke) supaya selaras ikon DrxTool.
+- **Cache v5**: `CACHE_KEY_VERSION` 4 → 5 di `IconCache.kt` — bitmap v4 tidak kena-hit; terhapus sendiri oleh `trimToSize` sebagai file tertua. Render ulang malas per ikon saat tampil setelah update.
+
+### Ikon yang fallback ke mask v1.1.2 (bukan bug — desain konservatif)
+- Ikon legacy / icon pack yang keempat sudutnya TIDAK seragam — mis. ikon foto/artwork full-bleed (contoh di drawer user: Mobile Legends, gambar art game) — background tidak bisa dipisah dengan aman, jadi digambar utuh lalu di-mask squircle seperti v1.1.2: tetap squircle, tapi latar kotaknya (yang kini terpotong squircle) masih terlihat di dalam plate.
+- Ikon legacy yang glyph-nya sewarna background (keying menyisakan < 5% piksel) — fallback yang sama.
+- AdaptiveIcon yang foreground-nya kosong/transparan — background digambar seperti v1.1.2.
+- Ketiga kasus di atas TIDAK bisa dibedakan dari luar tanpa membuka ikon satu per satu di HP — smoke test visual (di bawah) yang memastikannya.
+
+### File kunci Bagian 2/5
+- `core/icons/IconEngineImpl.kt` (`drawAdaptiveIconContent`, `drawLegacyIconContent`, `renderDrawableToBitmap`, `analyzeGlyph`, `drawGlyphBacking`, `tryKeyOutBackground`, `cornerMeanColor`, `PLATE_ACCENT_COLOR`, konstanta ambang)
+- `core/icons/IconCache.kt` (`CACHE_KEY_VERSION` 4 → 5)
+- `ui/components/AppIcon.kt` (placeholder border + sheen memakai `PLATE_ACCENT_COLOR`)
+- `res/drawable/ic_launcher_foreground.xml` (glyph `#ECEFF4` → `#C6F135`)
+- `docs/STATE.md` (bagian ini)
+- TIDAK disentuh: `ui/theme/*` (Bagian 1/3), logika drawer/loadApps (Bagian 4), struktur layout (Bagian 5), versionCode/versionName (10102/1.1.2), PRD.
+
+### Batasan yang diketahui
+- Chroma-key sudut hanya memisahkan background yang SERAGAM di keempat sudut; background gradien / bermotif / foto tidak terpisah dan fallback ke mask — itu batas metode, bukan bug.
+- Feather keying (32–96) mengurangi halo tapi tidak menghilangkannya sepenuhnya pada glyph bertepi kasar; cek visual di HP.
+- Ambang luminance 0,40 dan backing #F5F5F5 belum dicek visual — glyph merah/oranye menengah (mis. Kalkulator, Gmail) bisa jatuh di dekat ambang; smoke test yang memutuskan apakah ambang perlu digeser.
+- Foreground AdaptiveIcon yang full-bleed opaque (background menyatu di dalam layer foreground) tidak bisa dipisah — tampil seperti v1.1.2 (squircle-masked, latar ikut).
+- Belum terverifikasi di HP: semua poin smoke test di bawah.
+
+### Smoke test Bagian 2/5 (jalankan di kedua HP setelah instal build ini)
+- [ ] Ikon bertema (Pixel + Redmi 9C): Chrome, Telepon, Message, Brave, Alpha — TIDAK ADA lagi kotak putih/hijau/teal di dalam plate; hanya glyph (logo Chrome, gagang telepon putih, gelembung biru, dst.) di atas plate kaca gelap.
+- [ ] Glyph gelap ber-backing: CapCut (X hitam), ChatGPT (simpul hitam), Kalkulator — glyph terbaca di atas backing squircle terang, bukan hilang di plate gelap.
+- [ ] Glyph terang tanpa backing: Telepon, WhatsApp, Message — glyph putih langsung di atas plate, tanpa kotak terang di belakangnya.
+- [ ] Border + sheen lime: tepi plate ikon dan kilau atasnya LIME (bukan putih) di Home, drawer, folder, search; placeholder saat scroll cepat juga lime.
+- [ ] Fallback utuh: Mobile Legends (ikon artwork) tetap tampil utuh berbentuk squircle (bukan rusak/berlubang) — latarnya masih terlihat tapi terpotong squircle.
+- [ ] Cache v5: setelah update dari v1.1.2, semua ikon me-render ulang — tidak ada campuran kotak lama/glyph baru; ikon lama ber-plate putih tidak tersisa.
+- [ ] Ikon launcher Slauncher: glyph "S" di layar Home sistem / drawer aplikasi lain berwarna lime #C6F135.
+- [ ] Icon pack: ganti icon pack di Settings — ikon pack ikut bertema (atau fallback mask bila pack-nya artwork); kembali ke bawaan sistem — normal kembali.
+- [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget, Settings — semua seperti v1.1.2, hanya ikon yang berubah.
+
 ## Hotfix v1.1.2 (2026-12-01, mode otonom)
 
 Feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): panel raksasa hilang dan drawer sudah menampilkan semua aplikasi, TAPI 6 masalah baru: (1) load agak berat, (2) ikon bermasalah — tampil sebagai kotak putih di atas plate kaca gelap, label drawer terpotong, (3) UI/UX Settings jelek, (4) menu log datanya tidak lengkap, cuma scroll doang, tidak guna, (5) frustrasi pace/kualitas, (6) widget tidak support. Hotfix dikerjakan per bagian (1/4 performa, 2/4 ikon + label, 3/4 Settings UI/UX, 4/4 widget, + redo log), tiap bagian commit + push + CI sendiri. Version bump 10102/1.1.2 dilakukan di commit Release (lihat "Rilis v1.1.2" di bawah).

@@ -130,7 +130,7 @@ fun GlassIconPlaceholder(
                 Color(IconEngineImpl.PLATE_FILL_COLOR).copy(alpha = plateAlpha),
                 SquircleShape()
             )
-            .border(1.dp, Color.White.copy(alpha = borderAlpha), SquircleShape())
+            .border(1.dp, Color(IconEngineImpl.PLATE_ACCENT_COLOR).copy(alpha = borderAlpha), SquircleShape())
     ) {
         Box(
             modifier = Modifier
@@ -140,7 +140,7 @@ fun GlassIconPlaceholder(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = sheenAlpha),
+                            Color(IconEngineImpl.PLATE_ACCENT_COLOR).copy(alpha = sheenAlpha),
                             Color.Transparent
                         )
                     ),

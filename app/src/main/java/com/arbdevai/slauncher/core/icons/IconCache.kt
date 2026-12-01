@@ -53,7 +53,10 @@ class IconCache @Inject constructor(
      * Versi kunci ([CACHE_KEY_VERSION]) naik setiap kali tampilan render
      * ikon berubah (v2 = plate kaca translusen Wave 3, menggantikan plate
      * solid v1; v4 = isi ikon di-mask ke squircle, menggantikan isi
-     * persegi mentah v3): bitmap lama di disk tidak pernah kena-hit lagi karena
+     * persegi mentah v3; v5 = ikon bertema — background AdaptiveIcon
+     * dibuang, hanya glyph; background legacy seragam di-key out;
+     * border + sheen plate jadi lime, menggantikan putih v4):
+     * bitmap lama di disk tidak pernah kena-hit lagi karena
      * kuncinya berbeda, dan terhapus sendiri oleh [trimToSize] sebagai
      * file tertua saat total cache melewati batas. Tidak ada migrasi dan
      * tidak ada clear penuh — ikon di-render ulang secara malas, satu per
@@ -147,8 +150,11 @@ class IconCache @Inject constructor(
          * sheen 0.12 (v1.1.1); v4 = isi ikon di-mask ke squircle
          * (v1.1.2 Bagian 2/4) — background AdaptiveIcon persegi
          * tidak lagi tampil sebagai kotak di atas plate.
+         * v5 = ikon bertema (v1.1.3 Bagian 2/5): background AdaptiveIcon
+         * dibuang, hanya glyph; background legacy seragam di-key out;
+         * glyph gelap ber-backing terang; border + sheen plate lime.
          */
-        private const val CACHE_KEY_VERSION = 4
+        private const val CACHE_KEY_VERSION = 5
 
         /** Jeda minimum antar pemindaian penuh direktori cache. */
         private const val TRIM_THROTTLE_MS = 30_000L

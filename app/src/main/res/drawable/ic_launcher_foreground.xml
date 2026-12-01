@@ -7,8 +7,8 @@
 
     <!-- Layer 2: Functional Elements / Keycaps / Visual Lines -->
     <path
-        android:fillColor="#ECEFF4"
-        android:strokeColor="#ECEFF4"
+        android:fillColor="#C6F135"
+        android:strokeColor="#C6F135"
         android:strokeWidth="1.0"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
