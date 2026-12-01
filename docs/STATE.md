@@ -558,7 +558,7 @@ Menjawab keluhan user 2026-12-01 17:26 WIB: "Liquid glass lu gak real cuma kek g
 
 Menjawab keluhan user 2026-12-01 17:26 WIB: "Saat buka menu semua aplikasi delay parah loadnya." Dilaporkan SETELAH Bagian 1/4 performa v1.1.2 — jadi diagnosis dulu dari kode, bukan tebak.
 
-- Commit: (diisi setelah push) — CI hijau run (diisi setelah CI hijau).
+- Commit: a2e80ebb2a819c3002799e4778968536b790f79d — CI hijau run 46635703196 (https://github.com/arbdevai/slauncher/actions/runs/46635703196), semua step success.
 
 ### Diagnosis — per kandidat (bukti kode)
 - **(a) loadApps / StateFlow belum emit — SEBAGIAN TERBUKTI (cold start saja).** Jalur hangat LOLOS: repository @Singleton, `init` menjalankan `loadApps()` di `Dispatchers.Default` sejak aplikasi mulai; drawer dibuka belakangan memakai `appRepository.apps` yang sudah terisi — `first()` langsung kembali. Yang TERBUKTI bermasalah: `DrawerViewModel.init` lama memakai `appRepository.apps.first()` lalu `_loading = false` — `first()` pada StateFlow langsung kembali dengan nilai SAAT INI, yaitu `emptyList()` saat cold start. Akibatnya skeleton hanya tampil sepintas, lalu drawer menampilkan empty state "Tidak ada aplikasi" sampai `loadApps` selesai dan grid muncul mendadak. Bukan penyebab delay-nya, tapi cacat loading yang memperburuk kesan load. Perbaikan: tunggu daftar pertama yang tidak kosong (dengan timeout 10 detik, lihat di bawah).
