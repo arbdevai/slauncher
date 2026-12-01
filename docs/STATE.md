@@ -450,6 +450,7 @@ Feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): panel raksasa hilan
 - [ ] Regresi: favorit, folder, gesture, wallpaper, updater — semua seperti v1.1.1.
 
 ### Bagian 3/4 — Settings UI/UX (SELESAI)
+- Commit b5b50548da42a7581de3e7c2d5f367413cbfc5d5, CI hijau run 46618110956.
 
 #### Pengelompokan akhir (4 grup, 12 sub-bagian lama dipertahankan utuh)
 - **Tampilan** — Kolom grid (stepper), Tema (Sistem/Terang/Gelap), Liquid Glass + Mode hemat, Wallpaper (sistem / bawaan 4 gradien / gambar sendiri + status). Dua kartu: kartu 1 grid+tema+glass, kartu 2 wallpaper.
