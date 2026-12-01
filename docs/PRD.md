@@ -93,3 +93,4 @@
 - **Dipertahankan:** ikon bertema v1.1.3 (glyph tanpa background kotak, plate translusen — bitmap pre-render, bukan efek Backdrop), `WallpaperBackground` (gambar wallpaper user + scrim 0.22 di wallpaper terang), palet lime + DarkLime #5C7000 tema terang.
 - **Bagian 3/3 — animasi drawer vertikal:** sudah mendarat di commit e3de2a11 (`SlauncherNav.kt` saja). Bagian 2/3 dikerjakan worker lain.
 - **Batasan jujur:** permukaan solid belum dicek visual di HP — smoke test Bagian 1/3 di STATE.md.
+- **Rilis v1.1.4:** versionCode 10104 / versionName "1.1.4". Bagian 2/3 audit solid (plate ikon alpha 1.0 + border lime 0.90, cache ikon v5 → v6, workaround `IntrinsicSize.Min` dibersihkan, KDoc menyesatkan dibetulkan); Bagian 3/3 animasi drawer (`exitTransition` ke bawah di semua jalur keluar). Hasil rilis (commit Release + CI run + ukuran/SHA APK) dicatat di STATE.md "Rilis v1.1.4".
