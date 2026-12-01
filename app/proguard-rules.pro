@@ -34,10 +34,6 @@
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
 -dontwarn kotlinx.serialization.**
 
-# Kyant0 Backdrop / AGSL: shader dan efek kaca dimuat runtime.
--keep class com.kyant.backdrop.** { *; }
--dontwarn com.kyant.backdrop.**
-
 # Komponen yang dirujuk dari AndroidManifest (bukan dari kode Kotlin):
 # DeviceAdminReceiver untuk kunci layar + FileProvider untuk updater.
 -keep class com.arbdevai.slauncher.core.device.SlauncherDeviceAdminReceiver { *; }

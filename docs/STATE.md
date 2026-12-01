@@ -10,6 +10,7 @@
 - **v1.1.1 — hotfix (mode otonom, 2026-12-01):** feedback user dari screenshot smoke test v1.1.0 (15:43 WIB): drawer kosong, panel Home raksasa, judul tak terbaca, tidak ada menu log yang bisa di-copy. Diagnosis + perbaikan (lihat "Hotfix v1.1.1" di bawah) + layar Diagnostik/Log baru + gaya referensi Liquid Glass ("Liquid Glass Foundations": blur 24, highlight 12%, radius 16/10/20/24). Haze Glass GUGUR (minCompileSdk 37 vs compileSdk 36) — jalur tune Backdrop. R8 TETAP MATI di v1.1.1. RILIS v1.1.1 TERBIT 2026-12-01: commit `Release v1.1.1` e73be449, CI hijau run 46612767618, GitHub Release live dengan 5 APK.
 - **v1.1.2 — hotfix per bagian (mode otonom, 2026-12-01):** feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): load berat, ikon kotak putih, label terpotong, Settings jelek, log tak lengkap, widget tak support. Dikerjakan per bagian (lihat "Hotfix v1.1.2" di bawah): 1/4 performa (ed268c3f, CI 46615688786), 2/4 ikon + label (4907ac9f, CI 46617207358), 3/4 Settings UI/UX (b5b50548 + 106df22b, CI 46618110956 + 46618776447), 4/4 widget (85dbc6d9 + ad98acd9, CI 46619921723 + 46620867676), redo log (eec83dc5 + 80b8a4d4, CI 46621716664 + 46622703871). R8 TETAP MATI di v1.1.2. RILIS v1.1.2 TERBIT 2026-12-01: commit `Release v1.1.2` d56b4cb8, CI hijau run 46623315461, GitHub Release live dengan 5 APK.
 - **v1.1.3 — arah desain baru (mode otonom, 2026-12-01):** palet OLED hitam + volt lime #C6F135 dikunci user ("ya gw mau ini", 17:35 WIB) sebagai house style arbdevai; menjawab 4 keluhan v1.1.2 (ikon masih kotak, kaca cuma glassmorphism, delay buka drawer, UI/UX kuno). Dikerjakan per bagian (lihat "v1.1.3" di bawah): 1/5 palet (33aaf7e8, CI 46628904362), 2/5 ikon bertema (e82c1565, CI 46630992270), 3/5 kaca real (d8da45ab, CI 46633188067), 4/5 delay drawer (a2e80ebb, CI 46635703196), 5/5 UI/UX fresh (1a161f74, CI 46638047361). R8 TETAP MATI di v1.1.3. RILIS v1.1.3 TERBIT 2026-12-01: commit `Release v1.1.3` 0dd0dc14, CI hijau run 46639138514, GitHub Release live dengan 5 APK.
+- **v1.1.4 — cabut Liquid Glass, permukaan solid (mode otonom, 2026-12-01):** keputusan user 2026-12-01 19:48 WIB — hapus SEMUA efek blur + liquid glass, ganti permukaan solid (OLED hitam + volt lime); animasi drawer vertikal (buka bawah→atas, tutup atas→bawah). Dikerjakan per bagian (lihat "v1.1.4" di bawah): 1/3 hapus blur + liquid glass (Bagian ini), 2/3 (worker lain), 3/3 animasi drawer vertikal — SUDAH mendarat lebih dulu di remote head e3de2a11. R8 TETAP MATI di v1.1.4.
 - **Versi Terakhir:** v1.1.3 (versionCode: 10103)
 - **Status CI Terakhir:** Run 46639138514 (commit 0dd0dc14, Release v1.1.3) SUCCESS — semua step hijau termasuk "Publish tagged release".
 - **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 964499312e7816667175df6f023390372ff6d26a).
@@ -18,7 +19,7 @@
 ## Keputusan Terkunci (2026-12-01)
 - Nama Slauncher, package com.arbdevai.slauncher, minSdk 30 / targetSdk 36 / compileSdk 36, buildTools 36.0.0, APK universal.
 - Native Kotlin + Compose, Rust opsional nanti, Go ditolak.
-- Liquid Glass engine: Kyant0 Backdrop 2.0.0-alpha03 (Fase 2, sudah dipakai — token GlassDock/GlassSheet/GlassSearchBar/GlassFolder).
+- Liquid Glass engine: Kyant0 Backdrop 2.0.0-alpha03 (Fase 2, sudah dipakai — token GlassDock/GlassSheet/GlassSearchBar/GlassFolder). **DICABUT di v1.1.4 Bagian 1/3 (keputusan user 2026-12-01 19:48 WIB): dependensi + semua efek blur/refraksi dihapus, permukaan solid OLED + lime; lihat "v1.1.4 — Bagian 1/3".**
 - Hilt 2.53.1 (naik dari 2.52 karena metadata Kotlin 2.2; lihat catatan lama di bawah bila perlu).
 - Ikon: Glass squircle seragam via satu IconEngine.
 - Manifest: MainActivity sudah HOME + LAUNCHER, permission QUERY_ALL_PACKAGES ditambahkan.
@@ -426,6 +427,43 @@ Jalankan di Pixel 9 Pro XL (refraksi) dan Redmi 9C (mode solid) setelah instal A
 - Commit `Release v1.1.3` 0dd0dc14dcf7a076fb8c7a0547c49c5635740e56 (version bump 10103/1.1.3 + PRD bagian 11 + STATE.md), CI hijau run 46639138514 — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release".
 - Release (terverifikasi langsung via halaman Release): https://github.com/arbdevai/slauncher/releases/tag/v1.1.3 — 5 APK: Slauncher-arm64-v8a-v1.1.3.apk (46.69 MB), Slauncher-armeabi-v7a-v1.1.3.apk (46.69 MB), Slauncher-universal-v1.1.3.apk (46.71 MB), Slauncher-x86-v1.1.3.apk (46.69 MB), Slauncher-x86_64-v1.1.3.apk (46.69 MB).
 
+## v1.1.4 — Bagian 1/3 Hapus blur + liquid glass, solid OLED + lime (SELESAI)
+
+Keputusan user 2026-12-01 19:48 WIB: hapus SEMUA efek blur + liquid glass, ganti permukaan solid (OLED hitam + volt lime, seperti gambar DrxTool); animasi drawer: buka bawah→atas, tutup atas→bawah (animasi drawer = Bagian 3/3, bukan bagian ini). Dikerjakan per bagian; Bagian 1/3 ini hanya pencabutan blur/kaca. Catatan urutan: Bagian 3/3 (animasi drawer vertikal) sudah mendarat lebih dulu di remote head e3de2a11 (hanya `SlauncherNav.kt`); Bagian 1/3 ini berbasis di atasnya, tanpa konflik file. R8 TETAP MATI di v1.1.4.
+
+### Yang dihapus
+- `ui/theme/Glass.kt` (687 → 259 baris, ditulis ulang): SEMUA import `com.kyant.backdrop` (`LayerBackdrop`, `layerBackdrop`, `drawBackdrop`, `blur`, `lens`, `vibrancy`, `Highlight`/`HighlightStyle`, `Shadow`), `LocalGlassBackdrop`, `LocalGlassMode`, `LocalWallpaperLuminance`, `GlassHighlight`, `GlassSoftShadow`/`GlassSheetShadow`, sheen solid, dan seluruh KDoc tuning lens/blur (Wave 3 / hotfix v1.1.1 / Bagian 3/5 v1.1.3 — riwayat itu diringkas jadi satu paragraf di header file). `GlassSurface` ditulis ulang jadi permukaan solid: `Modifier.shadow(24.dp, shape)` + `background(surfaceContainerHigh)` opak + `border(1.dp, glassEdgeLightBrush())` + tint tipis (matchParentSize, DI BAWAH konten — peringatan fillMaxSize dari bug lama dipertahankan di KDoc). Tanda tangan `GlassSurface` disederhanakan (parameter `refractionHeight`/`refractionAmount`/`blurRadius`/`refractionBlurRadius`/`shadow` dihapus — tidak ada pemanggil langsung di luar file, hanya 4 token di file yang sama).
+- `MainActivity.kt`: `rememberLayerBackdrop()` + `LocalGlassBackdrop provides backdrop` + `rememberGlassMode(...)` + `LocalGlassMode provides glassMode` + seluruh `CompositionLocalProvider` — tidak ada lagi yang disediakan di activity.
+- `core/glass/GlassCapabilities.kt`: enum `GlassMode` (REFRACTION/BLUR/SOLID), `resolveGlassMode`, `rememberGlassMode` dihapus. Tersisa hanya `isLowRamDevice` (masih dipakai plate ikon frosted di `IconEngineImpl` + `AppIcon`).
+- Dependensi Backdrop: `implementation(libs.backdrop)` di `app/build.gradle.kts` + entri versi (`backdrop = "2.0.0-alpha03"`) dan library di `gradle/libs.versions.toml` dihapus. Bukti: grep `com.kyant` di kode NOL (hanya KDoc riwayat di `Glass.kt` + riwayat di docs); `README.md` ikut diperbarui (tidak lagi mengklaim Liquid Glass via Backdrop). Keep rule Backdrop di `app/proguard-rules.pro` (draf, tidak aktif karena R8 mati) ikut dihapus; sebutan Backdrop di komentar R8 `app/build.gradle.kts` dibersihkan.
+- Settings: sakelar "Liquid Glass" dan "Mode hemat" di `SettingsScreen.kt` dicabut (keduanya hanya mengendalikan kaca; sakelar yang tidak berfungsi adalah fitur mati — dilarang skill). Ikut dihapus: `setGlassEnabled`/`setPowerSaver` di `SettingsViewModel.kt`; field `glassEnabled`/`powerSaver`, key `GLASS_ENABLED`/`POWER_SAVER`, setter, dan pembacaan DataStore di `SettingsRepository.kt`; field + tulis + restore `glassEnabled`/`powerSaver` di `BackupManager.kt`. Backup lama yang masih berisi kedua field tetap bisa di-restore (`Json { ignoreUnknownKeys = true }` di BackupManager).
+- Komentar `IconEngineImpl.kt` yang merujuk AGSL/backdrop/mode kaca ditulis ulang (plate ikon sendiri TIDAK diubah — lihat "Dipertahankan").
+
+### Dipertahankan (sengaja tidak diubah)
+- Nama token sama (`GlassDock`, `GlassSearchBar`, `GlassSheet`, `GlassFolder`, `GlassSurface`, `GlassMenuContainerColor`, `GlassMenuBorder`, `glassEdgeLightBrush`) — call site di `HomeScreen`, `DrawerScreen`, `SearchScreen`, `FolderGridItem`, `FolderSheet`, `AppLongPressMenu` TIDAK disentuh. Tidak ada pemakaian Backdrop langsung di `DrawerScreen`/`HomeScreen` (hanya token + komentar workaround lama).
+- Ikon bertema v1.1.3 (glyph tanpa background kotak, plate translusen + sheen + border lime, cache v5): plate ikon adalah bitmap pre-render, bukan efek Backdrop — dipertahankan apa adanya.
+- `WallpaperBackground` (gambar wallpaper user — bukan blur, tetap tampil) + scrim gelap 0.22 di atas wallpaper terang (teks tetap terbaca).
+- Palet lime: tint lime tipis tiap permukaan (dock/folder 0.08, sheet 0.06, search putih 0.06), edge light lime 0.55/0.14/0.30, DarkLime #5C7000 tema terang.
+- `versionCode`/`versionName` tetap 10103/1.1.3 (bump dilakukan di commit Release oleh koordinator, seperti pola v1.1.3).
+
+### Tidak disentuh (sengaja, di luar Bagian 1/3)
+- Workaround `height(IntrinsicSize.Min)` di `DrawerScreen.kt:118` dan `HomeScreen.kt:374` (dulu melawan bug sheen `fillMaxSize` di GlassSurface): sheen sudah tidak ada lagi, jadi modifier itu kini no-op yang aman — dibiarkan apa adanya supaya diff bagian ini tidak menyentuh file layar; pembersihan komentar + modifier diserahkan ke bagian berikutnya bila menyentuh file itu.
+- `docs/STATE.md` bagian sejarah Fase 2 / Wave 3 / Bagian 3/5 v1.1.3 yang mendokumentasikan tuning kaca: tetap sebagai riwayat, tidak dihapus.
+- Animasi drawer vertikal (Bagian 3/3, sudah di e3de2a11) dan Bagian 2/3 (worker lain).
+
+### Verifikasi
+- Grep `backdrop|drawBackdrop|layerBackdrop|lens\(|vibrancy|chromaticAberration|RenderEffect|BlurMask` (case-insensitive) di `app/src`: NOL di kode — hanya komentar KDoc riwayat di `Glass.kt`. Grep `com.kyant` di kode: NOL (hanya KDoc riwayat `Glass.kt` + riwayat di `docs/STATE.md` + `docs/PRD.md`).
+- Validator `verify_kotlin_syntax.py`: 0 hard error (lihat commit di bawah).
+- (Commit + run CI diisi setelah push — lihat baris berikut.)
+
+### Smoke test Bagian 1/3 (jalankan di kedua HP setelah instal build ini)
+- [ ] Dock, bilah pencarian drawer/search, sheet folder, folder: permukaan SOLID opak (bukan kaca/blur) — wallpaper TIDAK terlihat menembus permukaan; border lime tipis terlihat; bayangan jatuh ada.
+- [ ] Wallpaper sistem tetap tampil di belakang grid Home/drawer; wallpaper terang: scrim gelap + teks tetap terbaca.
+- [ ] Settings: sakelar "Liquid Glass" dan "Mode hemat" SUDAH TIDAK ADA (grup Tampilan hanya pilihan tema); menu long-press wadah solid opak + border lime.
+- [ ] Ikon tetap bertema v1.1.3 (glyph tanpa kotak, plate translusen); tidak ada ikon yang berubah jadi solid/mentah.
+- [ ] Tema terang: permukaan terang netral + aksen DarkLime #5C7000 tetap seperti v1.1.3.
+- [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget, backup/restore (termasuk restore backup lama v1.1.3 yang berisi field glass) — semua seperti v1.1.3, hanya permukaan yang berubah.
+
 ## v1.1.3 — Bagian 1/5 Palet OLED hitam + volt lime (SELESAI)
 
 Arah desain DIKUNCI user 2026-12-01 17:35 WIB: palet DrxTool — OLED hitam + volt lime **#C6F135** sebagai house style arbdevai. Arah ini MENGGANTIKAN token kaca netral lama (tint langit #9FC4FF / teal #8FE3D4, primary abu netral) dan mengesampingkan aturan skill "true-neutral colors" untuk aksen. Dikerjakan per bagian (1/5 palet, 2/5 ikon, 3/5 kaca, 4/5 drawer, 5/5 layout), tiap bagian commit + push + CI sendiri. Version bump 10103/1.1.3 dilakukan di commit Release oleh koordinator (bukan di bagian ini).
@@ -832,3 +870,4 @@ Feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): panel raksasa hilan
 1. Jalankan smoke test v1.1.3 di kedua HP setelah instal APK dari GitHub Release — checklist per bagian ada di "v1.1.3" di atas (Bagian 1/5 palet, Bagian 2/5 ikon bertema, Bagian 3/5 kaca real, Bagian 4/5 delay drawer, Bagian 5/5 UI/UX fresh): rona lime di kaca + tombol, glyph tanpa kotak, refraksi terlihat di Pixel, drawer terbuka dengan ikon penuh, tipografi/spacing baru, tema terang terbaca.
 2. Smoke test updater di HP: buka Settings > Pembaruan > Periksa update (harus menemukan v1.1.3 saat terpasang v1.1.2), unduh (progres tampil), instal (izin sumber tak dikenal bila belum aktif), verifikasi versi terpasang berubah. Cek berkala 24 jam + notifikasi tidak bisa diuji cepat tanpa menunggu — verifikasi lewat log WorkManager bila perlu.
 3. Jalankan `python3 ~/workspace/custom-skills/android-compose-builder/scripts/verify_kotlin_syntax.py .` sebelum push apa pun.
+4. Smoke test v1.1.4 Bagian 1/3 di kedua HP setelah instal build ini — checklist ada di "v1.1.4 — Bagian 1/3" di atas (permukaan solid opak + border lime, wallpaper + scrim tetap, sakelar kaca/hemat sudah tidak ada, ikon tetap bertema, restore backup lama v1.1.3).

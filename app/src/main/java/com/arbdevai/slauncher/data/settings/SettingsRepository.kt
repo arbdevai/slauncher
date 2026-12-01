@@ -24,8 +24,6 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 data class LauncherSettings(
     val gridColumns: Int = 4,
     val iconPackPackage: String? = null,
-    val glassEnabled: Boolean = true,
-    val powerSaver: Boolean = false,
     val themeMode: String = "system",
     val drawerSort: String = "name",
     val recentsGestureEnabled: Boolean = false,
@@ -69,8 +67,6 @@ class SettingsRepository @Inject constructor(
             LauncherSettings(
                 gridColumns = preferences[Keys.GRID_COLUMNS] ?: 4,
                 iconPackPackage = preferences[Keys.ICON_PACK_PACKAGE],
-                glassEnabled = preferences[Keys.GLASS_ENABLED] ?: true,
-                powerSaver = preferences[Keys.POWER_SAVER] ?: false,
                 themeMode = preferences[Keys.THEME_MODE] ?: "system",
                 drawerSort = preferences[Keys.DRAWER_SORT] ?: "name",
                 recentsGestureEnabled = preferences[Keys.RECENTS_GESTURE_ENABLED] ?: false,
@@ -107,18 +103,6 @@ class SettingsRepository @Inject constructor(
             } else {
                 preferences[Keys.ICON_PACK_PACKAGE] = pkg
             }
-        }
-    }
-
-    suspend fun setGlassEnabled(b: Boolean) {
-        dataStore.edit { preferences ->
-            preferences[Keys.GLASS_ENABLED] = b
-        }
-    }
-
-    suspend fun setPowerSaver(b: Boolean) {
-        dataStore.edit { preferences ->
-            preferences[Keys.POWER_SAVER] = b
         }
     }
 
@@ -201,8 +185,6 @@ class SettingsRepository @Inject constructor(
     private object Keys {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val ICON_PACK_PACKAGE = stringPreferencesKey("icon_pack_package")
-        val GLASS_ENABLED = booleanPreferencesKey("glass_enabled")
-        val POWER_SAVER = booleanPreferencesKey("power_saver")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DRAWER_SORT = stringPreferencesKey("drawer_sort")
         val RECENTS_GESTURE_ENABLED = booleanPreferencesKey("recents_gesture_enabled")

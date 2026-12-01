@@ -47,21 +47,20 @@ import javax.inject.Singleton
  *    terbaca di atas plate gelap.
  * 4. Simpan hasil ke cache, kembalikan bitmap.
  *
- * Batasan bitmap vs refraksi live: ikon di-render sekali menjadi bitmap
- * PNG lalu di-cache, jadi plate TIDAK bisa membiaskan wallpaper secara
- * live seperti permukaan kaca [GlassSurface] (yang memakai shader AGSL
- * atas lapisan backdrop yang direkam real-time). Yang bisa dilakukan di
- * bitmap adalah translusensi: piksel plate semi-transparan membiarkan
- * wallpaper di belakang ikon terlihat menembus saat bitmap digambar di
- * atasnya, ditambah sheen dan border yang memberi kesan kaca. Refraksi
- * geometris per ikon butuh shader per item di Compose (biaya render
- * per baris grid/drawer) dan sengaja tidak dilakukan.
+ * Batasan bitmap vs permukaan: ikon di-render sekali menjadi bitmap
+ * PNG lalu di-cache, jadi plate TIDAK bisa berubah mengikuti wallpaper
+ * secara live. Yang bisa dilakukan di bitmap adalah translusensi:
+ * piksel plate semi-transparan membiarkan wallpaper di belakang ikon
+ * terlihat menembus saat bitmap digambar di atasnya, ditambah sheen
+ * dan border yang memberi kesan kaca. Sejak v1.1.4 permukaan launcher
+ * ([GlassSurface]) solid penuh — tidak ada lagi refraksi live di mana
+ * pun; translusensi plate ikon dipertahankan apa adanya (keputusan
+ * Bagian 1/3 v1.1.4: ikon bertema v1.1.3 tidak diubah).
  *
- * Opasitas plate mengikuti perangkat, bukan mode kaca: bitmap di-render
- * sekali dan di-cache, sementara mode kaca bisa berubah saat runtime
- * (pengaturan kaca, hemat daya) tanpa me-render ulang semua ikon.
- * Perangkat low-RAM (Redmi 9C) memakai plate frosted yang lebih opak
- * agar ikon tetap terbaca tanpa refraksi; perangkat lain memakai plate
+ * Opasitas plate mengikuti perangkat: bitmap di-render sekali dan
+ * di-cache, jadi tidak ada yang me-render ulang saat kondisi perangkat
+ * berubah. Perangkat low-RAM (Redmi 9C) memakai plate frosted yang
+ * lebih opak agar ikon tetap terbaca; perangkat lain memakai plate
  * kaca yang lebih transparan.
  *
  * Semua render berjalan di [Dispatchers.Default]; IO cache di
@@ -82,8 +81,8 @@ class IconEngineImpl @Inject constructor(
     /**
      * True bila perangkat low-RAM: plate memakai varian frosted yang
      * lebih opak. Dihitung sekali saat singleton dibuat (murah:
-     * satu `getMemoryInfo`); ambang low-RAM sama dengan yang dipakai
-     * [GlassCapabilities] untuk mode kaca SOLID.
+     * satu `getMemoryInfo`); ambang low-RAM yang sama dipakai di
+     * seluruh launcher untuk varian frosted.
      */
     private val frostedPlate: Boolean = GlassCapabilities.isLowRamDevice(context)
 

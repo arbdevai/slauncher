@@ -35,8 +35,6 @@ data class SlauncherBackup(
 data class BackupSettingsData(
     val gridColumns: Int? = null,
     val iconPackPackage: String? = null,
-    val glassEnabled: Boolean? = null,
-    val powerSaver: Boolean? = null,
     val themeMode: String? = null,
     val drawerSort: String? = null,
     val recentsGestureEnabled: Boolean? = null,
@@ -89,8 +87,6 @@ class BackupManager @Inject constructor(
             settings = BackupSettingsData(
                 gridColumns = settings.gridColumns,
                 iconPackPackage = settings.iconPackPackage,
-                glassEnabled = settings.glassEnabled,
-                powerSaver = settings.powerSaver,
                 themeMode = settings.themeMode,
                 drawerSort = settings.drawerSort,
                 recentsGestureEnabled = settings.recentsGestureEnabled,
@@ -135,14 +131,6 @@ class BackupManager @Inject constructor(
             }
             backupSettings.iconPackPackage?.let { pack ->
                 settingsRepository.setIconPack(pack)
-                settingsApplied = true
-            }
-            backupSettings.glassEnabled?.let { enabled ->
-                settingsRepository.setGlassEnabled(enabled)
-                settingsApplied = true
-            }
-            backupSettings.powerSaver?.let { saver ->
-                settingsRepository.setPowerSaver(saver)
                 settingsApplied = true
             }
             backupSettings.themeMode?.let { mode ->

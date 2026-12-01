@@ -53,7 +53,7 @@ android {
         release {
             // R8/minify TETAP MATI di v1.1.0 (keputusan Fase 4, lihat
             // docs/STATE.md): kegagalan R8 (keep rule hilang untuk
-            // Hilt/Room/serialization/Backdrop/DeviceAdminReceiver)
+            // Hilt/Room/serialization/DeviceAdminReceiver)
             // hanya terlihat saat runtime di HP, bukan di CI.
             // proguard-rules.pro berisi draf keep rules untuk
             // penyalaan nanti setelah smoke test hijau di kedua HP.
@@ -119,9 +119,6 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
-
-    // Liquid Glass engine (Kyant0 Backdrop, dipakai penuh di Fase 2)
-    implementation(libs.backdrop)
 
     // In-app updater: Retrofit untuk GitHub Release API, OkHttp untuk
     // streaming unduhan, WorkManager untuk cek berkala harian.

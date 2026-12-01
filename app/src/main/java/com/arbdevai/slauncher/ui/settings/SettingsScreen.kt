@@ -188,17 +188,6 @@ fun SettingsScreen(
                         selected = settings.themeMode == "dark",
                         onClick = { viewModel.setThemeMode("dark") }
                     )
-                    SettingsDivider()
-                    SwitchRow(
-                        label = "Liquid Glass",
-                        checked = settings.glassEnabled,
-                        onCheckedChange = { viewModel.setGlassEnabled(it) }
-                    )
-                    SwitchRow(
-                        label = "Mode hemat",
-                        checked = settings.powerSaver,
-                        onCheckedChange = { viewModel.setPowerSaver(it) }
-                    )
                 }
                 SettingsCard {
                     SettingsCardSubtitle("Wallpaper")

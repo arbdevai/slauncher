@@ -148,26 +148,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setGlassEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setGlassEnabled(enabled)
-            AppLogger.log(
-                "pengaturan",
-                "Liquid Glass " + if (enabled) "dinyalakan." else "dimatikan."
-            )
-        }
-    }
-
-    fun setPowerSaver(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setPowerSaver(enabled)
-            AppLogger.log(
-                "pengaturan",
-                "Mode hemat daya " + if (enabled) "dinyalakan." else "dimatikan."
-            )
-        }
-    }
-
     fun setDrawerSort(sort: String) {
         viewModelScope.launch {
             settingsRepository.setDrawerSort(sort)

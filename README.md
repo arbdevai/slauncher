@@ -1,11 +1,11 @@
 # Slauncher
 
-Native Kotlin + Jetpack Compose Android launcher with Liquid Glass.
+Native Kotlin + Jetpack Compose Android launcher with solid OLED + volt lime surfaces.
 
 - Package: `com.arbdevai.slauncher`
 - minSdk 30 (Android 11), targetSdk 36 (Android 16), compileSdk 36
-- UI: Jetpack Compose + Material 3 Expressive, Liquid Glass via Kyant0 Backdrop (Fase 2)
-- Icons: one unified Glass squircle system via a single IconEngine — no mixed icon themes
+- UI: Jetpack Compose + Material 3 Expressive, solid surfaces (Liquid Glass dicabut di v1.1.4)
+- Icons: one unified themed-icon system via a single IconEngine — no mixed icon themes
 - Builds: GitHub Actions only, no local Gradle builds
 
 ## Status
