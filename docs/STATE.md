@@ -520,8 +520,8 @@ Verifikasi kode menemukan animasi drawer sudah vertikal sejak Wave 2 v1.1.0 (mas
 - Bagian 1/3 hapus blur + liquid glass: commit 93252bada726, CI hijau run 46650862974; docs susulan e9aac97a, CI hijau run 46651752698.
 - Bagian 2/3 samakan semua permukaan ke solid: commit 246f3185, CI hijau run 46652956029; docs susulan da38659e, CI hijau run 46654021078.
 - Bagian 3/3 animasi drawer vertikal: commit e3de2a11, CI hijau run 46650332233 (mendarat lebih dulu, sebelum Bagian 1/3).
-- Commit `Release v1.1.4` (version bump 10104/1.1.4 + PRD bagian 12 + STATE.md), CI hijau run menyusul (dicatat di commit docs susulan).
-- Release: https://github.com/arbdevai/slauncher/releases/tag/v1.1.4 — 5 APK: Slauncher-arm64-v8a-v1.1.4.apk, Slauncher-armeabi-v7a-v1.1.4.apk, Slauncher-universal-v1.1.4.apk, Slauncher-x86-v1.1.4.apk, Slauncher-x86_64-v1.1.4.apk (ukuran + SHA-256 diverifikasi menyusul di commit docs susulan).
+- Commit `Release v1.1.4` ede6b1078fd11e6ffd27a67419e761c88b605a74 (version bump 10104/1.1.4 + PRD bagian 12 + STATE.md), CI hijau run 46654642783 — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release".
+- Release (terverifikasi langsung via halaman Release): https://github.com/arbdevai/slauncher/releases/tag/v1.1.4 — 5 APK: Slauncher-arm64-v8a-v1.1.4.apk (45.63 MB), Slauncher-armeabi-v7a-v1.1.4.apk (45.63 MB), Slauncher-universal-v1.1.4.apk (45.65 MB), Slauncher-x86-v1.1.4.apk (45.63 MB), Slauncher-x86_64-v1.1.4.apk (45.63 MB).
 
 ## v1.1.3 — Bagian 1/5 Palet OLED hitam + volt lime (SELESAI)
 
