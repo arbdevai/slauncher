@@ -338,6 +338,12 @@ Jalankan di HP setelah instal build Wave 4 (logger MATI secara default — semua
 - [ ] [LOGGER] Logcat: `adb logcat -s SlauncherTouch` menampilkan baris yang sama dengan tampilan Settings saat disentuh; tutup paksa aplikasi lalu buka lagi dengan sakelar menyala — logger langsung aktif tanpa membuka Settings.
 - [ ] [LOGGER] Reproduksi ghost touch: nyalakan logger, letakkan HP di meja tanpa disentuh selama 5 menit saat gejala biasa muncul. Bila drawer/search/aplikasi terbuka sendiri, salin log (tombol Salin) dan kirim: cari event `press`/`move` tanpa sentuhan fisik (hardware/sistem) ATAU handler yang bereaksi tanpa event pointer sebelumnya (bug software tersisa).
 
+## Rilis v1.1.0 (2026-12-01)
+- Renovasi UI/UX: Wave 1 gesture recent via AccessibilityService (GLOBAL_ACTION_RECENTS), Wave 2 wallpaper + Home favorit + drawer 5x5 + animasi vertikal, Wave 3 ikon kaca translusen + tuning Liquid Glass, Wave 4 perbaikan ghost touch + logger sentuhan sementara (default mati — hapus setelah diagnosis, lihat Wave 4).
+- Version bump 10100 / 1.1.0 (commit 7d4fdba5, CI hijau run 46607485659); commit Release v1.1.0 d7e5a273, CI hijau run 46608371529.
+- Release: https://github.com/arbdevai/slauncher/releases/tag/v1.1.0 — 5 APK: Slauncher-arm64-v8a-v1.1.0.apk, Slauncher-armeabi-v7a-v1.1.0.apk, Slauncher-universal-v1.1.0.apk, Slauncher-x86-v1.1.0.apk, Slauncher-x86_64-v1.1.0.apk (masing-masing ~46.57 MB).
+- Masih pending: smoke test visual di kedua HP (nilai lens/alpha Wave 3 belum dicek di Pixel 9 Pro XL + Redmi 9C; lihat "Smoke Test v1.1.0" gabungan di atas) + penghapusan TouchLogger setelah diagnosis ghost touch selesai.
+
 ## Smoke Test v1.1.0 (gabungan — jalankan di kedua HP setelah instal APK rilis)
 Checklist per-wave yang detail ada di "Smoke Test Wave 2", "Smoke Test Wave 3", dan "Smoke Test Wave 4" di atas; ringkasnya, di **Pixel 9 Pro XL** (Android 14, refraksi) dan **Redmi 9C** (LineageOS 21, solid/frosted):
 1. Home: hanya favorit + folder + widget + dock; wallpaper tampil (bukan hitam); kaca dock/search/sheet/folder membiaskan wallpaper — nilai lens/alpha Wave 3 masih belum terverifikasi visual, sesuaikan bila terlalu pudar/kuat.
