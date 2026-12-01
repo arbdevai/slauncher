@@ -38,11 +38,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -69,13 +72,23 @@ import com.arbdevai.slauncher.ui.theme.WallpaperBackground
  * (satu menu per layar, di luar grid), animasi vertikal diatur di
  * SlauncherNav (buka bawah->atas, tutup atas->bawah).
  *
- * Tutup drawer (v1.2.1 Bagian 1/4): fling cepat ke bawah menutup
- * drawer dari posisi scroll mana pun lewat DrawerCloseScrollConnection
- * (onPreFling, ambang 1000 px/dtk — sama dengan ambang fling Home);
- * drag pelan ke bawah TIDAK ditutup dan tetap menggulir grid, karena
- * bila semua geser ke bawah menutup, daftar tidak bisa digulir balik
- * ke atas. Tombol back sistem tetap menutup lewat pop back stack
- * (SlauncherNav, tidak diubah).
+ * Tutup drawer (v1.2.1 Bagian 1/4, dikoreksi): drag ke bawah saat
+ * daftar sudah di paling atas menutup drawer lewat
+ * DrawerCloseScrollConnection (onPostScroll, ambang 72dp — sama
+ * dengan ambang sapuan Home). Fling ke bawah TIDAK PERNAH menutup
+ * drawer dari posisi mana pun (keputusan user 2026-12-02 05:56 WIB:
+ * fling rawan menutup tidak sengaja saat scroll cepat). Tombol back
+ * sistem tetap menutup lewat pop back stack (SlauncherNav, tidak
+ * diubah). Riwayat: di v1.2.0 drawer TIDAK punya handler tutup
+ * gesture sama sekali (tidak ada NestedScrollConnection, tidak ada
+ * `.nestedScroll(...)` — terverifikasi dari isi file di commit
+ * Release v1.2.0 e52bd51b), jadi "geser ke bawah menutup kalau di
+ * paling atas" tidak pernah ada di kode; satu-satunya jalan keluar
+ * adalah back sistem. Percobaan pertama Bagian 1/4 (mendarat tanpa
+ * dicatat di commit 00b92f4f, Bagian 2/4) hanya mencegat fling
+ * (onPreFling, ambang 1000 px/dtk) dari posisi mana pun — drag pelan
+ * di atas tetap tidak menutup, dan perilakunya melanggar keputusan
+ * 05:56 — jadi dihapus total di bagian terkoreksi ini.
  */
 @Composable
 fun DrawerScreen(
@@ -93,16 +106,57 @@ fun DrawerScreen(
     // Box root untuk jangkar menu long-press — lihat AppLongPressMenu.
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
     var menuParentCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    // Koneksi tutup drawer: hanya mencegat fling (onPreFling), drag
-    // tidak pernah disentuh — lihat DrawerCloseScrollConnection.
-    val closeConnection = remember(onCloseDrawer) {
-        DrawerCloseScrollConnection(onCloseDrawer = onCloseDrawer)
+    // Koneksi tutup drawer: hanya drag ke bawah saat daftar di
+    // paling atas yang menutup (onPostScroll, ambang 72dp); fling
+    // tidak pernah menutup — lihat DrawerCloseScrollConnection.
+    val density = LocalDensity.current
+    val closeThresholdPx = with(density) { DRAWER_CLOSE_SWIPE_DP.toPx() }
+    val closeConnection = remember(onCloseDrawer, closeThresholdPx) {
+        DrawerCloseScrollConnection(
+            swipeThresholdPx = closeThresholdPx,
+            onCloseDrawer = onCloseDrawer
+        )
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .onGloballyPositioned { menuParentCoordinates = it }
+            // Pengamat pointer pasif untuk koneksi tutup drawer: HANYA
+            // mengamati, tidak pernah mengonsumsi event, jadi scroll
+            // grid, tap, dan long-press tidak terganggu. Memberi tahu
+            // koneksi saat sentuhan baru dimulai / berakhir supaya
+            // sisa overscroll parsial tidak menumpuk lintas gesture
+            // (pola yang sama dengan Home Wave 4: tanpa reset ini,
+            // dua sapuan kecil di bawah ambang bisa menutup drawer
+            // di sapuan kedua). try/finally: bila korutin pengamat
+            // dibatalkan saat jari masih menempel, sisa scroll
+            // dibuang supaya tidak macet.
+            .pointerInput(closeConnection) {
+                try {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            when (event.type) {
+                                PointerEventType.Press -> {
+                                    closeConnection.onGestureStart()
+                                }
+                                PointerEventType.Release -> {
+                                    if (event.changes.none { change ->
+                                            change.pressed
+                                        }
+                                    ) {
+                                        closeConnection.onGestureEnd()
+                                    }
+                                }
+                                else -> {}
+                            }
+                        }
+                    }
+                } finally {
+                    closeConnection.onGestureEnd()
+                }
+            }
     ) {
         WallpaperBackground(modifier = Modifier.fillMaxSize())
 
@@ -381,59 +435,110 @@ private fun DrawerSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
 private const val DRAWER_COLUMNS = 5
 
 /**
- * Koneksi nested-scroll tutup drawer (v1.2.1 Bagian 1/4).
+ * Koneksi nested-scroll tutup drawer (v1.2.1 Bagian 1/4, dikoreksi).
  *
- * Akar masalah: sebelum bagian ini DrawerScreen TIDAK punya
- * NestedScrollConnection sama sekali — LazyVerticalGrid drawer tidak
- * memakai `.nestedScroll(...)` dan tidak ada callback tutup drawer.
- * Satu-satunya jalan keluar drawer adalah tombol back sistem (pop
- * back stack di SlauncherNav). Semua drag ke bawah dikonsumsi grid
- * sebagai scroll; bahkan saat grid sudah di posisi paling atas pun
+ * Akar masalah — dua lapis, keduanya dari kode (bukan tebakan):
+ * (1) v1.2.0 (APK yang di-smoke-test user): DrawerScreen TIDAK
+ * punya NestedScrollConnection sama sekali — grid tidak memakai
+ * `.nestedScroll(...)` dan tidak ada callback tutup drawer
+ * (terverifikasi: isi DrawerScreen.kt di commit Release v1.2.0
+ * e52bd51b tidak mengandung `nestedScroll` maupun
+ * `DrawerCloseScrollConnection`). Semua drag ke bawah dikonsumsi
+ * grid sebagai scroll; bahkan saat grid sudah di paling atas pun
  * tidak ada yang mencegat overscroll, karena tidak ada jalur kode
- * yang memanggil popBackStack() dari gesture. Berbeda dengan Home
- * yang punya HomeGestureScrollConnection (onPostScroll/onPostFling).
+ * yang memanggil popBackStack() dari gesture. Satu-satunya jalan
+ * keluar drawer adalah tombol back sistem. Jadi perilaku "geser ke
+ * bawah menutup kalau daftar sudah di paling atas" TIDAK PERNAH
+ * ADA di kode — itu asumsi, bukan perilaku.
+ * (2) Percobaan pertama Bagian 1/4 (mendarat tanpa dicatat di
+ * commit 00b92f4f, Bagian 2/4): hanya meng-override onPreFling
+ * (ambang 1000 px/dtk) — fling ke bawah menutup drawer dari posisi
+ * scroll mana pun, sementara drag pelan ke bawah di paling atas
+ * TETAP tidak menutup (onPreScroll/onPostScroll tidak di-override).
+ * Jadi kebutuhan user (swipe-down di atas) tetap tidak terpenuhi,
+ * dan perilakunya justru melanggar keputusan user 2026-12-02
+ * 05:56 WIB (fling dari posisi mana pun rawan menutup tidak
+ * sengaja saat scroll cepat).
  *
- * Cara kerja: hanya [onPreFling] yang di-override. onPreFling
- * dipanggil SEBELUM grid mengonsumsi fling, dengan velocity penuh —
- * ini kuncinya. onPostFling TIDAK bisa dipakai: saat grid berada di
- * tengah daftar, grid mengonsumsi hampir seluruh velocity fling
- * untuk menggulir ke atas, sehingga sisa `available` di onPostFling
- * jatuh di bawah ambang dan drawer tidak pernah tertutup (jebakan
- * yang sama dengan perilaku lama). onPreScroll/onPostScroll sengaja
- * TIDAK di-override (default mengembalikan Offset.Zero): drag pelan
- * ke bawah tetap menggulir grid seperti biasa, karena bila semua
- * geser ke bawah menutup drawer, daftar tidak bisa digulir balik ke
- * atas.
+ * Cara kerja (pola yang sama dengan HomeGestureScrollConnection
+ * Wave 4): hanya [onPostScroll] yang di-override, dan hanya drag
+ * jari ([NestedScrollSource.Drag]) yang dihitung. `available.y > 0`
+ * adalah overscroll yang TIDAK termakan grid — grid mengonsumsi
+ * semua scroll ke bawah selagi masih bisa menggulir, jadi sisa ini
+ * hanya muncul bila daftar sudah di paling atas. Karena itu ambang
+ * 72dp ([DRAWER_CLOSE_SWIPE_DP], sama dengan ambang sapuan Home)
+ * HANYA bisa tercapai di posisi paling atas: drag ke bawah dari
+ * tengah daftar habis dikonsumsi grid sebagai scroll balik ke atas
+ * dan tidak pernah menyentuh ambang. Arah berbalik (overscroll ke
+ * atas = daftar di paling bawah) membuang akumulasi.
  *
- * Ambang 1000 px/dtk sama dengan FLING_VELOCITY_THRESHOLD Home
- * (HomeScreen.kt): sapuan cepat ke bawah yang di tangan terasa
- * sebagai "lempar" menutup drawer, sapuan pelan tetap scroll.
- * Velocity yang dikonsumsi dikembalikan utuh (grid tidak ikut
- * menggulir — drawer sudah ditutup). Penjaga [closeFired]: satu
- * fling hanya menutup sekali, supaya popBackStack tidak dipanggil
- * ganda.
+ * Fling TIDAK PERNAH menutup: onPreFling/onPostFling sengaja tidak
+ * di-override (default mengembalikan Velocity.Zero / Offset.Zero)
+ * dan sisa scroll dari fling membuang akumulasi drag — persis
+ * penjaga ghost-touch Home Wave 4 (fling grid biasa yang mencapai
+ * ujung tidak boleh menavigasi sendiri setelah jari terangkat).
+ * Penjaga [closeFired]: satu gesture hanya menutup sekali, supaya
+ * popBackStack tidak dipanggil ganda. [onGestureStart]/[onGestureEnd]
+ * (dipanggil pengamat pointer pasif di Box root) me-reset sisa
+ * scroll + penjaga, supaya sapuan parsial tidak menumpuk lintas
+ * gesture.
+ *
+ * Batas yang diketahui: drag yang dimulai di atas judul / bilah
+ * pencarian (di luar grid) tidak menghasilkan nested scroll, jadi
+ * tidak menutup drawer — hanya drag di atas grid yang dihitung.
+ * Back sistem tetap menutup lewat pop back stack (SlauncherNav).
  */
 private class DrawerCloseScrollConnection(
+    private val swipeThresholdPx: Float,
     private val onCloseDrawer: () -> Unit
 ) : NestedScrollConnection {
+    private var pendingDown = 0f
     private var closeFired = false
 
-    override suspend fun onPreFling(available: Velocity): Velocity {
-        if (!closeFired && available.y > DRAWER_CLOSE_FLING_VELOCITY) {
-            closeFired = true
-            TouchLogger.log(
-                "nested-scroll",
-                "tutup-drawer",
-                detail = "fling ${available.y.toInt()} px/dtk"
-            )
-            onCloseDrawer()
-            return available
+    /** Sentuhan baru dimulai: satu tutup per gesture, sisa scroll nol. */
+    fun onGestureStart() {
+        closeFired = false
+        pendingDown = 0f
+    }
+
+    /** Jari terangkat / gesture berakhir: buang sisa scroll. */
+    fun onGestureEnd() {
+        pendingDown = 0f
+    }
+
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource
+    ): Offset {
+        // Bukan drag jari (momentum fling setelah jari terangkat):
+        // jangan pernah dihitung menuju ambang, dan buang sisa
+        // pending dari fase drag supaya tidak terbawa ke gesture
+        // berikutnya.
+        if (source != NestedScrollSource.Drag) {
+            pendingDown = 0f
+            return Offset.Zero
         }
-        return Velocity.Zero
+        if (available.y > 0f) {
+            pendingDown += available.y
+            if (!closeFired && pendingDown >= swipeThresholdPx) {
+                pendingDown = 0f
+                closeFired = true
+                TouchLogger.log(
+                    "nested-scroll",
+                    "tutup-drawer",
+                    detail = "drag melewati ambang"
+                )
+                onCloseDrawer()
+            }
+        } else if (available.y < 0f) {
+            pendingDown = 0f
+        }
+        return Offset.Zero
     }
 }
 
-private const val DRAWER_CLOSE_FLING_VELOCITY = 1000f
+private val DRAWER_CLOSE_SWIPE_DP = 72.dp
 
 /**
  * Bayangan teks lokal untuk judul + empty state drawer (lihat
