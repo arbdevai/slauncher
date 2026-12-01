@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,10 +53,10 @@ import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 
 /**
  * App drawer (Wave 2): grid 5 kolom, scroll vertikal, tiap sel ikon +
- * label (AppGridItem yang sama dengan Home). Bilah pencarian kaca di
+ * label (AppGridItem yang sama dengan Home). Bilah pencarian solid di
  * atas memfilter grid secara live lewat FuzzySearch yang sama dengan
  * layar Search (lihat DrawerViewModel). Wallpaper ditampilkan di
- * belakang grid supaya kaca search bar punya sesuatu untuk dibiaskan.
+ * belakang grid.
  */
 @Composable
 fun DrawerScreen(
@@ -81,9 +80,9 @@ fun DrawerScreen(
                     .padding(innerPadding)
             ) {
                 // Judul duduk langsung di atas wallpaper (bukan di
-                // atas kaca): bayangan teks hitam lembut (lokal di
-                // file ini — Glass.kt milik worker lain) menjamin
-                // kontras di wallpaper terang maupun gelap. Adaptasi
+                // atas permukaan): bayangan teks hitam lembut (lokal
+                // di file ini) menjamin kontras di wallpaper terang
+                // maupun gelap. Adaptasi
                 // luminance rata-rata saja tidak cukup: wallpaper
                 // yang rata-ratanya gelap bisa punya strip atas
                 // terang (langit) tempat judul ini berada.
@@ -113,20 +112,10 @@ fun DrawerScreen(
                             shape = RoundedCornerShape(2.dp)
                         )
                 )
-                // height(IntrinsicSize.Min): memaksa bilah kaca
-                // setinggi kontennya. Workaround call-site untuk bug
-                // GlassSurface di Glass.kt (milik worker lain): anak
-                // sheen mode SOLID memakai fillMaxSize di dalam Box
-                // yang ukurannya ditentukan konten, sehingga bilah
-                // membengkak setinggi sisa layar dan grid (weight)
-                // mendapat sisa 0. Perbaikan kanonis di Glass.kt
-                // adalah matchParentSize pada sheen itu; bila sudah
-                // diterapkan, modifier ini jadi no-op yang aman.
                 GlassSearchBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 4.dp)
-                        .height(IntrinsicSize.Min)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically
@@ -334,8 +323,7 @@ private const val DRAWER_COLUMNS = 5
 /**
  * Bayangan teks lokal untuk judul + empty state drawer (lihat
  * komentar di judul): teks terang tetap terbaca di atas wallpaper
- * apa pun tanpa mengubah warna/layout. Didefinisikan di file ini
- * karena Glass.kt sedang dimiliki worker lain.
+ * apa pun tanpa mengubah warna/layout.
  */
 private val DrawerTitleShadow = Shadow(
     color = Color.Black.copy(alpha = 0.55f),

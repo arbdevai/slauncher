@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -67,7 +66,7 @@ import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 
 /**
  * Layar utama launcher (Wave 2): area widget, grid favorit + folder,
- * dan dock kaca di atas wallpaper. Semua aplikasi pindah ke drawer —
+ * dan dock solid di atas wallpaper. Semua aplikasi pindah ke drawer —
  * grid Home hanya menampilkan favorit (plus folder).
  *
  * Gesture: geser ke atas di ujung bawah grid membuka drawer, geser ke
@@ -369,15 +368,6 @@ fun HomeScreen(
                 }
             }
 
-            // height(IntrinsicSize.Min): memaksa dock setinggi
-            // kontennya (strip kompak di bawah). Workaround call-site
-            // untuk bug GlassSurface di Glass.kt (milik worker lain):
-            // anak sheen mode SOLID memakai fillMaxSize di dalam Box
-            // yang ukurannya ditentukan konten, sehingga dock
-            // membengkak menjadi panel raksasa setinggi layar.
-            // Perbaikan kanonis di Glass.kt adalah matchParentSize
-            // pada sheen itu; bila sudah diterapkan, modifier ini
-            // jadi no-op yang aman.
             DockBar(
                 dockApps = uiState.dockApps,
                 onAppClick = { app -> viewModel.launch(context, app) },
@@ -386,7 +376,6 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .height(IntrinsicSize.Min)
             )
             }
         }
@@ -702,8 +691,7 @@ private const val FLING_VELOCITY_THRESHOLD = 1000f
 
 /**
  * Bayangan teks lokal untuk empty state Home (teks duduk langsung di
- * atas wallpaper). Didefinisikan di file ini karena Glass.kt sedang
- * dimiliki worker lain.
+ * atas wallpaper).
  */
 private val HomeTextShadow = Shadow(
     color = Color.Black.copy(alpha = 0.55f),

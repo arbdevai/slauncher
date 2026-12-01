@@ -36,7 +36,7 @@ fun Modifier.shimmerEffect(
     )
 
     // Warna shimmer netral sejati (true neutral, tanpa tint hangat):
-    // selaras dengan plate ikon kaca dan permukaan kaca lainnya.
+    // selaras dengan plate ikon solid dan permukaan solid lainnya.
     val isDark = MaterialTheme.colorScheme.surface.run { (red * 0.299 + green * 0.587 + blue * 0.114) < 0.5 }
     val baseColor = if (isDark) Color(0xFF232323) else Color(0xFFF0F0F0)
     val highlightColor = if (isDark) Color(0xFF3A3A3A) else Color(0xFFFFFFFF)

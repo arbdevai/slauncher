@@ -153,8 +153,10 @@ class IconCache @Inject constructor(
          * v5 = ikon bertema (v1.1.3 Bagian 2/5): background AdaptiveIcon
          * dibuang, hanya glyph; background legacy seragam di-key out;
          * glyph gelap ber-backing terang; border + sheen plate lime.
+         * v6 = plate solid opak + border lime tegas (v1.1.4 Bagian 2/3):
+         * isi plate alpha 0.48/0.88 -> 1.0, border 0.32/0.38 -> 0.90.
          */
-        private const val CACHE_KEY_VERSION = 5
+        private const val CACHE_KEY_VERSION = 6
 
         /** Jeda minimum antar pemindaian penuh direktori cache. */
         private const val TRIM_THROTTLE_MS = 30_000L

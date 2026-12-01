@@ -37,12 +37,13 @@ import android.content.ComponentName
  * render, dan generasi cache ikon (naik saat icon pack diganti),
  * sehingga pergantian pack langsung me-render ulang semua ikon.
  * Selama loading atau bila pemuatan gagal, yang tampil adalah plate
- * kaca yang sama dengan hasil render [IconEngineImpl] (isi
- * semi-transparan + sheen atas + border terang, bukan spinner dan
+ * solid yang sama dengan hasil render [IconEngineImpl] (isi opak
+ * #1E1E1E + sheen lime atas + border lime tegas, bukan spinner dan
  * bukan lagi kotak solid) dengan ukuran yang sama, sehingga layout
- * tidak bergeser dan tidak ada kedipan solid saat ikon selesai dimuat.
- * Aturan opasitas placeholder sama dengan bitmap (frosted di perangkat
- * low-RAM, kaca di perangkat lain) agar keduanya identik di semua HP.
+ * tidak bergeser dan tidak ada kedipan saat ikon selesai dimuat.
+ * Aturan opasitas placeholder sama dengan bitmap agar keduanya
+ * identik di semua HP (sejak v1.1.4 Bagian 2/3 keduanya solid
+ * penuh, tanpa perbedaan kaca/frosted).
  *
  * Bitmap sudah berasal dari cache disk IconEngine sendiri, jadi composable
  * ini sengaja tidak memakai Coil.
@@ -94,7 +95,7 @@ fun AppIcon(
 }
 
 /**
- * Placeholder plate kaca — dipakai saat bitmap ikon belum termuat dan
+ * Placeholder plate solid — dipakai saat bitmap ikon belum termuat dan
  * untuk slot kosong (mis. mini-grid folder). Nilai sama dengan plate
  * bitmap di [IconEngineImpl] (satu sumber kebenaran lewat konstanta
  * di sana) agar placeholder dan ikon hasil render terlihat identik.

@@ -16,7 +16,7 @@ import com.arbdevai.slauncher.ui.theme.GlassMenuContainerColor
  * Menu konteks long-press untuk satu aplikasi: luncurkan, info aplikasi,
  * hapus instalasi, tambah/hapus dari dock, tambah/hapus favorit,
  * tambah ke folder, sembunyikan, lalu daftar shortcut aplikasi (bila
- * ada). Wadah menu memakai permukaan kaca frosted.
+ * ada). Wadah menu memakai permukaan solid opak + border lime.
  */
 @Composable
 fun AppLongPressMenu(

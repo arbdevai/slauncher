@@ -34,8 +34,8 @@ import javax.inject.Singleton
  * 1. Cek cache disk.
  * 2. Ambil drawable mentah: icon pack aktif dulu, bila tidak ada ikon
  *    untuk komponen ini, jatuh ke `PackageManager.getActivityIcon`.
- * 3. Render ke bitmap: plate squircle KACA translusen (isi
- *    semi-transparan + sheen lime + border lime), isi drawable di
+ * 3. Render ke bitmap: plate squircle SOLID opak (isi #1E1E1E penuh
+ *    + sheen lime + border lime tegas), isi drawable di
  *    tengah dengan ukuran 70% dari sisi plate, lalu isi di-mask ke
  *    squircle yang sama dengan plate (saveLayer + DST_IN — lihat
  *    [drawIconContent]). Ikon bertema (v1.1.3 Bagian 2/5): background
@@ -49,19 +49,18 @@ import javax.inject.Singleton
  *
  * Batasan bitmap vs permukaan: ikon di-render sekali menjadi bitmap
  * PNG lalu di-cache, jadi plate TIDAK bisa berubah mengikuti wallpaper
- * secara live. Yang bisa dilakukan di bitmap adalah translusensi:
- * piksel plate semi-transparan membiarkan wallpaper di belakang ikon
- * terlihat menembus saat bitmap digambar di atasnya, ditambah sheen
- * dan border yang memberi kesan kaca. Sejak v1.1.4 permukaan launcher
- * ([GlassSurface]) solid penuh — tidak ada lagi refraksi live di mana
- * pun; translusensi plate ikon dipertahankan apa adanya (keputusan
- * Bagian 1/3 v1.1.4: ikon bertema v1.1.3 tidak diubah).
+ * secara live. Sejak v1.1.4 Bagian 2/3 plate ikon solid opak seperti
+ * permukaan launcher ([GlassSurface]) — wallpaper tidak terlihat
+ * menembus plate; sheen dan border lime di atas isi opak hanya aksen.
+ * (Bagian 1/3 v1.1.4 sempat mempertahankan plate translusen v1.1.3;
+ * Bagian 2/3 menyamakannya ke solid.)
  *
  * Opasitas plate mengikuti perangkat: bitmap di-render sekali dan
  * di-cache, jadi tidak ada yang me-render ulang saat kondisi perangkat
- * berubah. Perangkat low-RAM (Redmi 9C) memakai plate frosted yang
- * lebih opak agar ikon tetap terbaca; perangkat lain memakai plate
- * kaca yang lebih transparan.
+ * berubah. Sejak v1.1.4 Bagian 2/3 perbedaan kaca/frosted tidak lagi
+ * mengubah tampilan (isi 1.0, border 0.90 di semua perangkat);
+ * `frostedPlate` dipertahankan sebagai cabang tanpa efek visual
+ * supaya bitmap + placeholder tetap membaca konstanta yang sama.
  *
  * Semua render berjalan di [Dispatchers.Default]; IO cache di
  * [Dispatchers.IO]. Bila seluruh sumber ikon gagal, hasil akhirnya
@@ -79,10 +78,10 @@ class IconEngineImpl @Inject constructor(
         get() = context.packageManager
 
     /**
-     * True bila perangkat low-RAM: plate memakai varian frosted yang
-     * lebih opak. Dihitung sekali saat singleton dibuat (murah:
-     * satu `getMemoryInfo`); ambang low-RAM yang sama dipakai di
-     * seluruh launcher untuk varian frosted.
+     * True bila perangkat low-RAM. Sejak v1.1.4 Bagian 2/3 tidak lagi
+     * mengubah tampilan plate (isi 1.0, border 0.90 di semua
+     * perangkat); dihitung sekali saat singleton dibuat (murah:
+     * satu `getMemoryInfo`).
      */
     private val frostedPlate: Boolean = GlassCapabilities.isLowRamDevice(context)
 
@@ -194,7 +193,7 @@ class IconEngineImpl @Inject constructor(
 
     /**
      * Me-render [drawable] ke bitmap persegi [sizePx] x [sizePx]:
-     * plate squircle kaca translusen memenuhi penuh, isi drawable
+     * plate squircle solid opak memenuhi penuh, isi drawable
      * di tengah dengan ukuran 70% dari sisi plate, di-mask ke
      * squircle yang sama dengan plate (lihat [drawIconContent]).
      */
@@ -582,11 +581,13 @@ class IconEngineImpl @Inject constructor(
     }
 
     /**
-     * Menggambar plate kaca ke [canvas]: isi squircle semi-transparan,
-     * sheen lime di separuh atas (gradien -> transparan, di-clip ke
-     * plate), lalu border lime tipis di sekeliling plate. Bitmap
-     * ARGB_8888 + PNG mempertahankan alpha, jadi saat bitmap digambar
-     * di atas wallpaper, wallpaper terlihat menembus plate.
+     * Menggambar plate solid ke [canvas]: isi squircle opak #1E1E1E,
+     * sheen lime tipis di separuh atas (gradien -> transparan,
+     * di-clip ke plate, di atas isi yang opak — bukan tembus
+     * pandang), lalu border lime tegas di sekeliling plate.
+     * Sejak v1.1.4 Bagian 2/3 wallpaper TIDAK terlihat menembus
+     * plate; alpha bitmap hanya tersisa di sudut-sudut luar
+     * squircle.
      */
     private fun drawPlate(canvas: Canvas, sizePx: Int) {
         val path = SquircleShape.createAndroidSquirclePath(sizePx.toFloat())
@@ -692,16 +693,18 @@ class IconEngineImpl @Inject constructor(
         private const val MIN_KEYED_FRACTION: Float = 0.05f
 
         /**
-         * Opasitas isi plate. Kaca (perangkat biasa): wallpaper di
-         * belakang ikon jelas terlihat menembus; frosted (low-RAM):
-         * lebih opak agar ikon tetap terbaca tanpa refraksi.
+         * Opasitas isi plate. v1.1.4 Bagian 2/3: SOLID — 1.0 di semua
+         * perangkat, wallpaper tidak lagi terlihat menembus plate.
+         * Perbedaan kaca/frosted peninggalan Wave 3 dihapus: keduanya
+         * kini 1.0, cabang `frostedPlate` dipertahankan supaya call
+         * site (bitmap + placeholder) tidak berubah.
          */
-        const val PLATE_ALPHA_GLASS: Float = 0.48f
-        const val PLATE_ALPHA_FROSTED: Float = 0.88f
+        const val PLATE_ALPHA_GLASS: Float = 1.0f
+        const val PLATE_ALPHA_FROSTED: Float = 1.0f
 
-        /** Opasitas border lime tipis di sekeliling plate. */
-        const val PLATE_BORDER_ALPHA_GLASS: Float = 0.32f
-        const val PLATE_BORDER_ALPHA_FROSTED: Float = 0.38f
+        /** Opasitas border lime di sekeliling plate — tegas (v1.1.4 Bagian 2/3). */
+        const val PLATE_BORDER_ALPHA_GLASS: Float = 0.90f
+        const val PLATE_BORDER_ALPHA_FROSTED: Float = 0.90f
 
         /** Opasitas puncak sheen lime di tepi atas plate. */
         const val PLATE_SHEEN_ALPHA_GLASS: Float = 0.12f

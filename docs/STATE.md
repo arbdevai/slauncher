@@ -464,6 +464,47 @@ Keputusan user 2026-12-01 19:48 WIB: hapus SEMUA efek blur + liquid glass, ganti
 - [ ] Tema terang: permukaan terang netral + aksen DarkLime #5C7000 tetap seperti v1.1.3.
 - [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget, backup/restore (termasuk restore backup lama v1.1.3 yang berisi field glass) — semua seperti v1.1.3, hanya permukaan yang berubah.
 
+## v1.1.4 — Bagian 2/3 Samakan semua permukaan ke solid (audit) (SELESAI)
+
+Audit seluruh UI pasca-Bagian 1/3 (2026-12-01): grep `copy(alpha` + `backdrop|lens\(|vibrancy|chromaticAberration|RenderEffect|BlurMask` + `containerColor|surfaceVariant|surfaceContainer` di `app/src`. R8 TETAP MATI di v1.1.4.
+
+### Temuan audit — sudah solid, tidak diubah
+- `GlassDock` / `GlassSearchBar` / `GlassSheet` / `GlassFolder` (via `GlassSurface`, `ui/theme/Glass.kt`): `surfaceContainerHigh` opak + tint lime/putih tipis 0.06–0.08 DI ATAS dasar opak (bukan tembus pandang — wallpaper tidak menembus) + border edge light lime 1 dp + shadow Compose 24 dp. Tidak ada blur/refraksi/shader tersisa.
+- Menu long-press (`AppLongPressMenu` + `GlassMenuContainerColor`/`GlassMenuBorder`): wadah `surfaceContainerHigh` opak + border lime; sudah solid sejak Bagian 1/3.
+- Settings: kartu `surfaceContainerHigh` opak; pemisah `outline` alpha 0.5 hanya garis 1 dp, bukan permukaan.
+- Diagnostik: kotak log `surfaceVariant` opak.
+- `AlertDialog` (FolderSheet, AddToFolderDialog, Settings, WidgetPicker): tanpa `containerColor` eksplisit — default M3 `surfaceContainerHigh` opak.
+- `ModalBottomSheet` FolderSheet `containerColor = Color.Transparent`: disengaja — permukaan yang terlihat adalah `GlassSheet` solid di dalamnya.
+- `Scaffold(containerColor = Color.Transparent)` di Home/Drawer/Search: disengaja — latar yang terlihat adalah `WallpaperBackground`, bukan permukaan.
+- `WallpaperBackground` + scrim hitam 0.22 di wallpaper terang + bayangan teks (`AppLabelShadow`/`DrawerTitleShadow`/`HomeTextShadow`, hitam 0.5–0.55): dipertahankan — keterbacaan di wallpaper terang, diverifikasi masih ada, bukan dihapus.
+- Shimmer skeleton: warna netral solid; tema terang `DarkLime` #5C7000 tidak diubah.
+- Nama token `Glass*` dipertahankan (call site tidak berubah), seperti Bagian 1/3.
+
+### Temuan audit — masih bermasalah, diperbaiki di bagian ini
+- **Plate ikon translusen — satu-satunya sisa kaca.** `IconEngineImpl.drawPlate` + `GlassIconPlaceholder` (AppIcon.kt): isi plate alpha 0.48 (perangkat biasa) / 0.88 (low-RAM) — wallpaper terlihat menembus SETIAP plate ikon di Home/drawer/folder, tidak konsisten dengan permukaan solid baru. Keputusan: samakan ke SOLID, bukan sekadar border tegas — isi plate kini alpha 1.0 di semua perangkat (cabang `frostedPlate` dipertahankan supaya bitmap + placeholder tetap membaca konstanta yang sama, tapi kini tanpa efek visual), border lime ditegaskan 0.32/0.38 → **0.90** di semua perangkat. Sheen lime 0.12 dipertahankan: gradien di ATAS isi opak, bukan tembus pandang — analog dengan edge light `GlassSurface`, bukan kaca. Ikon bertema v1.1.3 (glyph tanpa background kotak, backing glyph gelap) tidak diubah. **Cache ikon v5 → v6** (`IconCache.CACHE_KEY_VERSION`) supaya bitmap translusen lama tidak pernah kena-hit; file lama terhapus sendiri oleh `trimToSize`.
+- **Workaround no-op `height(IntrinsicSize.Min)` dibersihkan:** `DrawerScreen.kt` (bilah pencarian) + `HomeScreen.kt` (dock) — sheen `fillMaxSize` yang dulu dilawan sudah diganti `matchParentSize` di Bagian 1/3, jadi modifier ini no-op; komentar workaround + modifier + import `IntrinsicSize` dihapus di kedua file. Layout tidak berubah: `GlassSurface` mengukur Box dari konten, tint memakai `matchParentSize`.
+- **KDoc menyesatkan (menyebut "kaca"/"frosted" untuk perilaku saat ini):** dibetulkan di `IconEngineImpl` (KDoc class + `drawPlate` + `frostedPlate`), `AppIcon` (header + placeholder), `FolderGridItem`, `FolderSheet`, `AppLongPressMenu`, `DrawerScreen` (header + bayangan judul + shadow), `HomeScreen` (header + shadow), `SkeletonComponents`, `WallpaperRepository` ("kaca dibuat lebih opak" → scrim saja), `WidgetArea`, `AppGridItem` (catatan "Glass.kt milik worker lain" yang sudah kedaluwarsa). Riwayat di `Glass.kt` / `IconCache` / `docs/STATE.md` tetap sebagai riwayat; nama token `Glass*` dan `GlassIconPlaceholder` tetap.
+
+### File kunci Bagian 2/3
+- `core/icons/IconEngineImpl.kt` (plate alpha 1.0, border 0.90, KDoc)
+- `core/icons/IconCache.kt` (`CACHE_KEY_VERSION` 5 → 6)
+- `ui/components/AppIcon.kt` (KDoc placeholder solid)
+- `ui/drawer/DrawerScreen.kt`, `ui/home/HomeScreen.kt` (hapus `IntrinsicSize.Min` + import)
+- `ui/folder/FolderGridItem.kt`, `ui/folder/FolderSheet.kt`, `ui/components/AppLongPressMenu.kt`, `ui/components/AppGridItem.kt`, `ui/components/SkeletonComponents.kt`, `data/wallpaper/WallpaperRepository.kt`, `feature/widgets/WidgetArea.kt` (KDoc)
+- TIDAK disentuh: `ui/navigation/SlauncherNav.kt` (Bagian 3/3), versionCode/versionName (tetap 10103/1.1.3), dependensi, Manifest, `ui/theme/Glass.kt`, `ui/theme/Theme.kt`.
+
+### Verifikasi
+- Validator `verify_kotlin_syntax.py`: 0 hard error (60 file Kotlin, 10 XML).
+- Commit + CI: (menyusul — docs susulan setelah push, pola Bagian 1/3).
+
+### Smoke test Bagian 2/3 (jalankan di kedua HP setelah instal build ini)
+- [ ] Semua ikon (Home, drawer, folder, hasil search): plate solid opak #1E1E1E + border lime tegas — wallpaper TIDAK terlihat menembus plate; placeholder saat loading identik dengan ikon hasil render.
+- [ ] Setelah update dari build Bagian 1/3 (bukan instal baru): tidak ada ikon yang masih tampil translusen (cache v5 tidak kena-hit; render ulang malas per ikon).
+- [ ] Dock, bilah pencarian, sheet folder, folder, menu long-press: tetap solid seperti Bagian 1/3; border lime terlihat.
+- [ ] Drawer: bilah pencarian tidak membengkak setinggi layar; grid mendapat ruang penuh (regresi hapus `IntrinsicSize.Min`). Home: dock tetap strip kompak di bawah.
+- [ ] Wallpaper terang: label + judul tetap terbaca (scrim 0.22 + bayangan teks utuh).
+- [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget, backup/restore — semua seperti Bagian 1/3, hanya plate ikon yang berubah.
+
 ## v1.1.3 — Bagian 1/5 Palet OLED hitam + volt lime (SELESAI)
 
 Arah desain DIKUNCI user 2026-12-01 17:35 WIB: palet DrxTool — OLED hitam + volt lime **#C6F135** sebagai house style arbdevai. Arah ini MENGGANTIKAN token kaca netral lama (tint langit #9FC4FF / teal #8FE3D4, primary abu netral) dan mengesampingkan aturan skill "true-neutral colors" untuk aksen. Dikerjakan per bagian (1/5 palet, 2/5 ikon, 3/5 kaca, 4/5 drawer, 5/5 layout), tiap bagian commit + push + CI sendiri. Version bump 10103/1.1.3 dilakukan di commit Release oleh koordinator (bukan di bagian ini).

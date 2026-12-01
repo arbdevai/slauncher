@@ -32,7 +32,7 @@ import com.arbdevai.slauncher.ui.components.GlassIconPlaceholder
 import com.arbdevai.slauncher.ui.theme.GlassFolder
 
 /**
- * Satu folder di grid Home: plate squircle kaca berisi mini-grid 2x2
+ * Satu folder di grid Home: plate squircle solid berisi mini-grid 2x2
  * ikon aplikasi di dalamnya (maksimal 4 ikon kecil), plus nama folder.
  * Folder kosong menampilkan ikon folder. Klik atau long-press membuka
  * sheet folder.
@@ -110,7 +110,7 @@ fun FolderGridItem(
     }
 }
 
-/** Satu ikon kecil di mini-grid folder; slot kosong memakai plate kaca yang sama. */
+/** Satu ikon kecil di mini-grid folder; slot kosong memakai plate solid yang sama. */
 @Composable
 private fun FolderMiniIcon(app: AppInfo?) {
     if (app == null) {

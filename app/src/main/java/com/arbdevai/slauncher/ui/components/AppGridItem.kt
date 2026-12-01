@@ -78,8 +78,6 @@ fun AppGridItem(
                 // Label duduk langsung di atas wallpaper di grid
                 // Home/drawer: bayangan tipis lokal menjamin kontras
                 // di wallpaper terang tanpa mengubah layout/warna.
-                // (Glass.kt milik worker lain, jadi bayangan
-                // didefinisikan di file ini.)
                 // v1.1.3 Bagian 5/5: 12sp → 13sp Medium, lineHeight
                 // 16sp — label terbaca tanpa terlihat seperti
                 // catatan kaki; konsisten dengan nama folder.
@@ -98,8 +96,7 @@ fun AppGridItem(
 /**
  * Bayangan teks lokal untuk label ikon (12sp): label duduk langsung
  * di atas wallpaper, bayangan tipis menjamin kontras di wallpaper
- * terang. Didefinisikan di file ini karena Glass.kt sedang dimiliki
- * worker lain.
+ * terang.
  */
 private val AppLabelShadow = Shadow(
     color = Color.Black.copy(alpha = 0.5f),

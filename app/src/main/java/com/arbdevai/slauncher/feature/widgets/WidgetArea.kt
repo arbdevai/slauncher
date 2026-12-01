@@ -126,7 +126,7 @@ fun WidgetArea(modifier: Modifier = Modifier) {
                 // aplikasi — warna eksplisit VoltLime + teks hitam
                 // supaya tetap lime walau primary tema terang kini
                 // DarkLime (lihat Theme.kt); radius 20dp selaras
-                // token kaca bilah pencarian; tinggi 52dp supaya
+                // token bilah pencarian solid; tinggi 52dp supaya
                 // terasa sebagai CTA utama Home, bukan pill kecil.
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFC6F135),

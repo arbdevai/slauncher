@@ -44,7 +44,7 @@ import com.arbdevai.slauncher.ui.components.AppLongPressMenu
 import com.arbdevai.slauncher.ui.theme.GlassSheet
 
 /**
- * Sheet kaca isi satu folder: nama + aksi ganti nama / hapus folder,
+ * Sheet solid isi satu folder: nama + aksi ganti nama / hapus folder,
  * grid aplikasi di dalamnya, dan tombol tambah aplikasi.
  * Menghapus folder hanya menghapus foldernya; aplikasi di dalamnya
  * kembali tampil di grid Home.

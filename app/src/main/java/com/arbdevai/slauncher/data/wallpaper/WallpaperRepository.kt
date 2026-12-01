@@ -58,7 +58,7 @@ data class WallpaperState(
     /** Luminance rata-rata wallpaper (ruang gamma sRGB, 0..1). Null bila tidak ada wallpaper. */
     val luminance: Float? = null,
     val source: String = WALLPAPER_SOURCE_SYSTEM,
-    /** True bila luminance di atas ambang terang: kaca + scrim menyesuaikan. */
+    /** True bila luminance di atas ambang terang: scrim gelap ditambahkan. */
     val isLight: Boolean = false
 )
 
@@ -350,8 +350,7 @@ class WallpaperRepository @Inject constructor(
         /**
          * Ambang terang/gelap pada luminance gamma-space (0..1).
          * 0.5 = abu-abu tengah: di atasnya wallpaper dianggap terang,
-         * kaca dibuat lebih opak dan scrim gelap ditambahkan agar teks
-         * terang tetap terbaca.
+         * scrim gelap ditambahkan agar teks terang tetap terbaca.
          */
         const val LIGHT_LUMINANCE_THRESHOLD = 0.5f
 
