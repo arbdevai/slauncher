@@ -69,6 +69,7 @@ import com.arbdevai.slauncher.feature.widgets.rememberWidgetAddLauncher
 import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
 import com.arbdevai.slauncher.ui.components.SkeletonBox
+import com.arbdevai.slauncher.ui.components.longPressMenuOffset
 import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
 import com.arbdevai.slauncher.ui.folder.FolderGridItem
 import com.arbdevai.slauncher.ui.folder.FolderSheet
@@ -112,6 +113,12 @@ fun HomeScreen(
     val activity = context as? Activity
     val density = LocalDensity.current
     var menuApp by remember { mutableStateOf<AppInfo?>(null) }
+    // v1.2.1 Bagian 3/4: posisi tekan (koordinat window) untuk jangkar
+    // menu long-press — lihat AppLongPressMenu. Induk menu adalah
+    // konten NavHost (titik asal window), jadi `homeCoordinates` (Box
+    // root fillMaxSize di titik asal yang sama) dipakai sebagai
+    // koordinat induk.
+    var menuAnchor by remember { mutableStateOf<Offset?>(null) }
     var addToFolderApp by remember { mutableStateOf<AppInfo?>(null) }
     var openFolderId by remember { mutableStateOf<Long?>(null) }
     // Menu long-press area kosong (v1.1.5 Bagian 3/3) + dialog yang
@@ -448,7 +455,10 @@ fun HomeScreen(
                                 AppGridItem(
                                     app = app,
                                     onClick = { viewModel.launch(context, app) },
-                                    onLongClick = { menuApp = app }
+                                    onLongClick = { anchor ->
+                                        menuApp = app
+                                        menuAnchor = anchor
+                                    }
                                 )
                             }
                             is HomeGridItem.FolderItem -> {
@@ -469,7 +479,10 @@ fun HomeScreen(
             DockBar(
                 dockApps = uiState.dockApps,
                 onAppClick = { app -> viewModel.launch(context, app) },
-                onAppLongClick = { app -> menuApp = app },
+                onAppLongClick = { app, anchor ->
+                    menuApp = app
+                    menuAnchor = anchor
+                },
                 onOpenDrawer = onOpenDrawer,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -493,6 +506,9 @@ fun HomeScreen(
     // grid dan per item dock. Menu dock menawarkan "Hapus dari dock",
     // menu grid menawarkan "Tambah ke dock"; bila aplikasi sudah di
     // dock, menu yang sama menampilkan aksi hapus.
+    // v1.2.1 Bagian 3/4: menu dijangkarkan ke ikon yang ditekan
+    // (favorit maupun dock) lewat offset; jangkar dibersihkan saat
+    // menu ditutup.
     val currentMenuApp = menuApp
     if (currentMenuApp != null) {
         val isDockApp = currentMenuApp in uiState.dockApps
@@ -500,7 +516,11 @@ fun HomeScreen(
         AppLongPressMenu(
             app = currentMenuApp,
             expanded = true,
-            onDismiss = { menuApp = null },
+            onDismiss = {
+                menuApp = null
+                menuAnchor = null
+            },
+            offset = longPressMenuOffset(menuAnchor, homeCoordinates),
             onLaunch = { viewModel.launch(context, currentMenuApp) },
             onAppInfo = { viewModel.openAppInfo(context, currentMenuApp) },
             onUninstall = { viewModel.uninstall(context, currentMenuApp) },
@@ -613,7 +633,7 @@ fun HomeScreen(
 private fun DockBar(
     dockApps: List<AppInfo>,
     onAppClick: (AppInfo) -> Unit,
-    onAppLongClick: (AppInfo) -> Unit,
+    onAppLongClick: (AppInfo, Offset) -> Unit,
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -629,7 +649,7 @@ private fun DockBar(
                     AppGridItem(
                         app = app,
                         onClick = { onAppClick(app) },
-                        onLongClick = { onAppLongClick(app) },
+                        onLongClick = { anchor -> onAppLongClick(app, anchor) },
                         showLabel = false
                     )
                 }

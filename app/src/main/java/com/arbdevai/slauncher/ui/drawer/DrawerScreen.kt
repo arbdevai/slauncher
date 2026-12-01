@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -51,6 +53,7 @@ import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
 import com.arbdevai.slauncher.ui.components.SkeletonBox
+import com.arbdevai.slauncher.ui.components.longPressMenuOffset
 import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
 import com.arbdevai.slauncher.ui.theme.SlauncherSearchBar
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
@@ -86,13 +89,21 @@ fun DrawerScreen(
     val context = LocalContext.current
     var menuApp by remember { mutableStateOf<AppInfo?>(null) }
     var addToFolderApp by remember { mutableStateOf<AppInfo?>(null) }
+    // v1.2.1 Bagian 3/4: posisi tekan (koordinat window) + koordinat
+    // Box root untuk jangkar menu long-press — lihat AppLongPressMenu.
+    var menuAnchor by remember { mutableStateOf<Offset?>(null) }
+    var menuParentCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     // Koneksi tutup drawer: hanya mencegat fling (onPreFling), drag
     // tidak pernah disentuh — lihat DrawerCloseScrollConnection.
     val closeConnection = remember(onCloseDrawer) {
         DrawerCloseScrollConnection(onCloseDrawer = onCloseDrawer)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { menuParentCoordinates = it }
+    ) {
         WallpaperBackground(modifier = Modifier.fillMaxSize())
 
         Scaffold(containerColor = Color.Transparent) { innerPadding ->
@@ -275,7 +286,10 @@ fun DrawerScreen(
                                     // (drawerSort "name").
                                     viewModel.launch(context, app)
                                 },
-                                onLongClick = { menuApp = app }
+                                onLongClick = { anchor ->
+                                    menuApp = app
+                                    menuAnchor = anchor
+                                }
                             )
                         }
                     }
@@ -287,6 +301,10 @@ fun DrawerScreen(
     // Satu menu konteks untuk seluruh drawer, di-render sekali di luar
     // grid: sebelumnya satu DropdownMenu dibuat per baris (ratusan
     // komposisi menu saat scroll) walau hanya satu yang pernah terbuka.
+    // v1.2.1 Bagian 3/4: menu dijangkarkan ke ikon yang ditekan lewat
+    // offset (sebelumnya tanpa offset sehingga jatuh ke tepi kiri
+    // layar); jangkar dibersihkan saat menu ditutup supaya long-press
+    // berikutnya tidak memakai posisi lama.
     val currentMenuApp = menuApp
     if (currentMenuApp != null) {
         val isFavoriteApp =
@@ -294,7 +312,11 @@ fun DrawerScreen(
         AppLongPressMenu(
             app = currentMenuApp,
             expanded = true,
-            onDismiss = { menuApp = null },
+            onDismiss = {
+                menuApp = null
+                menuAnchor = null
+            },
+            offset = longPressMenuOffset(menuAnchor, menuParentCoordinates),
             onLaunch = { viewModel.launch(context, currentMenuApp) },
             onAppInfo = { viewModel.openAppInfo(context, currentMenuApp) },
             onUninstall = { viewModel.uninstall(context, currentMenuApp) },

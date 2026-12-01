@@ -9,11 +9,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -26,6 +34,17 @@ import com.arbdevai.slauncher.data.model.AppInfo
 /**
  * Satu item aplikasi di grid home: ikon polos 56dp + label.
  * Klik meluncurkan aplikasi, long-press membuka menu konteks.
+ *
+ * v1.2.1 Bagian 3/4: [onLongClick] menerima posisi tekan dalam
+ * koordinat window (px) supaya menu long-press bisa dijangkarkan ke
+ * ikon yang ditekan. `combinedClickable.onLongClick` tidak membawa
+ * posisi, jadi pengamat pointer pasif (pass Initial, tanpa mengonsumsi
+ * apa pun — scroll grid dan `combinedClickable` tetap menerima event
+ * yang sama) mencatat posisi down terakhir dalam koordinat lokal
+ * item; saat long-press terpicu, posisi itu diubah ke koordinat window
+ * lewat [LayoutCoordinates] item. Bila koordinat belum tercatat
+ * (mis. long-press lewat aksesibilitas), jangkar jatuh ke sudut
+ * kiri-atas item, bukan ke tepi layar.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -33,11 +52,24 @@ fun AppGridItem(
     app: AppInfo,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
-    onLongClick: () -> Unit = {},
+    onLongClick: (Offset) -> Unit = {},
     showLabel: Boolean = true
 ) {
+    var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var pressLocal by remember { mutableStateOf(Offset.Zero) }
     Column(
         modifier = modifier
+            .onGloballyPositioned { itemCoordinates = it }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        event.changes.firstOrNull { it.pressed }?.let { change ->
+                            pressLocal = change.position
+                        }
+                    }
+                }
+            }
             .combinedClickable(
                 // Wave 4: dicatat logger sentuhan sementara (mati bila
                 // sakelar diagnosis mati — TouchLogger.log langsung
@@ -50,7 +82,9 @@ fun AppGridItem(
                 },
                 onLongClick = {
                     TouchLogger.log("tap-item", "long-press")
-                    onLongClick()
+                    val anchor = itemCoordinates?.localToRoot(pressLocal)
+                        ?: Offset.Zero
+                    onLongClick(anchor)
                 }
             )
             .padding(vertical = 6.dp),
