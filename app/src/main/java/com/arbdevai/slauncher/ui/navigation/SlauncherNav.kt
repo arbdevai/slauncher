@@ -21,10 +21,10 @@ import com.arbdevai.slauncher.ui.settings.SettingsScreen
  * diagnostics.
  *
  * Transisi vertikal (Wave 2): tidak ada lagi slide horizontal.
- * Drawer naik dari bawah saat dibuka dan turun kembali ke Home saat
- * kembali — seperti laci yang ditarik ke atas. Route lain (search,
- * settings) hanya fade, supaya arah geraknya tidak bertabrakan
- * dengan drawer.
+ * Drawer naik dari bawah saat dibuka dan turun kembali ke bawah
+ * saat ditutup — baik saat kembali ke Home (pop) maupun saat
+ * navigasi maju ke search/settings. Route lain (search, settings)
+ * hanya fade, supaya arah geraknya tidak bertabrakan dengan drawer.
  */
 @Composable
 fun SlauncherNav(
@@ -53,7 +53,7 @@ fun SlauncherNav(
                 slideInVertically { height -> height } + fadeIn()
             },
             exitTransition = {
-                slideOutVertically { height -> -height } + fadeOut()
+                slideOutVertically { height -> height } + fadeOut()
             },
             popEnterTransition = {
                 slideInVertically { height -> height } + fadeIn()
