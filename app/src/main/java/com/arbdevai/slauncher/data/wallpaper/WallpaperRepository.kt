@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.util.Log
 import android.view.WindowManager
+import androidx.core.graphics.drawable.toBitmap
 import com.arbdevai.slauncher.data.settings.SettingsRepository
 import com.arbdevai.slauncher.data.settings.WALLPAPER_BUILTIN_GRAPHITE
 import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_BUILTIN
@@ -211,9 +212,13 @@ class WallpaperRepository @Inject constructor(
             "intrinsic=${drawable?.intrinsicWidth}x${drawable?.intrinsicHeight} " +
             "target=${width}x${height}")
         if (drawable != null) {
-            val bitmap = runCatching {
-                androidx.core.graphics.drawable.toBitmap(drawable, width, height)
-            }.getOrElse { e ->
+            // toBitmap(w, h) adalah fungsi EKSTENSI pada Drawable —
+            // dipanggil sebagai drawable.toBitmap(w, h), BUKAN sebagai
+            // fungsi biasa toBitmap(drawable, w, h) (tidak ada fungsi
+            // seperti itu; CI gagal "Unresolved reference 'toBitmap'").
+            val bitmap: Bitmap? = try {
+                drawable.toBitmap(width, height)
+            } catch (e: Exception) {
                 Log.d(TAG, "wallpaper sistem: toBitmap(w,h) gagal: ${e.message}")
                 null
             }
