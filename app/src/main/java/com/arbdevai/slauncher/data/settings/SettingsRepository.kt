@@ -29,8 +29,19 @@ data class LauncherSettings(
     val themeMode: String = "system",
     val drawerSort: String = "name",
     val recentsGestureEnabled: Boolean = false,
-    val dockApps: List<String> = emptyList()
+    val dockApps: List<String> = emptyList(),
+    val favoriteApps: List<String> = emptyList(),
+    val wallpaperSource: String = WALLPAPER_SOURCE_SYSTEM,
+    val wallpaperBuiltinId: String = WALLPAPER_BUILTIN_GRAPHITE
 )
+
+/** Sumber wallpaper aktif di Home/Search. Nilai disimpan di DataStore. */
+const val WALLPAPER_SOURCE_SYSTEM = "system"
+const val WALLPAPER_SOURCE_BUILTIN = "builtin"
+const val WALLPAPER_SOURCE_CUSTOM = "custom"
+
+/** Wallpaper bawaan default (gradien netral gelap, digenerate di kode). */
+const val WALLPAPER_BUILTIN_GRAPHITE = "graphite"
 
 @Singleton
 class SettingsRepository @Inject constructor(
@@ -60,7 +71,16 @@ class SettingsRepository @Inject constructor(
                     ?.split(",")
                     ?.map { it.trim() }
                     ?.filter { it.isNotEmpty() }
-                    ?: emptyList()
+                    ?: emptyList(),
+                favoriteApps = preferences[Keys.FAVORITE_APPS]
+                    ?.split(",")
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+                    ?: emptyList(),
+                wallpaperSource = preferences[Keys.WALLPAPER_SOURCE]
+                    ?: WALLPAPER_SOURCE_SYSTEM,
+                wallpaperBuiltinId = preferences[Keys.WALLPAPER_BUILTIN_ID]
+                    ?: WALLPAPER_BUILTIN_GRAPHITE
             )
         }
 
@@ -122,6 +142,42 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Daftar paket aplikasi favorit di Home. Daftar kosong berarti
+     * belum ada yang disimpan — HomeViewModel mengisinya dengan
+     * favorit default (lihat resolveFavorites) saat pertama kali
+     * daftar aplikasi tersedia.
+     */
+    suspend fun setFavoriteApps(packages: List<String>) {
+        dataStore.edit { preferences ->
+            preferences[Keys.FAVORITE_APPS] = packages.joinToString(",")
+        }
+    }
+
+    /**
+     * Sumber wallpaper: "system" (wallpaper sistem), "builtin"
+     * (bawaan yang digenerate di kode), atau "custom" (gambar
+     * pengguna di filesDir). Nilai di luar ketiganya ditolak dan
+     * dibiarkan apa adanya.
+     */
+    suspend fun setWallpaperSource(source: String) {
+        if (source != WALLPAPER_SOURCE_SYSTEM &&
+            source != WALLPAPER_SOURCE_BUILTIN &&
+            source != WALLPAPER_SOURCE_CUSTOM
+        ) {
+            return
+        }
+        dataStore.edit { preferences ->
+            preferences[Keys.WALLPAPER_SOURCE] = source
+        }
+    }
+
+    suspend fun setWallpaperBuiltinId(id: String) {
+        dataStore.edit { preferences ->
+            preferences[Keys.WALLPAPER_BUILTIN_ID] = id
+        }
+    }
+
     private object Keys {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val ICON_PACK_PACKAGE = stringPreferencesKey("icon_pack_package")
@@ -131,5 +187,8 @@ class SettingsRepository @Inject constructor(
         val DRAWER_SORT = stringPreferencesKey("drawer_sort")
         val RECENTS_GESTURE_ENABLED = booleanPreferencesKey("recents_gesture_enabled")
         val DOCK_APPS = stringPreferencesKey("dock_apps")
+        val FAVORITE_APPS = stringPreferencesKey("favorite_apps")
+        val WALLPAPER_SOURCE = stringPreferencesKey("wallpaper_source")
+        val WALLPAPER_BUILTIN_ID = stringPreferencesKey("wallpaper_builtin_id")
     }
 }

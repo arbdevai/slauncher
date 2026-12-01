@@ -7,6 +7,7 @@ import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.repository.AppRepository
 import com.arbdevai.slauncher.data.repository.FolderWithApps
 import com.arbdevai.slauncher.data.repository.LauncherDataRepository
+import com.arbdevai.slauncher.data.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,13 +22,15 @@ import kotlinx.coroutines.launch
 data class DrawerUiState(
     val apps: List<AppInfo> = emptyList(),
     val query: String = "",
+    val favoritePackages: Set<String> = emptySet(),
     val loading: Boolean = true
 )
 
 @HiltViewModel
 class DrawerViewModel @Inject constructor(
     private val appRepository: AppRepository,
-    private val launcherDataRepository: LauncherDataRepository
+    private val launcherDataRepository: LauncherDataRepository,
+    private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -53,14 +56,21 @@ class DrawerViewModel @Inject constructor(
                 appRepository.apps,
                 _query,
                 _loading,
-                launcherDataRepository.hiddenPackages
-            ) { apps, query, loading, hidden ->
+                launcherDataRepository.hiddenPackages,
+                settingsRepository.settings
+            ) { apps, query, loading, hidden, settings ->
                 val base = apps.filter { app ->
                     app.packageName !in hidden
                 }
                 val visible = if (query.isBlank()) {
                     base
                 } else {
+                    // Filter live memakai FuzzySearch yang sama dengan
+                    // layar Search (pencocokan subsequence + bonus
+                    // awalan/awal kata, diurutkan skor) — bukan contains
+                    // polos — supaya typo kecil dan singkatan tetap
+                    // menemukan aplikasi, dan hasil paling relevan
+                    // muncul paling atas.
                     appRepository.search(query).filter { app ->
                         app.packageName !in hidden
                     }
@@ -68,6 +78,7 @@ class DrawerViewModel @Inject constructor(
                 DrawerUiState(
                     apps = visible,
                     query = query,
+                    favoritePackages = settings.favoriteApps.toSet(),
                     loading = loading
                 )
             }.collect { state ->
@@ -95,6 +106,32 @@ class DrawerViewModel @Inject constructor(
     fun hideApp(app: AppInfo) {
         viewModelScope.launch {
             launcherDataRepository.hideApp(app.packageName)
+        }
+    }
+
+    /**
+     * Favorit dari drawer (aturan yang sama dengan HomeViewModel):
+     * aplikasi yang sudah di folder tidak bisa jadi favorit.
+     */
+    fun addToFavorite(app: AppInfo) {
+        viewModelScope.launch {
+            val folderPackages = launcherDataRepository.folders.first()
+                .flatMap { folder -> folder.packages }
+                .toSet()
+            if (app.packageName in folderPackages) return@launch
+            val current = settingsRepository.settings.first().favoriteApps.toMutableList()
+            if (current.contains(app.packageName)) return@launch
+            current.add(app.packageName)
+            settingsRepository.setFavoriteApps(current)
+        }
+    }
+
+    fun removeFromFavorite(app: AppInfo) {
+        viewModelScope.launch {
+            val current = settingsRepository.settings.first().favoriteApps.toMutableList()
+            if (current.remove(app.packageName)) {
+                settingsRepository.setFavoriteApps(current)
+            }
         }
     }
 

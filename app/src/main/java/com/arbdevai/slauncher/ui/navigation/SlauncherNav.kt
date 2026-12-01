@@ -2,8 +2,8 @@ package com.arbdevai.slauncher.ui.navigation
 
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -17,7 +17,12 @@ import com.arbdevai.slauncher.ui.settings.SettingsScreen
 
 /**
  * Navigasi utama Slauncher: home, drawer, search, settings.
- * Transisi antar layar: slide horizontal + fade.
+ *
+ * Transisi vertikal (Wave 2): tidak ada lagi slide horizontal.
+ * Drawer naik dari bawah saat dibuka dan turun kembali ke Home saat
+ * kembali — seperti laci yang ditarik ke atas. Route lain (search,
+ * settings) hanya fade, supaya arah geraknya tidak bertabrakan
+ * dengan drawer.
  */
 @Composable
 fun SlauncherNav(
@@ -28,18 +33,10 @@ fun SlauncherNav(
         navController = navController,
         startDestination = "home",
         modifier = modifier,
-        enterTransition = {
-            slideInHorizontally { width -> width } + fadeIn()
-        },
-        exitTransition = {
-            slideOutHorizontally { width -> -width } + fadeOut()
-        },
-        popEnterTransition = {
-            slideInHorizontally { width -> -width } + fadeIn()
-        },
-        popExitTransition = {
-            slideOutHorizontally { width -> width } + fadeOut()
-        }
+        enterTransition = { fadeIn() },
+        exitTransition = { fadeOut() },
+        popEnterTransition = { fadeIn() },
+        popExitTransition = { fadeOut() }
     ) {
         composable("home") {
             HomeScreen(
@@ -48,7 +45,21 @@ fun SlauncherNav(
                 onOpenSearch = { navController.navigate("search") }
             )
         }
-        composable("drawer") {
+        composable(
+            route = "drawer",
+            enterTransition = {
+                slideInVertically { height -> height } + fadeIn()
+            },
+            exitTransition = {
+                slideOutVertically { height -> -height } + fadeOut()
+            },
+            popEnterTransition = {
+                slideInVertically { height -> height } + fadeIn()
+            },
+            popExitTransition = {
+                slideOutVertically { height -> height } + fadeOut()
+            }
+        ) {
             DrawerScreen(
                 viewModel = hiltViewModel(),
                 onOpenSearch = { navController.navigate("search") },

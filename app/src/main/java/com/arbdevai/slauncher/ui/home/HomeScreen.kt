@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,8 +58,9 @@ import com.arbdevai.slauncher.ui.theme.GlassDock
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 
 /**
- * Layar utama launcher: area widget, grid aplikasi + folder, dan dock
- * kaca di atas wallpaper sistem.
+ * Layar utama launcher (Wave 2): area widget, grid favorit + folder,
+ * dan dock kaca di atas wallpaper. Semua aplikasi pindah ke drawer —
+ * grid Home hanya menampilkan favorit (plus folder).
  *
  * Gesture: geser ke atas di ujung bawah grid membuka drawer, geser ke
  * bawah di ujung atas grid membuka pencarian; keduanya hanya terpicu
@@ -229,6 +231,22 @@ fun HomeScreen(
 
             if (uiState.loading) {
                 HomeSkeletonGrid(columns = uiState.gridColumns, modifier = Modifier.weight(1f))
+            } else if (uiState.gridItems.isEmpty()) {
+                // Belum ada favorit dan belum ada folder: Home sengaja
+                // tidak menampilkan semua aplikasi (itu tugas drawer).
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Belum ada favorit. Tekan lama aplikasi di " +
+                            "drawer untuk menambah favorit.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 32.dp)
+                    )
+                }
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(uiState.gridColumns),
@@ -303,6 +321,7 @@ fun HomeScreen(
     val currentMenuApp = menuApp
     if (currentMenuApp != null) {
         val isDockApp = currentMenuApp in uiState.dockApps
+        val isFavoriteApp = currentMenuApp in uiState.favoriteApps
         AppLongPressMenu(
             app = currentMenuApp,
             expanded = true,
@@ -317,6 +336,16 @@ fun HomeScreen(
             },
             onRemoveFromDock = if (isDockApp) {
                 { viewModel.removeFromDock(currentMenuApp) }
+            } else {
+                null
+            },
+            onAddToFavorite = if (!isFavoriteApp) {
+                { viewModel.addToFavorite(currentMenuApp) }
+            } else {
+                null
+            },
+            onRemoveFromFavorite = if (isFavoriteApp) {
+                { viewModel.removeFromFavorite(currentMenuApp) }
             } else {
                 null
             },

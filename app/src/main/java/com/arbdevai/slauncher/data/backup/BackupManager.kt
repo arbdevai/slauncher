@@ -40,7 +40,10 @@ data class BackupSettingsData(
     val themeMode: String? = null,
     val drawerSort: String? = null,
     val recentsGestureEnabled: Boolean? = null,
-    val dockApps: List<String>? = null
+    val dockApps: List<String>? = null,
+    val favoriteApps: List<String>? = null,
+    val wallpaperSource: String? = null,
+    val wallpaperBuiltinId: String? = null
 )
 
 @Serializable
@@ -91,7 +94,10 @@ class BackupManager @Inject constructor(
                 themeMode = settings.themeMode,
                 drawerSort = settings.drawerSort,
                 recentsGestureEnabled = settings.recentsGestureEnabled,
-                dockApps = settings.dockApps
+                dockApps = settings.dockApps,
+                favoriteApps = settings.favoriteApps,
+                wallpaperSource = settings.wallpaperSource,
+                wallpaperBuiltinId = settings.wallpaperBuiltinId
             ),
             folders = folders.map { folder ->
                 BackupFolderData(name = folder.name, apps = folder.packages)
@@ -153,6 +159,24 @@ class BackupManager @Inject constructor(
             }
             backupSettings.dockApps?.let { dock ->
                 settingsRepository.setDockApps(dock)
+                settingsApplied = true
+            }
+            backupSettings.favoriteApps?.let { favorites ->
+                settingsRepository.setFavoriteApps(favorites)
+                settingsApplied = true
+            }
+            // Pilihan wallpaper ikut dicadangkan (pola nullable yang
+            // sama; backup lama tanpa field ini tetap bisa diimpor).
+            // Catatan: file gambar wallpaper sendiri (filesDir) TIDAK
+            // ikut dalam JSON — bila sumbernya "custom" tapi filenya
+            // tidak ada di perangkat tujuan, WallpaperRepository jatuh
+            // ke wallpaper sistem.
+            backupSettings.wallpaperSource?.let { source ->
+                settingsRepository.setWallpaperSource(source)
+                settingsApplied = true
+            }
+            backupSettings.wallpaperBuiltinId?.let { builtinId ->
+                settingsRepository.setWallpaperBuiltinId(builtinId)
                 settingsApplied = true
             }
         }

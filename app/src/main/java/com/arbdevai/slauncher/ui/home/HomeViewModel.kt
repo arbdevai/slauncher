@@ -35,6 +35,7 @@ data class HomeUiState(
     val gridColumns: Int = 4,
     val recentsGestureEnabled: Boolean = false,
     val dockApps: List<AppInfo> = emptyList(),
+    val favoriteApps: List<AppInfo> = emptyList(),
     val loading: Boolean = true
 )
 
@@ -69,18 +70,25 @@ class HomeViewModel @Inject constructor(
                 val folderPackages = folders
                     .flatMap { folder -> folder.packages }
                     .toSet()
-                val visibleApps = apps.filter { app ->
-                    app.packageName !in hidden &&
-                        app.packageName !in folderPackages
-                }
                 val allApps = apps.filter { app ->
                     app.packageName !in hidden
                 }
                 val dock = resolveDock(allApps, settings.dockApps)
+                // Home baru (Wave 2): grid hanya berisi folder + favorit.
+                // Semua aplikasi pindah ke drawer. Aturan folder tetap:
+                // aplikasi yang sudah di folder tidak tampil di grid
+                // favorit (juga tidak bisa jadi favorit — lihat
+                // resolveFavorites), hidden tetap disembunyikan
+                // (allApps sudah mengecualikannya).
+                val favorites = resolveFavorites(
+                    allApps,
+                    settings.favoriteApps,
+                    folderPackages
+                )
                 HomeUiState(
                     gridItems = folders.map { folder ->
                         HomeGridItem.FolderItem(folder)
-                    } + visibleApps.map { app ->
+                    } + favorites.map { app ->
                         HomeGridItem.AppItem(app)
                     },
                     allApps = allApps,
@@ -88,6 +96,7 @@ class HomeViewModel @Inject constructor(
                     gridColumns = settings.gridColumns,
                     recentsGestureEnabled = settings.recentsGestureEnabled,
                     dockApps = dock,
+                    favoriteApps = favorites,
                     loading = apps.isEmpty() && !refreshDone
                 )
             }.collect { state ->
@@ -205,6 +214,68 @@ class HomeViewModel @Inject constructor(
                 settingsRepository.setDockApps(current)
             }
         }
+    }
+
+    /**
+     * Menambah aplikasi ke favorit Home. Aplikasi yang sudah di folder
+     * tidak bisa jadi favorit (aturan folder menang: satu aplikasi
+     * hanya tampil di satu tempat di Home), dan aplikasi tersembunyi
+     * juga tidak bisa.
+     */
+    fun addToFavorite(app: AppInfo) {
+        viewModelScope.launch {
+            val settings = settingsRepository.settings.first()
+            val folderPackages = launcherDataRepository.folders.first()
+                .flatMap { folder -> folder.packages }
+                .toSet()
+            val hidden = launcherDataRepository.hiddenPackages.first()
+            if (app.packageName in folderPackages) return@launch
+            if (app.packageName in hidden) return@launch
+            val current = settings.favoriteApps.toMutableList()
+            if (current.contains(app.packageName)) return@launch
+            current.add(app.packageName)
+            settingsRepository.setFavoriteApps(current)
+        }
+    }
+
+    fun removeFromFavorite(app: AppInfo) {
+        viewModelScope.launch {
+            val current = settingsRepository.settings.first().favoriteApps.toMutableList()
+            if (current.remove(app.packageName)) {
+                settingsRepository.setFavoriteApps(current)
+            }
+        }
+    }
+
+    /**
+     * Mengubah daftar paket favorit tersimpan menjadi daftar [AppInfo].
+     * Bila belum ada favorit tersimpan dan daftar aplikasi sudah
+     * tersedia, favorit default dihitung dari paket terkenal lalu
+     * disimpan — pola yang sama dengan dock default.
+     *
+     * Keputusan default (Wave 2): favorit awal = 4 aplikasi default
+     * dock (telepon, pesan, browser, kamera — computeDefaultDock yang
+     * sama). Alasan: dock dan favorit adalah dua permukaan Home yang
+     * sama-sama "aplikasi yang paling sering dipakai"; pengguna baru
+     * langsung melihat Home yang terisi aplikasi yang ia kenal, bukan
+     * grid kosong, dan tetap bisa mengubahnya lewat long-press.
+     * Aplikasi yang sudah di folder dikeluarkan: aturan folder menang.
+     */
+    private suspend fun resolveFavorites(
+        apps: List<AppInfo>,
+        storedFavoritePackages: List<String>,
+        folderPackages: Set<String>
+    ): List<AppInfo> {
+        val byPackage = apps.associateBy { it.packageName }
+        if (storedFavoritePackages.isNotEmpty()) {
+            return storedFavoritePackages.mapNotNull { byPackage[it] }
+                .filter { app -> app.packageName !in folderPackages }
+        }
+        if (apps.isEmpty()) return emptyList()
+        val computed = computeDefaultDock(apps)
+            .filter { app -> app.packageName !in folderPackages }
+        settingsRepository.setFavoriteApps(computed.map { it.packageName })
+        return computed
     }
 
     /**

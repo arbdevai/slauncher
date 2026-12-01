@@ -2,6 +2,8 @@ package com.arbdevai.slauncher.ui.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,10 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -36,9 +40,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_BUILTIN
+import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_CUSTOM
+import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_SYSTEM
 import com.arbdevai.slauncher.feature.updater.UpdateState
 import com.arbdevai.slauncher.feature.updater.UpdateViewModel
 import java.time.LocalDate
@@ -56,6 +64,8 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
     val hiddenApps by viewModel.hiddenApps.collectAsStateWithLifecycle()
+    val favoriteApps by viewModel.favoriteApps.collectAsStateWithLifecycle()
+    val wallpaperStatus by viewModel.wallpaperStatus.collectAsStateWithLifecycle()
     val deviceAdminActive by viewModel.deviceAdminActive.collectAsStateWithLifecycle()
     val recentsServiceActive by viewModel.recentsServiceActive.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
@@ -81,6 +91,11 @@ fun SettingsScreen(
         ActivityResultContracts.StartActivityForResult()
     ) {
         viewModel.refreshRecentsServiceState()
+    }
+    val wallpaperLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) viewModel.saveCustomWallpaper(uri)
     }
     val backupFileName = "Slauncher-backup-${LocalDate.now()}.json"
 
@@ -169,6 +184,103 @@ fun SettingsScreen(
                     checked = settings.powerSaver,
                     onCheckedChange = { viewModel.setPowerSaver(it) }
                 )
+            }
+
+            item {
+                SettingSectionTitle("Wallpaper")
+                ThemeOptionRow(
+                    label = "Sistem",
+                    selected = settings.wallpaperSource == WALLPAPER_SOURCE_SYSTEM,
+                    onClick = { viewModel.setWallpaperSource(WALLPAPER_SOURCE_SYSTEM) }
+                )
+                Text(
+                    text = "Wallpaper bawaan (digenerate di aplikasi, tanpa unduhan)",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                for (wallpaper in viewModel.builtinWallpapers) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = settings.wallpaperSource ==
+                                WALLPAPER_SOURCE_BUILTIN &&
+                                settings.wallpaperBuiltinId == wallpaper.id,
+                            onClick = { viewModel.setWallpaperBuiltin(wallpaper.id) }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .background(
+                                    Color(wallpaper.topColor),
+                                    RoundedCornerShape(8.dp)
+                                )
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = wallpaper.label,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = settings.wallpaperSource == WALLPAPER_SOURCE_CUSTOM,
+                        onClick = { wallpaperLauncher.launch("image/*") }
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Gambar sendiri",
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Pilih gambar dari galeri atau file. Disimpan di aplikasi.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = { wallpaperLauncher.launch("image/*") }) {
+                        Text("Pilih gambar")
+                    }
+                }
+                val wallpaperMessage = wallpaperStatus
+                if (wallpaperMessage != null) {
+                    Text(
+                        text = wallpaperMessage,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            item {
+                SettingSectionTitle("Favorit")
+                Text(
+                    text = if (favoriteApps.isEmpty()) {
+                        "Belum ada aplikasi favorit di Home."
+                    } else {
+                        "${favoriteApps.size} aplikasi favorit di Home."
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                Text(
+                    text = "Tekan lama aplikasi di Home atau drawer untuk " +
+                        "menambah atau menghapus favorit.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                Spacer(modifier = Modifier.height(16.dp))
             }
 
             item {
@@ -339,7 +451,8 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Simpan pengaturan, folder, dan aplikasi tersembunyi ke file JSON.",
+                            text = "Simpan pengaturan, folder, favorit, wallpaper, " +
+                                "dan aplikasi tersembunyi ke file JSON.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

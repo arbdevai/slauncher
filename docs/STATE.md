@@ -3,7 +3,8 @@
 ## Status Saat Ini
 - **Fase Aktif:** Fase 1 + Fase 2 + Fase 3 + Fase 4 SELESAI dan sudah push (CI hijau, run 46584850341). In-app updater SELESAI, push commit a099fafd, CI hijau run 46586105090. Rilis v1.0.0 TERBIT 2026-12-01: commit `Release v1.0.0` 96449931, CI hijau run 46587270869, GitHub Release v1.0.0 live dengan 5 APK. Berikutnya: smoke test di kedua HP setelah instal APK dari GitHub Release.
 - **v1.1.0 — renovasi UI/UX (mode otonom, 2026-12-01):** Wave 1 gesture recent selesai (lihat "Gesture Recent / Quickstep" di bawah); Wave 2 wallpaper + Home baru + drawer 5x5 + animasi vertikal, Wave 3 ikon kaca + tuning Liquid Glass, Wave 4 diagnosis ghost touch, lalu rilis v1.1.0 (versionCode 10100). R8 TETAP MATI di v1.1.0.
-- **Status CI Wave 1:** push pertama commit 7f5cf1f8 (run 46597938406) FAILED di `:app:compileReleaseKotlin` — import `awaitPointerEvent`/`awaitPointerEventScope` tidak bisa di-resolve (lihat Pola Kegagalan CI). Perbaikan: hapus kedua import (keduanya fungsi member, dipanggil dari receiver scope); rule validator baru menangkap pola ini.
+- **Status CI Wave 1:** push pertama commit 7f5cf1f8 (run 46597938406) FAILED di `:app:compileReleaseKotlin` — import `awaitPointerEvent`/`awaitPointerEventScope` tidak bisa di-resolve (lihat Pola Kegagalan CI). Perbaikan: hapus kedua import (keduanya fungsi member, dipanggil dari receiver scope); rule validator baru menangkap pola ini. Push perbaikan commit d9cab893, CI hijau run 46599004705.
+- **Status Wave 2 (v1.1.0):** wallpaper + Home favorit + drawer 5x5 + animasi vertikal selesai (lihat "Wave 2" di bawah); push menyusul setelah STATE ini.
 - **Kesenjangan yang diketahui:** tidak ada kesenjangan terbuka untuk v1.0.0. Updater in-app yang sebelumnya tercatat di sini sudah diimplementasikan (lihat "In-App Updater").
 - **Versi Terakhir:** v1.0.0 (versionCode: 10000)
 - **Status CI Terakhir:** Run 46587270869 (commit 96449931, Release v1.0.0) SUCCESS — semua step hijau termasuk "Publish tagged release".
@@ -210,6 +211,42 @@ Pola-pola berikut SUDAH menjadi rule deterministik di `verify_kotlin_syntax.py` 
   apa-apa (tidak crash). Nyalakan lagi: gesture kembali berfungsi.
 - [ ] Nilai 48dp / 375ms: cek di tangan apakah arm terlalu sensitif
   atau tahan terasa lama; sesuaikan bila perlu.
+
+## Wave 2 — Wallpaper + Home Favorit + Drawer 5x5 + Animasi Vertikal (v1.1.0, 2026-12-01)
+
+### Wallpaper hitam (diagnosis + perbaikan)
+- Penyebab: `WallpaperBackground` lama memanggil `WallpaperManager.drawable?.toBitmap()` tanpa ukuran — bila drawable sistem punya intrinsic size -1 / bukan BitmapDrawable, `toBitmap()` melempar dan `runCatching` mengembalikan null → fallback hitam OLED. Sesuai screenshot user.
+- `data/wallpaper/WallpaperRepository.kt` (@Singleton): load sistem dengan ukuran piksel layar eksplisit (`currentWindowMetrics`, fallback displayMetrics) lewat Canvas; cadangan `getWallpaperFile(FLAG_SYSTEM)` + decode inSampleSize; Log.d tag `SlauncherWallpaper` (kelas drawable, intrinsic size, hasil load) untuk konfirmasi di HP; StateFlow bitmap + luminance + source; reload dari DataStore dengan generation counter.
+- Picker di Settings (3 sumber, tanpa izin baru — SET_WALLPAPER TIDAK ditambahkan karena picker hanya mengubah latar di dalam Slauncher): sistem, bawaan (4 gradien netral generate di kode: Grafit, Kabut, Arang, Abu), gambar sendiri (SAF GetContent → JPEG kualitas 85 di `filesDir/wallpaper/custom.jpg`; bila file hilang, fallback ke sistem, bukan hitam).
+- Luminance: sampel 32x32, L = 0.2126R + 0.7152G + 0.0722B (Rec.709, gamma-space), ambang 0.5. `LocalWallpaperLuminance` di Glass.kt: fallback alpha kaca 0.45 → 0.68 bila wallpaper terang (SOLID tetap 0.92), border alpha 0.45 → 0.62, scrim hitam 0.22 di atas wallpaper terang. Nilai lens/blur tidak disentuh.
+- Microcopy hapus folder diperbaiki: aplikasi non-favorit kembali ke drawer (bukan grid Home).
+
+### Home baru + drawer 5x5 + animasi
+- Home: hanya favorit + folder + widget + dock. `favoriteApps` di SettingsRepository (DataStore); default favorit = 4 aplikasi default dock (telepon/pesan/browser/kamera); kelola dari long-press (Tambah/Hapus favorit); aplikasi di folder tidak bisa jadi favorit; hidden tetap disembunyikan; empty state bila belum ada favorit.
+- Drawer: LazyVerticalGrid 5 kolom + GlassSearchBar filter live via FuzzySearch yang sudah ada (query kosong = alfabetis penuh); skeleton grid; menu long-press hoisted + aksi favorit; WallpaperBackground ditambahkan di belakang grid (untuk refraksi search bar).
+- SlauncherNav: transisi per-route — drawer slide vertikal (naik dari bawah, pop turun), search/settings fade; tidak ada lagi slide horizontal.
+- Backup: `favoriteApps`, `wallpaperSource`, `wallpaperBuiltinId` (nullable); file gambar custom TIDAK ikut di JSON — restore custom tanpa file jatuh ke wallpaper sistem.
+- Wiring Wave 1 (NestedScrollConnection + RecentsGestureTracker) tidak disentuh; validator 0 hard error (56 file Kotlin, 10 XML).
+
+## Smoke Test Wave 2 (v1.1.0 — wallpaper + Home baru + drawer 5x5 + animasi vertikal)
+Jalankan di Pixel 9 Pro XL (refraksi) dan Redmi 9C (mode solid).
+- [ ] Wallpaper sistem: Home menampilkan wallpaper sistem (bukan hitam polos); cek logcat tag SlauncherWallpaper (kelas drawable, intrinsic size, hasil load).
+- [ ] Wallpaper bawaan: Settings > Wallpaper > pilih Grafit / Kabut / Arang / Abu — Home + Search langsung berubah, tanpa restart.
+- [ ] Wallpaper sendiri: Settings > Wallpaper > Pilih gambar — pilih foto dari galeri; Home memakai foto itu; tutup paksa aplikasi lalu buka lagi — foto tetap dipakai.
+- [ ] Wallpaper terang: pilih Kabut — teks label dan isi dock/search bar tetap terbaca (kaca lebih opak, scrim gelap); kembali ke Grafit — kaca kembali seperti semula.
+- [ ] Wallpaper gelap: pilih Arang — tidak ada scrim, kaca seperti semula.
+- [ ] Favorit tambah: drawer > long-press aplikasi > Tambah ke favorit — aplikasi muncul di grid Home.
+- [ ] Favorit hapus: Home > long-press favorit > Hapus dari favorit — aplikasi hilang dari Home, tetap ada di drawer.
+- [ ] Favorit default: hapus data aplikasi (atau instal baru) — Home terisi 4 favorit default (telepon, pesan, browser, kamera bila ada).
+- [ ] Favorit vs folder: tambah favorit ke folder — aplikasi hilang dari grid favorit; keluarkan dari folder — aplikasi TIDAK kembali ke grid (bukan favorit lagi) kecuali ditambah manual.
+- [ ] Favorit vs hide: sembunyikan aplikasi favorit — hilang dari Home dan drawer; tampilkan lagi dari Settings — kembali jadi favorit.
+- [ ] Drawer 5x5: buka drawer — grid 5 kolom ikon + label, scroll vertikal mulus; semua aplikasi ada (tidak ada yang hilang vs sebelum Wave 2).
+- [ ] Filter drawer: ketik di bilah pencarian drawer — grid terfilter live; ketik typo kecil/singkatan — hasil relevan tetap muncul paling atas; hapus ketikan — daftar alfabetis penuh kembali.
+- [ ] Drawer long-press: menu muncul (Luncurkan, Info, Hapus instalasi, Tambah ke favorit, Tambah ke folder, Sembunyikan); tiap aksi bekerja.
+- [ ] Animasi drawer: buka drawer dari Home (tombol grid / geser ke atas) — drawer naik dari bawah; tekan kembali — drawer turun ke Home; tidak ada lagi slide horizontal di rute mana pun.
+- [ ] Gesture Home utuh: geser ke atas di ujung bawah grid membuka drawer; geser ke bawah membuka search; double-tap kunci layar; geser ke atas + tahan membuka Recent (bila aktif) — semua seperti sebelum Wave 2.
+- [ ] Widget + folder utuh: tambah/hapus/resize widget; buat/buka/ganti nama/hapus folder; tambah/keluarkan aplikasi dari folder.
+- [ ] Backup/restore: buat backup, ubah favorit + wallpaper, restore — favorit dan pilihan wallpaper kembali. Catatan: wallpaper "Gambar sendiri" TIDAK ikut ter-backup (file tidak ada di JSON) — setelah restore di perangkat lain, sumber custom jatuh ke wallpaper sistem.
 
 ## Tugas Aktif Selanjutnya (Next Actions)
 1. Jalankan smoke test checklist Fase 4 di atas di kedua HP setelah instal APK dari GitHub Release (termasuk cek visual kaca Pixel 9 Pro XL + Redmi 9C).

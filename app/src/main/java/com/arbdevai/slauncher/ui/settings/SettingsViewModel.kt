@@ -14,6 +14,11 @@ import com.arbdevai.slauncher.data.repository.AppRepository
 import com.arbdevai.slauncher.data.repository.LauncherDataRepository
 import com.arbdevai.slauncher.data.settings.LauncherSettings
 import com.arbdevai.slauncher.data.settings.SettingsRepository
+import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_BUILTIN
+import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_CUSTOM
+import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_SYSTEM
+import com.arbdevai.slauncher.data.wallpaper.BuiltinWallpaper
+import com.arbdevai.slauncher.data.wallpaper.WallpaperRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +46,8 @@ class SettingsViewModel @Inject constructor(
     private val launcherDataRepository: LauncherDataRepository,
     private val screenLockManager: ScreenLockManager,
     private val recentsManager: RecentsManager,
-    private val backupManager: BackupManager
+    private val backupManager: BackupManager,
+    private val wallpaperRepository: WallpaperRepository
 ) : ViewModel() {
 
     val settings: StateFlow<LauncherSettings> = settingsRepository.settings
@@ -84,6 +90,34 @@ class SettingsViewModel @Inject constructor(
 
     private val _backupStatus = MutableStateFlow<String?>(null)
     val backupStatus: StateFlow<String?> = _backupStatus.asStateFlow()
+
+    /** Wallpaper bawaan (gradien netral, digenerate di kode). */
+    val builtinWallpapers: List<BuiltinWallpaper> =
+        wallpaperRepository.builtinWallpapers()
+
+    private val _wallpaperStatus = MutableStateFlow<String?>(null)
+    val wallpaperStatus: StateFlow<String?> = _wallpaperStatus.asStateFlow()
+
+    /**
+     * Daftar aplikasi favorit di Home dengan label yang bisa dibaca.
+     * Paket yang sudah tidak terinstal tetap tampil dengan package name.
+     */
+    val favoriteApps: StateFlow<List<HiddenAppItem>> = combine(
+        appRepository.apps,
+        settingsRepository.settings
+    ) { apps, settings ->
+        val byPackage = apps.associateBy { app -> app.packageName }
+        settings.favoriteApps.map { packageName ->
+            HiddenAppItem(
+                packageName = packageName,
+                label = byPackage[packageName]?.label ?: packageName
+            )
+        }.sortedBy { item -> item.label }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
 
     init {
         viewModelScope.launch {
@@ -193,5 +227,47 @@ class SettingsViewModel @Inject constructor(
 
     fun clearBackupStatus() {
         _backupStatus.value = null
+    }
+
+    /** Sumber wallpaper: "system" (sistem), "builtin", atau "custom". */
+    fun setWallpaperSource(source: String) {
+        viewModelScope.launch {
+            settingsRepository.setWallpaperSource(source)
+            _wallpaperStatus.value = when (source) {
+                WALLPAPER_SOURCE_SYSTEM -> "Wallpaper sistem dipakai."
+                WALLPAPER_SOURCE_BUILTIN -> "Wallpaper bawaan dipakai."
+                WALLPAPER_SOURCE_CUSTOM -> "Wallpaper sendiri dipakai."
+                else -> null
+            }
+        }
+    }
+
+    /** Memilih satu wallpaper bawaan (sekaligus mengaktifkan sumber bawaan). */
+    fun setWallpaperBuiltin(id: String) {
+        viewModelScope.launch {
+            settingsRepository.setWallpaperBuiltinId(id)
+            settingsRepository.setWallpaperSource(WALLPAPER_SOURCE_BUILTIN)
+            _wallpaperStatus.value = "Wallpaper bawaan dipakai."
+        }
+    }
+
+    /**
+     * Menyimpan gambar pilihan pengguna sebagai wallpaper sendiri lalu
+     * mengaktifkannya. Bila gambar gagal dibaca/didekode, sumber tidak
+     * diubah dan status menampilkan kegagalan.
+     */
+    fun saveCustomWallpaper(uri: Uri) {
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                wallpaperRepository.saveCustomWallpaper(uri)
+            }
+            if (saved) {
+                settingsRepository.setWallpaperSource(WALLPAPER_SOURCE_CUSTOM)
+                _wallpaperStatus.value = "Wallpaper sendiri dipakai."
+            } else {
+                _wallpaperStatus.value =
+                    "Gambar tidak bisa dipakai sebagai wallpaper."
+            }
+        }
     }
 }

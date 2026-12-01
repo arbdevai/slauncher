@@ -208,7 +208,7 @@ fun FolderSheet(
             title = { Text("Hapus folder") },
             text = {
                 Text(
-                    text = "Folder \"${folder.name}\" dihapus. Aplikasi di dalamnya kembali ke grid Home.",
+                    text = "Folder \"${folder.name}\" dihapus. Aplikasi di dalamnya kembali ke drawer (yang favorit tetap di Home).",
                     color = MaterialTheme.colorScheme.onSurface
                 )
             },
