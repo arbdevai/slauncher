@@ -16,8 +16,8 @@ android {
         applicationId = "com.arbdevai.slauncher"
         minSdk = 30
         targetSdk = 36
-        versionCode = 10105
-        versionName = "1.1.5"
+        versionCode = 10200
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
