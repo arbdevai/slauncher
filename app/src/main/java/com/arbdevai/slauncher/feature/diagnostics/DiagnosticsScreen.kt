@@ -19,9 +19,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -66,6 +68,10 @@ fun DiagnosticsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val logText by viewModel.logText.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
+    val sourceFilter by viewModel.sourceFilter.collectAsStateWithLifecycle()
+    val levelFilter by viewModel.levelFilter.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val availableSources by viewModel.availableSources.collectAsStateWithLifecycle()
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -163,6 +169,61 @@ fun DiagnosticsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 4.dp)
             )
+
+            // Filter tampilan log: cari teks, sumber, dan level.
+            // Filter benar-benar memfilter entri yang ditampilkan
+            // (di ViewModel), bukan sekadar menyorot teks.
+            OutlinedTextField(
+                value = query,
+                onValueChange = { viewModel.setQuery(it) },
+                label = { Text("Cari di log") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = sourceFilter == null,
+                    onClick = { viewModel.setSourceFilter(null) },
+                    label = { Text("Semua sumber") }
+                )
+                for (source in availableSources) {
+                    FilterChip(
+                        selected = sourceFilter == source,
+                        onClick = { viewModel.setSourceFilter(source) },
+                        label = { Text(source) },
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = levelFilter == null,
+                    onClick = { viewModel.setLevelFilter(null) },
+                    label = { Text("Semua level") }
+                )
+                for (level in AppLogger.LogLevel.entries) {
+                    FilterChip(
+                        selected = levelFilter == level,
+                        onClick = { viewModel.setLevelFilter(level) },
+                        label = { Text(level.label) },
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier

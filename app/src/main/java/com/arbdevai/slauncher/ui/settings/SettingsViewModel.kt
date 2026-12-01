@@ -130,29 +130,59 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setGridColumns(n: Int) {
-        viewModelScope.launch { settingsRepository.setGridColumns(n) }
+        viewModelScope.launch {
+            settingsRepository.setGridColumns(n)
+            AppLogger.log("pengaturan", "Kolom grid diubah ke $n.")
+        }
     }
 
     fun setThemeMode(mode: String) {
-        viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+        viewModelScope.launch {
+            settingsRepository.setThemeMode(mode)
+            val label = when (mode) {
+                "light" -> "Terang"
+                "dark" -> "Gelap"
+                else -> "Sistem"
+            }
+            AppLogger.log("pengaturan", "Tema diubah ke $label.")
+        }
     }
 
     fun setGlassEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setGlassEnabled(enabled) }
+        viewModelScope.launch {
+            settingsRepository.setGlassEnabled(enabled)
+            AppLogger.log(
+                "pengaturan",
+                "Liquid Glass " + if (enabled) "dinyalakan." else "dimatikan."
+            )
+        }
     }
 
     fun setPowerSaver(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setPowerSaver(enabled) }
+        viewModelScope.launch {
+            settingsRepository.setPowerSaver(enabled)
+            AppLogger.log(
+                "pengaturan",
+                "Mode hemat daya " + if (enabled) "dinyalakan." else "dimatikan."
+            )
+        }
     }
 
     fun setDrawerSort(sort: String) {
-        viewModelScope.launch { settingsRepository.setDrawerSort(sort) }
+        viewModelScope.launch {
+            settingsRepository.setDrawerSort(sort)
+            AppLogger.log("pengaturan", "Urutan drawer diubah ke $sort.")
+        }
     }
 
     /** Mengaktifkan/mematikan gesture Recent (geser ke atas + tahan). */
     fun setRecentsGestureEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setRecentsGestureEnabled(enabled)
+            AppLogger.log(
+                "pengaturan",
+                "Gesture Recent " + if (enabled) "dinyalakan." else "dimatikan."
+            )
         }
     }
 
@@ -195,11 +225,13 @@ class SettingsViewModel @Inject constructor(
     fun deactivateDeviceAdmin() {
         screenLockManager.deactivateAdmin()
         refreshDeviceAdminState()
+        AppLogger.log("pengaturan", "Admin perangkat dinonaktifkan.")
     }
 
     fun unhideApp(packageName: String) {
         viewModelScope.launch {
             launcherDataRepository.unhideApp(packageName)
+            AppLogger.log("pengaturan", "Aplikasi ditampilkan kembali.")
         }
     }
 
@@ -254,6 +286,13 @@ class SettingsViewModel @Inject constructor(
                 WALLPAPER_SOURCE_CUSTOM -> "Wallpaper sendiri dipakai."
                 else -> null
             }
+            val label = when (source) {
+                WALLPAPER_SOURCE_SYSTEM -> "sistem"
+                WALLPAPER_SOURCE_BUILTIN -> "bawaan"
+                WALLPAPER_SOURCE_CUSTOM -> "sendiri"
+                else -> source
+            }
+            AppLogger.log("pengaturan", "Wallpaper diubah ke $label.")
         }
     }
 
@@ -263,6 +302,7 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.setWallpaperBuiltinId(id)
             settingsRepository.setWallpaperSource(WALLPAPER_SOURCE_BUILTIN)
             _wallpaperStatus.value = "Wallpaper bawaan dipakai."
+            AppLogger.log("pengaturan", "Wallpaper bawaan dipakai.")
         }
     }
 

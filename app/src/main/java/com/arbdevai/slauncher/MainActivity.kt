@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.arbdevai.slauncher.core.glass.rememberGlassMode
+import com.arbdevai.slauncher.feature.diagnostics.AppLogger
 import com.arbdevai.slauncher.feature.updater.UpdateViewModel
 import com.arbdevai.slauncher.ui.navigation.SlauncherNav
 import com.arbdevai.slauncher.ui.settings.SettingsViewModel
@@ -40,6 +41,17 @@ class MainActivity : ComponentActivity() {
             // tidak memaksa update; hasilnya hanya tercatat untuk Settings).
             LaunchedEffect(Unit) {
                 updateViewModel.startupCheck()
+            }
+
+            // Navigasi layar utama dicatat secukupnya (bukan tiap
+            // scroll/rekomposisi): drawer, pencarian, pengaturan.
+            // Diagnostik dicatat sendiri oleh DiagnosticsViewModel.
+            LaunchedEffect(currentRoute) {
+                when (currentRoute) {
+                    "drawer" -> AppLogger.log("navigasi", "Drawer dibuka.")
+                    "search" -> AppLogger.log("navigasi", "Pencarian dibuka.")
+                    "settings" -> AppLogger.log("navigasi", "Pengaturan dibuka.")
+                }
             }
 
             // Tombol kembali di layar selain Home kembali ke Home.

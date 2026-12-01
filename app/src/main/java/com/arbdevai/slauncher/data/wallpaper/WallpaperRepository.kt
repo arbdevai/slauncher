@@ -173,6 +173,11 @@ class WallpaperRepository @Inject constructor(
                 // File sendiri hilang (misal data dibersihkan): jatuh
                 // ke wallpaper sistem, bukan hitam.
                 Log.d(TAG, "custom wallpaper tidak ditemukan, fallback ke sistem")
+                AppLogger.log(
+                    "wallpaper",
+                    "Wallpaper sendiri tidak ditemukan, kembali ke sistem.",
+                    AppLogger.LogLevel.PERINGATAN
+                )
                 loadSystemWallpaper()
             }
             else -> loadSystemWallpaper()
@@ -194,6 +199,13 @@ class WallpaperRepository @Inject constructor(
             "wallpaper: source=$source ${bitmap?.width}x${bitmap?.height} " +
                 "dalam ${SystemClock.uptimeMillis() - loadStartMs} ms"
         )
+        if (bitmap == null) {
+            AppLogger.log(
+                "wallpaper",
+                "Wallpaper gagal dimuat (source=$source), memakai latar tema.",
+                AppLogger.LogLevel.ERROR
+            )
+        }
     }
 
     /**

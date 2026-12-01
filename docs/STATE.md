@@ -522,6 +522,57 @@ Feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): panel raksasa hilan
 - [ ] Diagnostik: Settings → Diagnostik → "Buka log" — event widget (ditambahkan/dihapus/ukuran diubah) tercatat.
 - [ ] Regresi: favorit, folder, drawer, gesture, wallpaper, updater — semua seperti v1.1.1.
 
+### Poin Log (redo) — Diagnostik diperkaya
+- Alasan redo: worker diagnostik sebelumnya tidak mengubah file apa pun; bagian ini dikerjakan ulang dari nol. Keluhan user: "menu log datanya gak lengkap cuma scroll doang yang gak guna" — log lama hanya event sentuhan + performa + widget, hilang saat restart, dan layar Diagnostik tidak punya filter/pencarian.
+- Commit: (diisi setelah push), CI: (diisi setelah push).
+
+#### Apa yang kini dicatat AppLogger (sumber + level)
+- API `AppLogger.log(source, message)` DIPERTAHANKAN persis (semua call site lama — performa, widget, sentuhan, pengaturan, diagnostik — tetap kompilasi); tambahan opsional `log(source, message, level)` dengan level default INFO. Level: INFO / PERINGATAN / ERROR (`AppLogEntry.level`, default INFO). Format baris: `HH:mm:ss.SSS [sumber] pesan` (INFO) atau `HH:mm:ss.SSS [sumber] [PERINGATAN|ERROR] pesan`. Logcat: INFO -> Log.d, PERINGATAN -> Log.w, ERROR -> Log.e (tag `SlauncherApp` tetap).
+- Sumber baru / diperkaya (tanpa data sensitif — tanpa nama paket/aplikasi, teks pencarian, isi clipboard, nama file pribadi):
+  - `aplikasi` — start aplikasi dari `SlauncherApp.onCreate`: `Slauncher dibuka (v1.1.1, 10101).` (versi + versionCode).
+  - `pengaturan` — perubahan settings di `SettingsViewModel` (titik yang sudah ada, tanpa ubah perilaku): tema (Sistem/Terang/Gelap), kolom grid, Liquid Glass nyala/mati, mode hemat daya, urutan drawer, gesture Recent, icon pack (sudah ada), wallpaper (sumber sistem/bawaan/sendiri + bawaan dipilih), unhide ("Aplikasi ditampilkan kembali."), admin perangkat dinonaktifkan, cadangan/pulihkan (sudah ada, termasuk ringkasan jumlah folder/aplikasi).
+  - `pembaruan` — `UpdateManager`: mulai cek, tidak ada pembaruan, tersedia (`Pembaruan tersedia: vX.Y.Z.`), cek gagal (ERROR, pesan dipotong 1 baris maks 120 karakter), mulai unduh, verifikasi gagal (ERROR, file dihapus), unduh + terverifikasi, unduh gagal (ERROR), instal menunggu izin sumber tak dikenal (PERINGATAN), berkas unduhan hilang (ERROR), mulai pasang.
+  - `wallpaper` — `WallpaperRepository`: file wallpaper sendiri hilang lalu fallback ke sistem (PERINGATAN), semua jalur muat gagal dan jatuh ke latar tema (ERROR). Log performa wallpaper yang sudah ada dipertahankan.
+  - `navigasi` — `MainActivity` (LaunchedEffect per perubahan route, bukan tiap rekomposisi): drawer / pencarian / pengaturan dibuka. Diagnostik dicatat sendiri oleh `DiagnosticsViewModel` (`Layar Diagnostik dibuka.`), tidak diduplikasi.
+  - Sumber lama dipertahankan: `performa` (loadApps, home/drawer tampil, wallpaper), `widget` (Bagian 4/4), `sentuhan` (cermin TouchLogger), `diagnostik` (buka layar, sakelar sentuhan, simpan, bersihkan).
+
+#### Skema file berputar (persistensi)
+- Lokasi: `filesDir/logs/` — `log-0.txt` (aktif), `log-1.txt`, `log-2.txt`. Rotasi ukuran: bila `log-0.txt` >= 256 KB sebelum tulis, `log-1` -> `log-2` (tertua dibuang), `log-0` -> `log-1`, tulis lanjut ke `log-0` baru. Total maksimal ~768 KB.
+- Format per baris: `wallTimeMs<TAB>LEVEL<TAB>sumber<TAB>pesan` (pesan dibersihkan dari newline/tab supaya satu entri = satu baris); baris rusak dilewati saat baca, bukan menggagalkan muat.
+- Threading: semua kerja file di executor single-thread (`AppLogger.fileExecutor`) — muat, tulis, rotasi, hapus berurutan; muat awal selalu selesai sebelum tulisan pertama; `log()` tidak pernah memblokir main thread dan tidak pernah melempar.
+- Muat ulang: `AppLogger.init(context)` dipanggil sekali dari `SlauncherApp.onCreate`; isi file (tertua dulu) dimuat di thread latar dan disisipkan di depan buffer memori, lalu dipangkas ke 500 entri terbaru (ring buffer memori tetap 500).
+- Bersihkan konsisten: `AppLogger.clear()` mengosongkan buffer + menghapus ketiga file log (di thread latar); entri sesudahnya ("Log dibersihkan.") masuk file baru yang kosong. `DiagnosticsViewModel.clearLog()` tetap juga mengosongkan `TouchLogger`.
+
+#### Filter layar Diagnostik
+- Kolom "Cari di log" (cocok di pesan atau sumber, case-insensitive) + chip sumber (Semua + satu chip per sumber yang ada di buffer, diurutkan) + chip level (Semua, Info, Peringatan, Error). Filter diterapkan di `DiagnosticsViewModel.refreshLog()` pada daftar entri — entri yang tidak cocok TIDAK dirender (bukan disembunyikan visual). Header menampilkan `Menampilkan X dari Y entri.`; bila filter tidak cocok: `Tidak ada log yang cocok dengan filter.`
+- Dipertahankan: tombol Salin/Bagikan/Simpan/Bersihkan/Muat ulang, auto-refresh 2 detik, sakelar pencatatan sentuhan + penjelasannya, header versi/model HP/waktu, dan teks eksplisit bahwa ini log in-app Slauncher, BUKAN logcat sistem.
+
+#### File kunci Poin Log (redo)
+- `feature/diagnostics/AppLogger.kt` (ditulis ulang: LogLevel, persistensi file berputar, `init`, `formatEntries`)
+- `feature/diagnostics/DiagnosticsViewModel.kt` (state filter sumber/level/query + `availableSources`, `refreshLog` memfilter, `clearLog` tetap)
+- `feature/diagnostics/DiagnosticsScreen.kt` (kolom cari + chip FilterChip sumber/level)
+- `SlauncherApp.kt` (`onCreate`: `AppLogger.init` + log start aplikasi)
+- `MainActivity.kt` (log navigasi drawer/search/settings)
+- `ui/settings/SettingsViewModel.kt` (log perubahan settings, hanya penambahan `AppLogger.log`)
+- `feature/updater/UpdateManager.kt` (log cek/unduh/instal + `shortError`, hanya penambahan log)
+- `data/wallpaper/WallpaperRepository.kt` (log gagal muat wallpaper, hanya penambahan log)
+- TIDAK disentuh: `core/icons/*`, `ui/components/AppIcon.kt`, `ui/components/AppGridItem.kt`, `ui/settings/SettingsScreen.kt`, `feature/widgets/*`, `core/touch/TouchLogger.kt`, versionCode/versionName (10101/1.1.1).
+
+#### Batasan yang diketahui
+- Entri log dari sesi lama yang dimuat dari file kehilangan `uptimeMs` (disimpan 0 — uptime proses lama tidak bermakna di proses baru); waktu dinding (`wallTimeMs`) tetap benar dan itulah yang ditampilkan.
+- Filter sumber hanya menampilkan sumber yang ada di buffer saat ini (maks 500 entri terbaru); sumber yang hanya ada di file lama yang terpotong rotasi tidak muncul sebagai chip sampai ada entri barunya.
+- Belum terverifikasi di HP: log bertahan setelah tutup paksa + buka lagi, rotasi 256 KB (butuh volume log besar — tidak bisa dipicu cepat tanpa spam), chip filter + pencarian di layar Diagnostik di kedua HP.
+
+#### Smoke test Poin Log (redo) (jalankan di kedua HP setelah instal build ini)
+- [ ] Buka aplikasi — Diagnostik menampilkan `Slauncher dibuka (v1.1.1, 10101).` di sumber `aplikasi`.
+- [ ] Tutup paksa aplikasi, buka lagi — log sesi sebelumnya tetap tampil (tidak hilang).
+- [ ] Ubah tema / kolom grid / glass / wallpaper di Settings — tiap perubahan muncul sebagai entri `pengaturan`.
+- [ ] Settings > Pembaruan > Periksa update — entri `pembaruan` (mulai cek + hasil) muncul.
+- [ ] Filter: pilih chip sumber `pengaturan` — hanya entri pengaturan tampil, hitungan header berubah; pilih level Error — hanya entri error; ketik teks di kolom cari — hanya entri yang mengandung teks tampil; reset ke Semua — semua entri kembali.
+- [ ] Bersihkan — log kosong (buffer + file); tutup paksa + buka lagi — log lama TIDAK kembali (file ikut terhapus).
+- [ ] Salin/Bagikan/Simpan tetap bekerja dengan log yang terfilter (yang disalin adalah teks yang tampil).
+- [ ] Regresi: sentuhan (sakelar nyala -> event sentuhan muncul), widget, performa — semua seperti sebelumnya.
+
 ## Tugas Aktif Selanjutnya (Next Actions)
 1. Jalankan smoke test v1.1.1 di kedua HP setelah instal APK dari GitHub Release (lihat "Smoke Test v1.1.1" di atas) — terutama Redmi 9C mode SOLID: panel raksasa hilang + drawer menampilkan semua aplikasi.
 2. Smoke test updater di HP (setelah rilis v1.1.1 di GitHub): buka Settings > Pembaruan > Periksa update (harus menemukan v1.1.1 saat terpasang v1.1.0), unduh (progres tampil), instal (izin sumber tak dikenal bila belum aktif), verifikasi versi terpasang berubah. Cek berkala 24 jam + notifikasi tidak bisa diuji cepat tanpa menunggu — verifikasi lewat log WorkManager bila perlu.

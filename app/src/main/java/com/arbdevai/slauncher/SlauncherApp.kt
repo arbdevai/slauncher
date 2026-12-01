@@ -1,7 +1,20 @@
 package com.arbdevai.slauncher
 
 import android.app.Application
+import com.arbdevai.slauncher.feature.diagnostics.AppLogger
 import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
-class SlauncherApp : Application()
+class SlauncherApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // Muat log sesi sebelumnya dari file, lalu catat start
+        // aplikasi (versi + versionCode) sebagai entri pertama.
+        AppLogger.init(this)
+        AppLogger.log(
+            "aplikasi",
+            "Slauncher dibuka (v${BuildConfig.VERSION_NAME}, " +
+                "${BuildConfig.VERSION_CODE})."
+        )
+    }
+}

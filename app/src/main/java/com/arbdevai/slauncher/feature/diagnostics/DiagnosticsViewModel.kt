@@ -49,6 +49,20 @@ class DiagnosticsViewModel @Inject constructor(
     private val _logText = MutableStateFlow("Memuat log...")
     val logText: StateFlow<String> = _logText.asStateFlow()
 
+    /** Filter tampilan log: null = semua. Diubah dari layar Diagnostik. */
+    private val _sourceFilter = MutableStateFlow<String?>(null)
+    val sourceFilter: StateFlow<String?> = _sourceFilter.asStateFlow()
+
+    private val _levelFilter = MutableStateFlow<AppLogger.LogLevel?>(null)
+    val levelFilter: StateFlow<AppLogger.LogLevel?> = _levelFilter.asStateFlow()
+
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
+
+    /** Sumber log yang ada di buffer (untuk chip filter), terurut. */
+    private val _availableSources = MutableStateFlow<List<String>>(emptyList())
+    val availableSources: StateFlow<List<String>> = _availableSources.asStateFlow()
+
     /** Pesan status sekali tampil (disimpan, dibersihkan, gagal). */
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
@@ -73,17 +87,57 @@ class DiagnosticsViewModel @Inject constructor(
 
     /**
      * Menyusun ulang teks log: header identitas + waktu pembuatan +
-     * catatan batas logcat, lalu seluruh entri AppLogger (termasuk
-     * event sentuhan yang dicerminkan, bila sakelarnya menyala).
+     * catatan batas logcat + jumlah entri yang tampil, lalu entri
+     * AppLogger yang lolos filter sumber, level, dan pencarian teks.
+     * Filter benar-benar memfilter tampilan: entri yang tidak cocok
+     * tidak dirender sama sekali (bukan disembunyikan visual).
      */
     fun refreshLog() {
         val madeAt = LocalDateTime.now()
             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+        val entries = AppLogger.snapshot()
+        _availableSources.value = entries.map { it.source }.distinct().sorted()
+        val source = _sourceFilter.value
+        val level = _levelFilter.value
+        val query = _query.value.trim()
+        val filtered = entries.filter { entry ->
+            (source == null || entry.source == source) &&
+                (level == null || entry.level == level) &&
+                (query.isEmpty() ||
+                    entry.message.contains(query, ignoreCase = true) ||
+                    entry.source.contains(query, ignoreCase = true))
+        }
+        val body = if (entries.isEmpty()) {
+            "Belum ada log aplikasi tercatat."
+        } else if (filtered.isEmpty()) {
+            "Tidak ada log yang cocok dengan filter."
+        } else {
+            AppLogger.formatEntries(filtered)
+        }
         val header = "$appHeader\n" +
             "Log dibuat: $madeAt\n" +
             "Catatan: ini log in-app Slauncher, bukan logcat sistem.\n" +
-            "Log sentuhan hanya tercatat bila sakelar di bawah menyala."
-        _logText.value = "$header\n\n${AppLogger.snapshotText()}"
+            "Log sentuhan hanya tercatat bila sakelar di bawah menyala.\n" +
+            "Menampilkan ${filtered.size} dari ${entries.size} entri."
+        _logText.value = "$header\n\n$body"
+    }
+
+    /** Filter sumber (null = semua sumber), lalu susun ulang tampilan. */
+    fun setSourceFilter(source: String?) {
+        _sourceFilter.value = source
+        refreshLog()
+    }
+
+    /** Filter level (null = semua level), lalu susun ulang tampilan. */
+    fun setLevelFilter(level: AppLogger.LogLevel?) {
+        _levelFilter.value = level
+        refreshLog()
+    }
+
+    /** Teks pencarian (cocok di pesan atau sumber), lalu susun ulang. */
+    fun setQuery(text: String) {
+        _query.value = text
+        refreshLog()
     }
 
     /**
@@ -104,7 +158,7 @@ class DiagnosticsViewModel @Inject constructor(
         }
     }
 
-    /** Mengosongkan log aplikasi dan log sentuhan. */
+    /** Mengosongkan log aplikasi (buffer + file) dan log sentuhan. */
     fun clearLog() {
         AppLogger.clear()
         TouchLogger.clear()
