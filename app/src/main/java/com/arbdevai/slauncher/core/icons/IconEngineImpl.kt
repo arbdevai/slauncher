@@ -52,6 +52,27 @@ import javax.inject.Singleton
  * [Dispatchers.IO]. Bila seluruh sumber ikon gagal, hasil akhirnya
  * adalah ikon aplikasi sistem bawaan (`android.R.drawable.sym_def_app_icon`)
  * yang digambar apa adanya — bukan huruf atau inisial.
+ *
+ * Akar masalah scroll drawer blank-then-pop (v1.2.1 Bagian 4/4,
+ * bukti log user v1.2.0: pemanasan 64 ikon dalam 214 ms, 0 di
+ * antaranya >25 ms): pemanasan SUDAH mengisi cache memori + disk
+ * (LauncherAppsRepository.warmUpIcons memanggil loadIcon yang
+ * menaruh hasil ke keduanya), dan LRU memori (1/8 heap — di Redmi
+ * 9C ~32 MB untuk heap 256 MB) jauh lebih besar dari 64 ikon drawer
+ * (56dp x densitas ~2.0 = 112px, ~49 KB per ikon, total ~3 MB).
+ * Yang blank bukan karena cache kosong atau terlalu kecil, melainkan
+ * karena AppIcon HANYA memuat lewat `produceState` dengan nilai
+ * awal null: tiap item yang masuk komposisi — termasuk yang ikonnya
+ * sudah hangat di memori — menampilkan placeholder di frame
+ * pertamanya, karena korutin producer harus diluncurkan, [loadIcon]
+ * melompat ke [Dispatchers.Default] walau hit memori, lalu hasilnya
+ * memicu rekomposisi. Saat fling cepat, puluhan item masuk per
+ * frame dan semuanya blank 1 frame atau lebih; item yang keluar
+ * layar lalu masuk lagi mengulang produceState dari nol, jadi
+ * blank muncul lagi saat scroll bolak-balik. Perbaikannya di sini
+ * + AppIcon: [getCachedIcon] mengintip LRU secara sinkron saat
+ * komposisi, jadi ikon hangat tampil di frame pertama tanpa
+ * placeholder; yang dingin tetap memakai jalur async lama.
  */
 @Singleton
 class IconEngineImpl @Inject constructor(
@@ -115,6 +136,31 @@ class IconEngineImpl @Inject constructor(
         iconCache.put(key, bitmap)
         iconCache.trimToSize()
         bitmap
+    }
+
+    /**
+     * Intip sinkron cache memori (v1.2.1 Bagian 4/4): kunci yang sama
+     * persis dengan [loadIcon] (packageName + versionCode + pack aktif
+     * + ukuran), penjaga generasi yang sama — bila cache dibatalkan
+     * di antara baca generasi dan baca memori, hasil ini basi dan
+     * dikembalikan null supaya pemanggil memuat ulang. Baca LruCache
+     * tersinkronisasi, aman dari main thread, tanpa sentuh disk.
+     * `componentName` tidak masuk kunci (sama seperti [loadIcon]:
+     * kunci memakai packageName; component hanya dipakai saat render
+     * dari PackageManager) — parameter ini ada supaya signature
+     * sejajar [loadIcon].
+     */
+    override fun getCachedIcon(
+        packageName: String,
+        componentName: ComponentName,
+        versionCode: Long,
+        sizePx: Int
+    ): Bitmap? {
+        val safeSize = sizePx.coerceAtLeast(MIN_SIZE_PX)
+        val key = iconCache.cacheKey(packageName, versionCode, activeIconPack, safeSize)
+        val readGeneration = generation.get()
+        val hit = memoryCache.get(key)
+        return if (hit != null && generation.get() == readGeneration) hit else null
     }
 
     override fun setIconPack(packageName: String?) {

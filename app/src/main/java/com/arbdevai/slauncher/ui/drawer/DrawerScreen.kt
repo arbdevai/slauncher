@@ -311,6 +311,19 @@ fun DrawerScreen(
                             horizontal = 20.dp,
                             vertical = 12.dp
                         ),
+                        // v1.2.1 Bagian 4/4: prefetch 2 baris di luar
+                        // viewport (10 item) — baris berikutnya
+                        // dikomposisi + ikonnya mulai dimuat SEBELUM
+                        // masuk layar, supaya saat scroll cepat ikon
+                        // sudah ada (atau sudah dalam perjalanan)
+                        // ketika baris itu tampil. Tanpa ini, muat
+                        // async AppIcon baru dimulai saat baris sudah
+                        // terlihat, jadi ikon dingin selalu blank di
+                        // frame pertama. Nilai 2 baris: cukup memberi
+                        // jeda satu fling pendek, tanpa mengkomposisi
+                        // seperempat daftar di awal (biaya komposisi
+                        // + produceState per item yang belum terlihat).
+                        beyondViewportItemCount = DRAWER_PREFETCH_ITEM_COUNT,
                         // v1.2.0 Bagian 4/6: jarak antar sel 12dp ->
                         // 8dp — sel grid melebar ~54dp -> ~58dp
                         // sehingga label 2 baris 12sp memuat lebih
@@ -433,6 +446,13 @@ private fun DrawerSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
 }
 
 private const val DRAWER_COLUMNS = 5
+
+/**
+ * Jumlah item di luar viewport yang ikut dikomposisi (v1.2.1 Bagian
+ * 4/4): 2 baris x 5 kolom — baris berikutnya mulai dimuat sebelum
+ * masuk layar supaya scroll cepat tidak blank.
+ */
+private const val DRAWER_PREFETCH_ITEM_COUNT = 10
 
 /**
  * Koneksi nested-scroll tutup drawer (v1.2.1 Bagian 1/4, dikoreksi).

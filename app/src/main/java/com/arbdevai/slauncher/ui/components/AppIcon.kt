@@ -27,6 +27,24 @@ import android.content.ComponentName
  * Bitmap dimuat sekali per kombinasi aplikasi, versionCode, ukuran
  * render, dan generasi cache ikon (naik saat icon pack diganti),
  * sehingga pergantian pack langsung me-render ulang semua ikon.
+ *
+ * v1.2.1 Bagian 4/4 — kenapa ada intip sinkron sebelum produceState:
+ * produceState saja (nilai awal null) membuat TIAP item yang masuk
+ * komposisi menampilkan placeholder di frame pertamanya, walau
+ * ikonnya sudah hangat di cache memori — korutin producer harus
+ * diluncurkan, loadIcon melompat ke Dispatchers.Default walau hit
+ * memori, lalu hasilnya memicu rekomposisi. Saat fling cepat puluhan
+ * item masuk per frame dan semuanya blank 1 frame atau lebih; item
+ * yang keluar layar lalu masuk lagi mengulang produceState dari nol,
+ * jadi blank muncul lagi saat scroll bolak-balik. Karena itu nilai
+ * awal produceState adalah hasil intip sinkron cache memori
+ * (IconEngine.getCachedIcon): ikon hangat langsung tampil di frame
+ * pertama tanpa placeholder; yang dingin (null) tetap memakai jalur
+ * async lama + placeholder seperti sebelumnya. Ganti pack: intip
+ * mengembalikan null (memori dikosongkan invalidateAll) dan bitmap
+ * lama tetap tampil selama produceState memuat yang baru — perilaku
+ * lama dipertahankan, bukan placeholder.
+ *
  * Selama loading atau bila pemuatan gagal, yang tampil adalah kotak
  * polos netral ([IconPlaceholder]) dengan ukuran yang sama, sehingga
  * layout tidak bergeser dan tidak ada kedipan saat ikon selesai
@@ -54,8 +72,26 @@ fun AppIcon(
     }
     val sizePx = (size.value * density).toInt().coerceAtLeast(1)
     val iconGeneration by iconEngine.iconGeneration.collectAsStateWithLifecycle()
+    // v1.2.1 Bagian 4/4: intip sinkron cache memori sebagai nilai awal
+    // — ikon hangat (pemanasan sekali per proses) langsung tampil di
+    // frame pertama komposisi item, tanpa satu frame placeholder pun.
+    // remember berkunci sama dengan produceState supaya intip hanya
+    // dihitung ulang saat kunci berubah; bila kunci berubah (mis.
+    // ganti pack), produceState mempertahankan bitmap lama sampai
+    // producer memuat yang baru, seperti sebelumnya.
+    val warmBitmap = remember(
+        iconEngine,
+        packageName,
+        componentName,
+        versionCode,
+        sizePx,
+        iconGeneration
+    ) {
+        iconEngine.getCachedIcon(packageName, componentName, versionCode, sizePx)
+            ?.asImageBitmap()
+    }
     val bitmap by produceState<ImageBitmap?>(
-        null,
+        warmBitmap,
         packageName,
         componentName,
         versionCode,

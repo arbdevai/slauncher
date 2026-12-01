@@ -56,6 +56,28 @@ interface IconEngine {
     ): Bitmap
 
     /**
+     * Mengintip cache memori secara SINKRON, tanpa memuat apa pun.
+     *
+     * Dipakai [AppIcon] saat komposisi supaya ikon yang sudah hangat
+     * (diisi pemanasan cache sekali per proses) tampil di frame
+     * pertama item, tanpa menunggu satu putaran korutin [loadIcon]
+     * — lihat akar masalah v1.2.1 Bagian 4/4 di [IconEngineImpl].
+     * Aman dipanggil dari main thread: baca [LruCache] tersinkronisasi
+     * dan tidak menyentuh disk.
+     *
+     * @return bitmap yang sama dengan yang dikembalikan [loadIcon]
+     * untuk parameter yang sama, atau null bila tidak ada di memori
+     * (cache dingin / dibatalkan). Null BUKAN berarti ikon tidak ada —
+     * pemanggil tetap memuat lewat [loadIcon].
+     */
+    fun getCachedIcon(
+        packageName: String,
+        componentName: ComponentName,
+        versionCode: Long,
+        sizePx: Int
+    ): Bitmap?
+
+    /**
      * Mengganti icon pack global yang aktif. Hanya satu pack yang aktif
      * dalam satu waktu. Nilai null berarti tidak ada pack aktif dan semua
      * ikon diambil dari PackageManager lalu di-render apa adanya.
