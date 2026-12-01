@@ -157,8 +157,12 @@ class IconCache @Inject constructor(
          * isi plate alpha 0.48/0.88 -> 1.0, border 0.32/0.38 -> 0.90.
          * v7 = sheen gradien lime dihapus (v1.1.5 Bagian 2/2): plate
          * polos satu warna + border, tanpa gradien apa pun.
+         * v8 = icon engine polos (v1.2.0 Bagian 2/6): bitmap mentah hasil
+         * render apa adanya — tanpa plate, border, mask squircle,
+         * chroma-key, maupun backing glyph; bitmap ber-plate lama tidak
+         * boleh kena-hit lagi.
          */
-        private const val CACHE_KEY_VERSION = 7
+        private const val CACHE_KEY_VERSION = 8
 
         /** Jeda minimum antar pemindaian penuh direktori cache. */
         private const val TRIM_THROTTLE_MS = 30_000L

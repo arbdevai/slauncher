@@ -19,9 +19,12 @@ data class IconPackInfo(
  * Satu-satunya jalur untuk memuat ikon aplikasi di Slauncher.
  *
  * Semua ikon melewati pipeline yang sama: ikon mentah (dari icon pack aktif
- * atau dari PackageManager) di-render ulang ke satu plate squircle seragam
- * dengan isi 70% dari ukuran plate, lalu hasilnya di-cache ke disk.
- * Tidak ada jalur di UI yang menampilkan ikon mentah dari PackageManager.
+ * atau dari PackageManager) di-render apa adanya ke bitmap persegi,
+ * lalu hasilnya di-cache ke disk. Tidak ada pemrosesan: tanpa plate,
+ * tanpa border, tanpa mask, tanpa chroma-key, tanpa backing glyph.
+ * (v1.2.0 Bagian 2/6: pipeline ikon bertema — plate squircle + mask +
+ * chroma-key + backing — dihapus total; ikon tampil seperti launcher
+ * normal.)
  */
 interface IconEngine {
 
@@ -33,16 +36,17 @@ interface IconEngine {
     val iconGeneration: StateFlow<Long>
 
     /**
-     * Memuat ikon aplikasi yang sudah dinormalisasi ke plate squircle.
+     * Memuat ikon aplikasi yang di-render apa adanya.
      *
      * @param packageName package name aplikasi.
      * @param componentName komponen launcher activity aplikasi.
      * @param versionCode versionCode aplikasi, dipakai sebagai bagian dari kunci cache
      * sehingga ikon di-render ulang setelah aplikasi di-update.
      * @param sizePx ukuran sisi bitmap hasil dalam piksel.
-     * @return bitmap persegi [sizePx] x [sizePx] berisi plate squircle beserta ikon.
-     * Tidak pernah melempar: bila semua sumber ikon gagal, yang dikembalikan
-     * adalah plate squircle berisi ikon aplikasi sistem bawaan.
+     * @return bitmap persegi [sizePx] x [sizePx] berisi drawable aplikasi
+     * apa adanya (AdaptiveIcon: foreground + background; legacy / icon
+     * pack: digambar utuh). Tidak pernah melempar: bila semua sumber ikon
+     * gagal, yang dikembalikan adalah ikon aplikasi sistem bawaan.
      */
     suspend fun loadIcon(
         packageName: String,
@@ -54,7 +58,7 @@ interface IconEngine {
     /**
      * Mengganti icon pack global yang aktif. Hanya satu pack yang aktif
      * dalam satu waktu. Nilai null berarti tidak ada pack aktif dan semua
-     * ikon diambil dari PackageManager lalu dinormalisasi.
+     * ikon diambil dari PackageManager lalu di-render apa adanya.
      * Memanggil fungsi ini dengan pack yang BERBEDA membatalkan seluruh
      * isi cache ikon; memanggilnya dengan pack yang sama dengan yang
      * aktif (termasuk penerapan ulang pack tersimpan saat proses restart)

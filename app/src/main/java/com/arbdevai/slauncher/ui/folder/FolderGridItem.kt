@@ -28,7 +28,7 @@ import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.repository.FolderWithApps
 import com.arbdevai.slauncher.ui.components.AppIcon
-import com.arbdevai.slauncher.ui.components.GlassIconPlaceholder
+import com.arbdevai.slauncher.ui.components.IconPlaceholder
 import com.arbdevai.slauncher.ui.theme.SlauncherFolder
 
 /**
@@ -110,11 +110,11 @@ fun FolderGridItem(
     }
 }
 
-/** Satu ikon kecil di mini-grid folder; slot kosong memakai plate solid yang sama. */
+/** Satu ikon kecil di mini-grid folder; slot kosong memakai kotak polos netral yang sama. */
 @Composable
 private fun FolderMiniIcon(app: AppInfo?) {
     if (app == null) {
-        GlassIconPlaceholder(size = 22.dp)
+        IconPlaceholder(size = 22.dp)
     } else {
         AppIcon(
             packageName = app.packageName,
