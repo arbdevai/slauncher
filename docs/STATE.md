@@ -581,7 +581,7 @@ Keputusan user 2026-12-02 ~03:57 WIB: STOP patch berlapis, rewrite UI Slauncher 
 - **Dipertahankan:** menu long-press drawer (hoisted, satu menu per layar) + folder dari drawer (`AddToFolderDialog`) + hide/unhide, animasi drawer vertikal di `SlauncherNav` (buka `slideInVertically { height -> height }`, tutup `slideOutVertically { height -> height }` — diverifikasi, tidak disentuh), skeleton loading, `DrawerViewModel`/`SearchViewModel`/`FuzzySearch`. **Tidak disentuh:** Home, Settings, widget, updater, log, `versionCode`/`versionName` (tetap 10105/1.1.5), R8 tetap mati.
 - **Verifikasi:** `verify_kotlin_syntax.py` 0 hard error (61 file Kotlin, 10 XML).
 - **Commit / CI:** commit 33cd0f26, CI hijau run 46751400084 (semua step hijau; step "Generate professional zero-emoji release notes" + "Publish tagged release" skipped — bukan commit Release).
-- **Commit docs:** (diisi setelah push docs ini) (STATE.md Bagian 4/6 + status), CI hijau run (diisi setelah push docs ini).
+- **Commit docs:** d8480ab3 (STATE.md Bagian 4/6 + status), CI hijau run 46752496043.
 
 ## v1.1.5 — Bagian 1/2 Drawer force close (hotfix, SELESAI)
 
