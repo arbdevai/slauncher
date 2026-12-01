@@ -11,10 +11,12 @@ import android.content.pm.LauncherApps.ShortcutQuery
 import android.net.Uri
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.model.ShortcutInfo
 import com.arbdevai.slauncher.data.search.FuzzySearch
+import com.arbdevai.slauncher.feature.diagnostics.AppLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.Collator
 import javax.inject.Inject
@@ -58,6 +60,26 @@ class LauncherAppsRepository @Inject constructor(
      * atau hapus aplikasi tidak pernah terlewat oleh flag ini.
      */
     private val initialLoadCompleted = AtomicBoolean(false)
+
+    /**
+     * Penjaga pemuatan bersamaan (hotfix v1.1.2): `initialLoadCompleted`
+     * di atas baru true di AKHIR [loadApps], jadi [refresh] dari
+     * HomeViewModel yang datang selagi pemuatan init masih berjalan
+     * dulu ikut memulai pemindaian penuh KEDUA secara konkuren —
+     * dua kali getActivityList + dua kali N getPackageInfo di cold
+     * start. Flag ini menandai pemuatan yang SEDANG berjalan:
+     * pemanggil kedua dilewati, bukan ditumpuk.
+     */
+    private val loadInProgress = AtomicBoolean(false)
+
+    /**
+     * True bila ada permintaan [loadApps] yang dilewati karena
+     * pemuatan sedang berjalan. Pemuatan yang berjalan mengulang
+     * sekali di akhir bila flag ini menyala, supaya perubahan paket
+     * (instal/hapus) yang terjadi selagi pemuatan berjalan tidak
+     * hilang — permintaan digabung, bukan dibuang.
+     */
+    private val reloadRequested = AtomicBoolean(false)
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -149,35 +171,87 @@ class LauncherAppsRepository @Inject constructor(
     }
 
     private fun loadApps() {
-        val activities = runCatching {
-            launcherApps?.getActivityList(null, Process.myUserHandle()).orEmpty()
-        }.getOrElse { return }
-        val ownPackage = context.packageName
-        val loaded = activities
-            .filter { it.applicationInfo.packageName != SELF_PACKAGE }
-            .filter { it.applicationInfo.packageName != ownPackage }
-            .mapNotNull { activity ->
-                runCatching {
-                    val applicationInfo = activity.applicationInfo
-                    val flags = applicationInfo.flags
-                    val isSystem = (flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
-                        (flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-                    AppInfo(
-                        packageName = applicationInfo.packageName,
-                        label = activity.label?.toString()
-                            ?: applicationInfo.packageName,
-                        componentName = activity.componentName,
-                        versionCode = readVersionCode(applicationInfo.packageName),
-                        isSystemApp = isSystem,
-                        user = Process.myUserHandle()
-                    )
-                }.getOrNull()
+        // Pemuatan sudah berjalan (init vs refresh HomeViewModel vs
+        // receiver paket): lewati, jangan tumpuk pemindaian penuh
+        // kedua; pemuatan yang berjalan mengulang sekali di akhir
+        // bila ada permintaan reload (lihat finally di bawah).
+        if (!loadInProgress.compareAndSet(false, true)) {
+            reloadRequested.set(true)
+            AppLogger.log("performa", "loadApps dilewati: pemuatan sedang berjalan")
+            return
+        }
+        val startMs = SystemClock.uptimeMillis()
+        try {
+            val activities = runCatching {
+                launcherApps?.getActivityList(null, Process.myUserHandle()).orEmpty()
+            }.getOrElse { return }
+            val ownPackage = context.packageName
+            // versionCode dibaca SEKALI untuk semua paket terpasang
+            // (satu IPC getInstalledPackages), bukan satu
+            // getPackageInfo per aplikasi: N IPC -> 1 IPC di jalur
+            // cold start. Paket yang tak ada di peta (seharusnya
+            // tidak ada — visibilitasnya sama dengan getActivityList)
+            // jatuh ke getPackageInfo per aplikasi sebagai cadangan.
+            val versionCodes = loadVersionCodes()
+            val loaded = activities
+                .filter { it.applicationInfo.packageName != SELF_PACKAGE }
+                .filter { it.applicationInfo.packageName != ownPackage }
+                .mapNotNull { activity ->
+                    runCatching {
+                        val applicationInfo = activity.applicationInfo
+                        val flags = applicationInfo.flags
+                        val isSystem = (flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
+                            (flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                        AppInfo(
+                            packageName = applicationInfo.packageName,
+                            label = activity.label?.toString()
+                                ?: applicationInfo.packageName,
+                            componentName = activity.componentName,
+                            versionCode = versionCodes[applicationInfo.packageName]
+                                ?: readVersionCode(applicationInfo.packageName),
+                            isSystemApp = isSystem,
+                            user = Process.myUserHandle()
+                        )
+                    }.getOrNull()
+                }
+                .sortedWith { first, second ->
+                    labelCollator.compare(first.label, second.label)
+                }
+            _apps.value = loaded
+            initialLoadCompleted.set(true)
+            AppLogger.log(
+                "performa",
+                "loadApps: ${loaded.size} aplikasi dalam " +
+                    "${SystemClock.uptimeMillis() - startMs} ms " +
+                    "(versionCode batch: ${versionCodes.size} paket)"
+            )
+        } finally {
+            loadInProgress.set(false)
+            if (reloadRequested.compareAndSet(true, false)) {
+                scope.launch { loadApps() }
             }
-            .sortedWith { first, second ->
-                labelCollator.compare(first.label, second.label)
+        }
+    }
+
+    /**
+     * Satu panggilan getInstalledPackages untuk seluruh paket
+     * terpasang -> peta packageName ke longVersionCode. Satu IPC
+     * pengganti N panggilan getPackageInfo di [loadApps]. Peta kosong
+     * bila panggilan gagal — pemanggil jatuh ke [readVersionCode]
+     * per aplikasi seperti sebelumnya.
+     */
+    private fun loadVersionCodes(): Map<String, Long> {
+        return runCatching {
+            val packages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getInstalledPackages(
+                    PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getInstalledPackages(0)
             }
-        _apps.value = loaded
-        initialLoadCompleted.set(true)
+            packages.associate { it.packageName to it.longVersionCode }
+        }.getOrElse { emptyMap() }
     }
 
     private fun readVersionCode(packageName: String): Long {

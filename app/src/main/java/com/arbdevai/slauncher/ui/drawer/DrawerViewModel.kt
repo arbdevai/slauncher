@@ -1,6 +1,7 @@
 package com.arbdevai.slauncher.ui.drawer
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.arbdevai.slauncher.data.model.AppInfo
@@ -8,7 +9,9 @@ import com.arbdevai.slauncher.data.repository.AppRepository
 import com.arbdevai.slauncher.data.repository.FolderWithApps
 import com.arbdevai.slauncher.data.repository.LauncherDataRepository
 import com.arbdevai.slauncher.data.settings.SettingsRepository
+import com.arbdevai.slauncher.feature.diagnostics.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,6 +38,12 @@ class DrawerViewModel @Inject constructor(
 
     private val _query = MutableStateFlow("")
     private val _loading = MutableStateFlow(true)
+
+    /** Uptime saat ViewModel dibuat (= saat drawer mulai dibuka). */
+    private val drawerOpenedUptimeMs = SystemClock.uptimeMillis()
+
+    /** Sekali saja: pencatatan waktu drawer pertama tampil (lihat collect di bawah). */
+    private val drawerShownLogged = AtomicBoolean(false)
 
     private val _uiState = MutableStateFlow(DrawerUiState())
     val uiState: StateFlow<DrawerUiState> = _uiState.asStateFlow()
@@ -83,6 +92,23 @@ class DrawerViewModel @Inject constructor(
                 )
             }.collect { state ->
                 _uiState.value = state
+                // Pengukuran buka drawer (hotfix v1.1.2): sekali saja,
+                // saat drawer pertama kali punya daftar aplikasi —
+                // angka tampil di layar Diagnostik (sumber "performa").
+                // Yang diukur di sini: data siap tampil. Pemuatan ikon
+                // tiap sel grid terjadi sesudahnya di komposisi
+                // (AppIcon, milik worker ikon) dan tidak tercakup
+                // angka ini.
+                if (state.apps.isNotEmpty() &&
+                    drawerShownLogged.compareAndSet(false, true)
+                ) {
+                    AppLogger.log(
+                        "performa",
+                        "drawer: ${state.apps.size} aplikasi tampil " +
+                            "${SystemClock.uptimeMillis() - drawerOpenedUptimeMs} ms " +
+                            "setelah drawer dibuka"
+                    )
+                }
             }
         }
     }

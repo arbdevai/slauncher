@@ -1,6 +1,8 @@
 package com.arbdevai.slauncher.ui.home
 
 import android.content.Context
+import android.os.Process
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.arbdevai.slauncher.core.device.ScreenLockManager
@@ -12,7 +14,9 @@ import com.arbdevai.slauncher.data.repository.AppRepository
 import com.arbdevai.slauncher.data.repository.FolderWithApps
 import com.arbdevai.slauncher.data.repository.LauncherDataRepository
 import com.arbdevai.slauncher.data.settings.SettingsRepository
+import com.arbdevai.slauncher.feature.diagnostics.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +58,9 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private val _refreshDone = MutableStateFlow(false)
+
+    /** Sekali saja: pencatatan waktu Home pertama tampil (lihat collect di bawah). */
+    private val homeShownLogged = AtomicBoolean(false)
 
     init {
         viewModelScope.launch {
@@ -102,6 +109,20 @@ class HomeViewModel @Inject constructor(
                 )
             }.collect { state ->
                 _uiState.value = state
+                // Pengukuran cold start (hotfix v1.1.2): sekali saja,
+                // saat Home pertama kali punya daftar aplikasi —
+                // angka tampil di layar Diagnostik (sumber "performa").
+                if (!state.loading && state.allApps.isNotEmpty() &&
+                    homeShownLogged.compareAndSet(false, true)
+                ) {
+                    val elapsedMs = SystemClock.uptimeMillis() -
+                        Process.getStartUptimeMillis()
+                    AppLogger.log(
+                        "performa",
+                        "home: ${state.allApps.size} aplikasi, " +
+                            "grid tampil ${elapsedMs} ms sejak proses mulai"
+                    )
+                }
             }
         }
         // Terapkan icon pack tersimpan ke IconEngine saat aplikasi mulai:

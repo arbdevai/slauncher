@@ -12,6 +12,7 @@ import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
 import androidx.core.graphics.drawable.toBitmap
@@ -20,6 +21,7 @@ import com.arbdevai.slauncher.data.settings.WALLPAPER_BUILTIN_GRAPHITE
 import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_BUILTIN
 import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_CUSTOM
 import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_SYSTEM
+import com.arbdevai.slauncher.feature.diagnostics.AppLogger
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -163,6 +165,7 @@ class WallpaperRepository @Inject constructor(
     }
 
     private suspend fun reload(source: String, builtinId: String) {
+        val loadStartMs = SystemClock.uptimeMillis()
         val generation = loadGeneration.incrementAndGet()
         val bitmap = when (source) {
             WALLPAPER_SOURCE_BUILTIN -> loadBuiltinWallpaper(builtinId)
@@ -186,6 +189,11 @@ class WallpaperRepository @Inject constructor(
         )
         Log.d(TAG, "wallpaper aktif: source=$source luminance=$luminance " +
             "bitmap=${bitmap?.width}x${bitmap?.height}")
+        AppLogger.log(
+            "performa",
+            "wallpaper: source=$source ${bitmap?.width}x${bitmap?.height} " +
+                "dalam ${SystemClock.uptimeMillis() - loadStartMs} ms"
+        )
     }
 
     /**
@@ -252,13 +260,20 @@ class WallpaperRepository @Inject constructor(
         return fileBitmap
     }
 
-    /** Wallpaper bawaan: gradien vertikal netral seukuran layar. */
+    /**
+     * Wallpaper bawaan: gradien vertikal netral seukuran layar.
+     * Gradiennya murni vertikal (tiap kolom piksel identik), jadi
+     * bitmap selebar 1 px yang direntangkan Image (ContentScale.Crop)
+     * menghasilkan gambar yang SAMA PERSIS dengan bitmap selebar
+     * layar — hemat ~16 MB heap di Pixel 9 Pro XL (1344x2992
+     * ARGB_8888) dan ~4,6 MB di Redmi 9C (720x1600) per load.
+     */
     private fun loadBuiltinWallpaper(id: String): Bitmap? {
-        val (width, height) = screenSizePx()
+        val (_, height) = screenSizePx()
         val wallpaper = BUILTIN_WALLPAPERS.firstOrNull { it.id == id }
             ?: BUILTIN_WALLPAPERS.first { it.id == WALLPAPER_BUILTIN_GRAPHITE }
         return runCatching {
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val bitmap = Bitmap.createBitmap(1, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             val paint = Paint().apply {
                 shader = LinearGradient(
@@ -268,7 +283,7 @@ class WallpaperRepository @Inject constructor(
                     Shader.TileMode.CLAMP
                 )
             }
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+            canvas.drawRect(0f, 0f, 1f, height.toFloat(), paint)
             bitmap
         }.getOrElse { e ->
             Log.d(TAG, "wallpaper bawaan $id gagal digenerate: ${e.message}")
@@ -340,14 +355,26 @@ class WallpaperRepository @Inject constructor(
          * karena yang diukur adalah seberapa terang wallpaper
          * terlihat di layar, dan ambang 0.5 jadi sama dengan abu-abu
          * tengah yang terlihat.
+         *
+         * Sampel diambil langsung ber-stride dari bitmap asli (titik
+         * tengah tiap sel grid 32x32), BUKAN lewat createScaledBitmap:
+         * penskalaan bilinear membaca + memfilter seluruh piksel
+         * sumber (~4 juta di Pixel 9 Pro XL) hanya untuk rata-rata
+         * 1024 sampel, plus satu alokasi bitmap perantara per load.
          */
         fun calculateLuminance(bitmap: Bitmap): Float {
-            val sample = Bitmap.createScaledBitmap(bitmap, 32, 32, true)
+            val width = bitmap.width
+            val height = bitmap.height
+            if (width <= 0 || height <= 0) return 0f
             var sum = 0.0
             var count = 0
-            for (y in 0 until sample.height) {
-                for (x in 0 until sample.width) {
-                    val pixel = sample.getPixel(x, y)
+            for (sy in 0 until LUMINANCE_SAMPLE_SIZE) {
+                val y = (((sy + 0.5f) * height / LUMINANCE_SAMPLE_SIZE).toInt())
+                    .coerceIn(0, height - 1)
+                for (sx in 0 until LUMINANCE_SAMPLE_SIZE) {
+                    val x = (((sx + 0.5f) * width / LUMINANCE_SAMPLE_SIZE).toInt())
+                        .coerceIn(0, width - 1)
+                    val pixel = bitmap.getPixel(x, y)
                     val r = Color.red(pixel) / 255.0
                     val g = Color.green(pixel) / 255.0
                     val b = Color.blue(pixel) / 255.0
@@ -357,6 +384,9 @@ class WallpaperRepository @Inject constructor(
             }
             return if (count == 0) 0f else (sum / count).toFloat()
         }
+
+        /** Jumlah sampel per sisi grid pada [calculateLuminance]. */
+        private const val LUMINANCE_SAMPLE_SIZE = 32
 
         /** Integer tertinggi yang merupakan pangkat dua <= nilai (untuk inSampleSize). */
         private fun highestOneBit(value: Int): Int {
