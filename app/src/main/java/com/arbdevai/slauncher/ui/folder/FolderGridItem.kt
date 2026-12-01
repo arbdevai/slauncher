@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,7 +60,7 @@ fun FolderGridItem(
                     onLongClick()
                 }
             )
-            .padding(vertical = 4.dp),
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         GlassFolder(modifier = Modifier.size(56.dp)) {
@@ -91,16 +92,19 @@ fun FolderGridItem(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = folder.name,
             // Sama seperti label aplikasi (v1.1.2 Bagian 2/4): nama
             // folder boleh 2 baris, rata tengah, ellipsis bila tetap
-            // tidak muat.
+            // tidak muat. v1.1.3 Bagian 5/5: 12sp → 13sp Medium,
+            // lineHeight 16sp — selaras label aplikasi.
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            lineHeight = 16.sp,
             color = MaterialTheme.colorScheme.onSurface
         )
     }

@@ -7,6 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 
 /**
  * Palet Slauncher v1.1.3 (Bagian 1/5): house style arbdevai — OLED
@@ -71,8 +72,17 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = VoltLime,
-    onPrimary = Color(0xFF000000),
+    // v1.1.3 Bagian 5/5 (keputusan koordinator — menutup batasan
+    // Bagian 1/5): primary tema terang BUKAN lagi lime #C6F135
+    // (kontras ~1,6:1 di atas putih, judul grup Settings + teks
+    // TextButton tidak terbaca), melainkan lime gelap #5C7000
+    // (DarkLime, kontras ~5,5:1). Tombol berisi TIDAK ikut berubah:
+    // satu-satunya filled Button ("Tambah widget") memakai warna
+    // eksplisit VoltLime + teks hitam di WidgetArea, jadi tetap lime.
+    primary = DarkLime,
+    // Putih di atas DarkLime (~5,5:1) — lebih terbaca daripada hitam
+    // (~3,8:1) untuk konten di atas primary (mis. thumb Switch).
+    onPrimary = Color(0xFFFFFFFF),
     primaryContainer = LightLimeTint,
     onPrimaryContainer = DeepLime,
     secondary = DarkLime,
@@ -104,17 +114,30 @@ private val LightColorScheme = lightColorScheme(
 )
 
 /**
+ * Tipografi Slauncher (v1.1.3 Bagian 5/5): baseline M3 dengan bobot
+ * judul yang lebih berani supaya hierarki terbaca — headline + judul
+ * besar tebal, judul menengah/kecil + label tombol semi-tebal. Isi
+ * (body) tidak diubah: teks panjang tetap ringan dibaca.
+ */
+private val SlauncherTypography = with(Typography()) {
+    copy(
+        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold),
+        titleLarge = titleLarge.copy(fontWeight = FontWeight.Bold),
+        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        titleSmall = titleSmall.copy(fontWeight = FontWeight.SemiBold),
+        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    )
+}
+
+/**
  * Tema aplikasi. [themeMode] berasal dari pengaturan tersimpan:
  * "dark", "light", atau "system" (mengikuti sistem).
  *
- * CATATAN KETERBACAAN TEMA TERANG (v1.1.3 Bagian 1/5): primary tema
- * terang sengaja tetap lime #C6F135 sesuai arahan eksplisit — kontras
- * lime di atas putih hanya ~1,6:1, jadi teks primary (judul grup
- * Settings, teks TextButton) di tema terang kurang terbaca. Tombol
- * berisi (lime + teks hitam) dan aksen bentuk (RadioButton, Switch)
- * tetap terbaca baik. Bila user mengeluhkan tema terang, opsi yang
- * sudah disiapkan: pakai [DarkLime] sebagai primary tema terang
- * (kontras ~5,5:1) — lihat laporan Bagian 1/5.
+ * CATATAN KETERBACAAN TEMA TERANG (diperbaiki v1.1.3 Bagian 5/5):
+ * primary tema terang kini [DarkLime] #5C7000 (kontras ~5,5:1 di atas
+ * putih), bukan lagi VoltLime #C6F135 (~1,6:1) — judul grup Settings
+ * dan teks TextButton di tema terang kini terbaca. Tombol berisi
+ * tetap VoltLime + teks hitam (warna eksplisit di WidgetArea).
  */
 @Composable
 fun SlauncherTheme(
@@ -129,7 +152,7 @@ fun SlauncherTheme(
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography(),
+        typography = SlauncherTypography,
         content = content
     )
 }

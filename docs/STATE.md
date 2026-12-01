@@ -447,7 +447,7 @@ Arah desain DIKUNCI user 2026-12-01 17:35 WIB: palet DrxTool — OLED hitam + vo
 - `versionCode`/`versionName` tetap 10102/1.1.2; PRD tidak diubah di bagian ini (koordinator menulis bagian 11 di commit Release).
 
 ### Batasan yang diketahui — TEMA TERANG
-- Primary tema terang sengaja tetap lime #C6F135 sesuai arahan eksplisit — kontras lime di atas putih hanya ~1,6:1, jadi **teks primary di tema terang kurang terbaca**: judul grup Settings (titleMedium primary) dan teks TextButton (mis. "Pilih", "Periksa update") di atas kartu putih. Tombol berisi (lime + teks hitam) dan aksen bentuk (RadioButton, Switch) tetap terbaca baik. Opsi yang sudah disiapkan bila user mengeluh: pakai lime gelap #5C7000 sebagai primary tema terang (kontras ~5,5:1, sudah didefinisikan sebagai `DarkLime` di Theme.kt) — keputusan ada di user/koordinator, bukan diubah diam-diam di sini.
+- Primary tema terang sengaja tetap lime #C6F135 sesuai arahan eksplisit — kontras lime di atas putih hanya ~1,6:1, jadi **teks primary di tema terang kurang terbaca**: judul grup Settings (titleMedium primary) dan teks TextButton (mis. "Pilih", "Periksa update") di atas kartu putih. Tombol berisi (lime + teks hitam) dan aksen bentuk (RadioButton, Switch) tetap terbaca baik. Opsi yang sudah disiapkan bila user mengeluh: pakai lime gelap #5C7000 sebagai primary tema terang (kontras ~5,5:1, sudah didefinisikan sebagai `DarkLime` di Theme.kt) — keputusan ada di user/koordinator, bukan diubah diam-diam di sini. **DISELESAIKAN di Bagian 5/5 atas keputusan koordinator: primary terang kini `DarkLime` #5C7000, tombol berisi tetap VoltLime eksplisit — lihat "v1.1.3 — Bagian 5/5".**
 
 ### Smoke test Bagian 1/5 (jalankan di kedua HP setelah instal build ini)
 - [ ] Pixel 9 Pro XL (refraksi): dock/search/sheet/folder punya rona lime tipis di tepi + highlight lime; teks di atas kaca tetap terbaca.
@@ -597,6 +597,59 @@ Menjawab keluhan user 2026-12-01 17:26 WIB: "Saat buka menu semua aplikasi delay
 - [ ] Ganti icon pack di Settings — ikon berubah ke pack baru; kembali ke bawaan sistem — normal kembali (invalidasi saat ganti pack tetap bekerja).
 - [ ] Instal satu aplikasi baru — muncul di drawer (pemuatan ulang receiver tetap jalan); hapus satu aplikasi — hilang dari drawer.
 - [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget, Settings, search — semua seperti v1.1.2, hanya drawer yang lebih cepat.
+
+## v1.1.3 — Bagian 5/5 UI/UX fresh (SELESAI)
+
+Menjawab keluhan user 2026-12-01 17:26 WIB: "UI/UX kuno banget gak fresh." Referensi visual: `1000003132_5_2zex.png` (Home) + `1000003133_6_3f2y.png` (drawer) v1.1.2.
+
+### Diagnosis — apa yang membuat Home/drawer terasa kuno (bukti screenshot + kode)
+- **Tipografi tanpa bobot.** Semua judul memakai baseline M3 apa adanya (`Typography()` default): judul drawer "Semua aplikasi" titleLarge 22sp/400 — sama tebalnya dengan isi, jadi tidak ada yang terasa seperti judul. Label ikon 12sp/400 tanpa bobot terasa seperti catatan kaki. Tidak ada satu pun teks tebal di Home/drawer.
+- **Spacing rapat dan tidak konsisten.** Margin samping 16dp di mana-mana, antar-ikon 8dp, padding vertikal 8dp — grid terlihat seperti daftar padat, bukan launcher modern yang memberi napas antar elemen. Jarak judul drawer ke bilah pencarian (8dp) sama rapatnya dengan jarak antar baris grid.
+- **Radius tidak selaras.** Tombol "Tambah widget" pill penuh (radius 50% bawaan M3), sementara token kaca memakai 20/24dp — dua bahasa bentuk dalam satu layar.
+- **Hierarki Home datar.** Widget, grid favorit, dan dock menempel berurutan tanpa penanda seksi: tidak ada yang membedakan "ini widget", "ini favorit", "ini dock". Empty state Home satu paragraf panjang yang terlihat seperti teks tempelan.
+- **Empty state seadanya.** Drawer kosong / search tanpa hasil hanya satu baris teks polos di tengah layar; Search tanpa hasil bahkan menampilkan layar kosong TANPA teks sama sekali (LazyColumn kosong).
+- **Lime tidak punya momen.** Setelah Bagian 1/5, lime hanya ada di ikon dock + ikon search saat fokus — tidak ada aksen yang menandai judul aktif atau seksi, jadi identitas OLED + lime tidak terbaca di struktur layar.
+- **Kontras tema terang (ditunda Bagian 1, diputuskan koordinator di sini).** Primary terang lime #C6F135 di atas putih ~1,6:1 — judul grup Settings + teks TextButton kurang terbaca (lihat perbaikan di bawah).
+
+### Perbaikan — hanya presentasi, nol perubahan fungsi/perilaku
+- **Tipografi berani + konsisten (`ui/theme/Theme.kt`, `SlauncherTypography` baru).** headlineSmall + titleLarge = Bold; titleMedium + titleSmall + labelLarge = SemiBold; body tidak diubah. Mengalir otomatis ke semua layar: judul drawer, judul grup Settings, judul sheet/dialog, label tombol. Judul drawer naik titleLarge → headlineSmall (24sp Bold).
+- **Spacing + padding lebih lega dan konsisten (20/12, bukan 16/8).** Margin samping Home/drawer/search/sheet 16→20dp; antar-ikon grid 8→12dp; padding vertikal konten 8→12dp; jarak ikon-label 4→6dp. Satu skala di semua layar (grid Home, drawer, skeleton, FolderSheet, SearchRow).
+- **Radius selaras token kaca (20/24).** Tombol "Tambah widget": pill penuh → RoundedCornerShape 20dp (sama dengan bilah pencarian); tinggi 40→52dp supaya terasa sebagai CTA utama Home.
+- **Hierarki Home jelas.** Seksi "Favorit": label labelLarge SemiBold onSurfaceVariant + titik lime 8dp di depannya, di atas grid. Widget di atas, Favorit di tengah, dock di bawah — tiga zona kini punya penanda.
+- **Aksen lime tegas tapi hemat — tepat dua momen per layar.** Drawer: bar lime 40x4dp di bawah judul. Home: titik lime 8dp di samping label "Favorit". Tidak ada lime tambahan di grid, label, atau sheet (sheet hanya mewarisi judul tebal + hitungan bodySmall).
+- **Label grid 12sp → 13sp Medium, lineHeight 16sp** (`AppGridItem`, `FolderGridItem`) — terbaca tanpa terlihat seperti catatan kaki; konsisten di Home, drawer, dan sheet folder.
+- **Empty state berjenjang (ikon 40dp + judul titleMedium + hint bodySmall).** Home: ikon StarBorder + "Belum ada favorit" + petunjuk long-press. Drawer: ikon Search + "Tidak ada aplikasi" / "Tidak ditemukan" + kata kunci yang dicari. Search: petunjuk awal "Cari aplikasi" berikon (sebelumnya satu baris menempel di bawah bilah) + empty state BARU untuk query tanpa hasil (sebelumnya layar kosong tanpa penjelasan).
+- **Search: label hasil SemiBold, package name turun ke bodySmall** — hierarki label vs package terbaca; baris hasil padding 16/10 → 20/12dp.
+- **FolderSheet: padding 16→20dp, hitungan "N aplikasi" bodyLarge → bodySmall** (info sekunder, bukan sejajar judul), grid isi 8→12dp.
+- **Primary tema terang (menutup batasan Bagian 1/5): VoltLime #C6F135 → DarkLime #5C7000** (`LightColorScheme.primary`), onPrimary hitam → putih (putih di atas DarkLime ~5,5:1 vs hitam ~3,8:1). Dampak: judul grup Settings + semua teks TextButton di tema terang kini terbaca. Tombol berisi TIDAK ikut berubah: satu-satunya filled Button ("Tambah widget") memakai warna eksplisit VoltLime + teks hitam di `WidgetArea` (di tema gelap tampilannya identik dengan sebelumnya karena primary gelap memang VoltLime). RadioButton/Switch terpilih di tema terang kini DarkLime (tetap terbaca di atas putih).
+- **TIDAK disentuh:** `core/icons/*`, `ui/theme/Glass.kt` (tidak ada nilai kaca yang bertabrakan), logika drawer/loadApps, `ui/settings/SettingsScreen.kt` (membaik otomatis lewat tipografi + primary baru), navigasi/gesture/favorit/folder/widget/search/updater/log, versionCode/versionName (10102/1.1.2), PRD.
+
+### File kunci Bagian 5/5
+- `ui/theme/Theme.kt` (SlauncherTypography + primary terang DarkLime + onPrimary putih)
+- `ui/home/HomeScreen.kt` (header "Favorit" + titik lime, empty state berikon, spacing 20/12, padding dock)
+- `ui/drawer/DrawerScreen.kt` (judul headlineSmall + bar lime, empty state berikon, spacing 20/12)
+- `ui/search/SearchScreen.kt` (empty state awal + tanpa-hasil, label SemiBold, padding 20/12)
+- `ui/components/AppGridItem.kt` + `ui/folder/FolderGridItem.kt` (label 13sp Medium)
+- `ui/folder/FolderSheet.kt` (padding 20, hitungan bodySmall, grid 12dp)
+- `feature/widgets/WidgetArea.kt` (tombol lime eksplisit, radius 20, tinggi 52dp)
+- `docs/STATE.md` (bagian ini)
+
+### Batasan yang diketahui (jujur)
+- Semua perubahan di atas BELUM dicek visual di HP: judul tebal + spacing 20/12dp di layar kecil Redmi 9C bisa terasa lebih lega dari yang dimaksud (grid 5 kolom tetap 5 kolom, tapi baris lebih tinggi karena label 13sp/2 baris); bar lime drawer + titik lime Home adalah selera visual yang baru bisa diputuskan dari screenshot.
+- Tipografi global (SlauncherTypography) juga menebalkan judul di layar yang bukan scope bagian ini (Settings, Diagnostik, dialog) — disengaja (konsistensi), tapi bila satu layar terasa terlalu tebal, itu perlu penyesuaian terpisah, bukan revert global.
+- OnPrimary terang kini putih: komponen yang duduk di atas primary terang (thumb Switch terpilih, checkmark) kini putih — lebih terbaca, tapi tampilannya berubah dari sebelumnya (hitam).
+
+### Smoke test Bagian 5/5 (jalankan di kedua HP setelah instal build ini)
+- [ ] Home (Pixel + Redmi 9C): seksi "Favorit" tampil dengan titik lime + label; widget, grid favorit, dan dock terasa sebagai tiga zona berbeda; tidak ada fungsi yang berubah (tap/long-press/gesture sama).
+- [ ] Home kosong: hapus semua favorit — empty state tampil dengan ikon bintang + judul "Belum ada favorit" + petunjuk, bukan satu paragraf panjang.
+- [ ] Drawer: judul "Semua aplikasi" tebal + bar lime 40x4dp di bawahnya; grid lebih lega (jarak antar ikon terasa); label 13sp terbaca, nama panjang tetap maksimal 2 baris + ellipsis.
+- [ ] Drawer kosong: cari aplikasi yang tidak ada — empty state berikon "Tidak ditemukan" + kata kunci; hapus query — "Tidak ada aplikasi" bila memang kosong.
+- [ ] Search: petunjuk awal berikon di tengah layar; ketik query tanpa hasil — empty state "Tidak ditemukan" (bukan layar kosong); hasil tampil dengan label tebal + package name kecil.
+- [ ] Tombol "Tambah widget": pill lime 52dp radius 20 (bukan pill penuh), teks hitam; tap tetap membuka dialog pilih widget.
+- [ ] Tema terang (Settings > Tema > Terang): judul 4 grup Settings kini lime GELAP dan terbaca di atas putih; teks TextButton ("Pilih", "Periksa update", "Buka log") terbaca; tombol "Tambah widget" TETAP lime terang + teks hitam; RadioButton/Switch terpilih lime gelap.
+- [ ] Tema gelap: tidak ada yang berubah warna — hanya tipografi/spacing; judul grup Settings tetap lime terang.
+- [ ] Folder: buka sheet folder — judul tebal, hitungan kecil, grid isi lebih lega; tambah/hapus/ganti nama folder tetap bekerja.
+- [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget, search, drawer (kecepatan Bagian 4/5 tetap) — semua seperti sebelum bagian ini, hanya presentasi yang berubah.
 
 ## Hotfix v1.1.2 (2026-12-01, mode otonom)
 

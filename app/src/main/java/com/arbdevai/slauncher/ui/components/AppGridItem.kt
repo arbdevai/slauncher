@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,7 +53,7 @@ fun AppGridItem(
                     onLongClick()
                 }
             )
-            .padding(vertical = 4.dp),
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AppIcon(
@@ -63,7 +64,7 @@ fun AppGridItem(
             contentDescription = app.label
         )
         if (showLabel) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = app.label,
                 // Label boleh 2 baris (v1.1.2 Bagian 2/4): sebelumnya
@@ -79,8 +80,13 @@ fun AppGridItem(
                 // di wallpaper terang tanpa mengubah layout/warna.
                 // (Glass.kt milik worker lain, jadi bayangan
                 // didefinisikan di file ini.)
+                // v1.1.3 Bagian 5/5: 12sp → 13sp Medium, lineHeight
+                // 16sp — label terbaca tanpa terlihat seperti
+                // catatan kaki; konsisten dengan nama folder.
                 style = TextStyle(
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 16.sp,
                     shadow = AppLabelShadow
                 ),
                 color = MaterialTheme.colorScheme.onSurface

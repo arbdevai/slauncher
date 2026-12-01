@@ -87,7 +87,7 @@ fun FolderSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(20.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -114,9 +114,12 @@ fun FolderSheet(
                 }
                 Text(
                     text = "${memberApps.size} aplikasi",
+                    // v1.1.3 Bagian 5/5: hitungan jadi bodySmall —
+                    // info sekunder, bukan sejajar judul folder.
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 if (memberApps.isEmpty()) {
                     Text(
                         text = "Folder kosong. Tambah aplikasi dari tombol di bawah.",
@@ -128,8 +131,8 @@ fun FolderSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 360.dp),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
                     ) {
                         items(
                             memberApps,
@@ -159,7 +162,7 @@ fun FolderSheet(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 TextButton(onClick = { showAdd = true }) {
                     Text("Tambah aplikasi")
                 }

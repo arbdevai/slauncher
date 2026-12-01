@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -33,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -119,8 +122,20 @@ fun WidgetArea(modifier: Modifier = Modifier) {
                         showMessage("Tidak dapat membuka penambah widget")
                     }
                 },
+                // v1.1.3 Bagian 5/5: satu-satunya filled Button di
+                // aplikasi — warna eksplisit VoltLime + teks hitam
+                // supaya tetap lime walau primary tema terang kini
+                // DarkLime (lihat Theme.kt); radius 20dp selaras
+                // token kaca bilah pencarian; tinggi 52dp supaya
+                // terasa sebagai CTA utama Home, bukan pill kecil.
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFC6F135),
+                    contentColor = Color(0xFF000000)
+                ),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(52.dp)
                     .padding(top = 8.dp)
             ) {
                 Icon(

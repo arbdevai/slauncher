@@ -1,6 +1,7 @@
 package com.arbdevai.slauncher.ui.home
 
 import android.os.SystemClock
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +20,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -233,7 +236,7 @@ fun HomeScreen(
             WidgetArea(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
             )
 
             if (uiState.loading) {
@@ -241,39 +244,92 @@ fun HomeScreen(
             } else if (uiState.gridItems.isEmpty()) {
                 // Belum ada favorit dan belum ada folder: Home sengaja
                 // tidak menampilkan semua aplikasi (itu tugas drawer).
+                // v1.1.3 Bagian 5/5: empty state berjenjang — ikon +
+                // judul tebal + petunjuk, bukan satu paragraf panjang
+                // yang terlihat seperti teks tempelan.
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Belum ada favorit. Tekan lama aplikasi di " +
-                            "drawer untuk menambah favorit.",
-                        // Teks duduk langsung di atas wallpaper:
-                        // bayangan lokal menjamin kontras di wallpaper
-                        // terang (Glass.kt milik worker lain, jadi
-                        // bayangan didefinisikan di file ini).
-                        style = TextStyle(shadow = HomeTextShadow),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(horizontal = 32.dp)
-                    )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.StarBorder,
+                            contentDescription = null,
+                            modifier = Modifier.size(40.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Belum ada favorit",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                shadow = HomeTextShadow
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Tekan lama aplikasi di drawer " +
+                                "untuk menambah favorit.",
+                            style = TextStyle(shadow = HomeTextShadow),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                    }
                 }
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(uiState.gridColumns),
-                    state = gridState,
+                // v1.1.3 Bagian 5/5: hierarki Home ditegaskan —
+                // area widget di atas, lalu seksi "Favorit" (judul
+                // kecil + titik lime), lalu dock. Sebelumnya grid
+                // favorit menempel langsung di bawah widget tanpa
+                // penanda seksi apa pun.
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .nestedScroll(nestedScrollConnection),
-                    contentPadding = PaddingValues(
-                        horizontal = 16.dp,
-                        vertical = 8.dp
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = 12.dp,
+                            bottom = 4.dp
+                        )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = CircleShape
+                                )
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Favorit",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(uiState.gridColumns),
+                        state = gridState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .nestedScroll(nestedScrollConnection),
+                        contentPadding = PaddingValues(
+                            horizontal = 20.dp,
+                            vertical = 12.dp
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                     items(
                         uiState.gridItems,
                         key = { item ->
@@ -310,6 +366,7 @@ fun HomeScreen(
                         }
                     }
                 }
+                }
             }
 
             // height(IntrinsicSize.Min): memaksa dock setinggi
@@ -328,7 +385,7 @@ fun HomeScreen(
                 onOpenDrawer = onOpenDrawer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
                     .height(IntrinsicSize.Min)
             )
             }
@@ -420,7 +477,7 @@ private fun DockBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             for (app in dockApps) {
@@ -460,11 +517,11 @@ private fun HomeSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth(),
         contentPadding = PaddingValues(
-            horizontal = 16.dp,
-            vertical = 8.dp
+            horizontal = 20.dp,
+            vertical = 12.dp
         ),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(12) {
             Column(

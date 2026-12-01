@@ -1,5 +1,6 @@
 package com.arbdevai.slauncher.ui.drawer
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -85,13 +87,31 @@ fun DrawerScreen(
                 // luminance rata-rata saja tidak cukup: wallpaper
                 // yang rata-ratanya gelap bisa punya strip atas
                 // terang (langit) tempat judul ini berada.
+                // v1.1.3 Bagian 5/5: judul naik ke headlineSmall
+                // tebal (tipografi baru) + bar aksen lime 40x4dp di
+                // bawahnya — satu-satunya sentuhan lime di drawer,
+                // penanda seksi yang tegas tanpa mewarnai grid.
                 Text(
                     text = "Semua aplikasi",
-                    style = MaterialTheme.typography.titleLarge.copy(
+                    style = MaterialTheme.typography.headlineSmall.copy(
                         shadow = DrawerTitleShadow
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = 16.dp,
+                        bottom = 4.dp
+                    )
+                )
+                Box(
+                    modifier = Modifier
+                        .padding(start = 20.dp, bottom = 12.dp)
+                        .size(width = 40.dp, height = 4.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(2.dp)
+                        )
                 )
                 // height(IntrinsicSize.Min): memaksa bilah kaca
                 // setinggi kontennya. Workaround call-site untuk bug
@@ -105,7 +125,7 @@ fun DrawerScreen(
                 GlassSearchBar(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
                         .height(IntrinsicSize.Min)
                 ) {
                     Row(
@@ -168,15 +188,42 @@ fun DrawerScreen(
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = if (uiState.query.isBlank()) {
-                                "Tidak ada aplikasi"
-                            } else {
-                                "Tidak ditemukan untuk \"${uiState.query}\""
-                            },
-                            style = TextStyle(shadow = DrawerTitleShadow),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        // v1.1.3 Bagian 5/5: empty state berjenjang —
+                        // ikon + judul tebal + (bila ada query) kata
+                        // kunci yang dicari, bukan satu baris teks
+                        // polos di tengah layar kosong.
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(horizontal = 32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(40.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = if (uiState.query.isBlank()) {
+                                    "Tidak ada aplikasi"
+                                } else {
+                                    "Tidak ditemukan"
+                                },
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    shadow = DrawerTitleShadow
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (uiState.query.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Tidak ada hasil untuk " +
+                                        "\"${uiState.query}\"",
+                                    style = TextStyle(shadow = DrawerTitleShadow),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                     else -> LazyVerticalGrid(
                         columns = GridCells.Fixed(DRAWER_COLUMNS),
@@ -184,11 +231,11 @@ fun DrawerScreen(
                             .weight(1f)
                             .fillMaxWidth(),
                         contentPadding = PaddingValues(
-                            horizontal = 16.dp,
-                            vertical = 8.dp
+                            horizontal = 20.dp,
+                            vertical = 12.dp
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(
                             uiState.apps,
@@ -260,11 +307,11 @@ private fun DrawerSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
         columns = GridCells.Fixed(columns),
         modifier = modifier,
         contentPadding = PaddingValues(
-            horizontal = 16.dp,
-            vertical = 8.dp
+            horizontal = 20.dp,
+            vertical = 12.dp
         ),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(15) {
             Column(
