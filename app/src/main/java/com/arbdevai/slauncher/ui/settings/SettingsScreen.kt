@@ -39,7 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arbdevai.slauncher.feature.updater.UpdateState
+import com.arbdevai.slauncher.feature.updater.UpdateViewModel
 import java.time.LocalDate
+import java.util.Locale
 
 /**
  * Pengaturan launcher. Semua perubahan langsung tersimpan, tanpa tombol Simpan.
@@ -47,13 +50,15 @@ import java.time.LocalDate
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    updateViewModel: UpdateViewModel = hiltViewModel()
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
     val hiddenApps by viewModel.hiddenApps.collectAsStateWithLifecycle()
     val deviceAdminActive by viewModel.deviceAdminActive.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     var showIconPackDialog by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -316,6 +321,85 @@ fun SettingsScreen(
                 }
                 Spacer(modifier = Modifier.height(16.dp))
             }
+
+            item {
+                SettingSectionTitle("Pembaruan")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Versi saat ini",
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = updateViewModel.currentVersion,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(
+                        onClick = { updateViewModel.checkForUpdates() },
+                        enabled = updateState !is UpdateState.Checking &&
+                            updateState !is UpdateState.Downloading
+                    ) {
+                        Text("Periksa update")
+                    }
+                }
+                val updateStatusText = when (val state = updateState) {
+                    is UpdateState.NotChecked -> "Belum diperiksa."
+                    is UpdateState.Checking -> "Memeriksa pembaruan..."
+                    is UpdateState.UpToDate -> "Sudah versi terbaru."
+                    is UpdateState.Available -> "Versi v${state.versionName} tersedia " +
+                        "(${formatMegabytes(state.sizeBytes)})."
+                    is UpdateState.Downloading -> "Mengunduh... " +
+                        "${(state.progress * 100).toInt()}%"
+                    is UpdateState.Downloaded -> "Unduhan terverifikasi. Siap dipasang."
+                    is UpdateState.Failed -> "Gagal: ${state.reason}"
+                }
+                Text(
+                    text = updateStatusText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                if (updateState is UpdateState.Available) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Unduh versi terbaru dari GitHub Release.",
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        TextButton(onClick = { updateViewModel.downloadUpdate() }) {
+                            Text("Unduh & instal")
+                        }
+                    }
+                }
+                if (updateState is UpdateState.Downloaded) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Berkas sudah terverifikasi.",
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        TextButton(onClick = { updateViewModel.installDownloaded() }) {
+                            Text("Instal")
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
         }
     }
 
@@ -363,6 +447,12 @@ private fun SettingSectionTitle(title: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
     )
+}
+
+/** Format ukuran byte menjadi "12,3 MB" (satu desimal, lokal Indonesia). */
+private fun formatMegabytes(bytes: Long): String {
+    if (bytes <= 0L) return "ukuran tidak diketahui"
+    return String.format(Locale("id"), "%.1f MB", bytes / 1_048_576.0)
 }
 
 @Composable

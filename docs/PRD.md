@@ -29,7 +29,7 @@
 - [ ] Widget host: AppWidgetHost, tambah / hapus / resize widget dasar
 - [ ] IconEngine: normalisasi squircle + cache disk
 - [ ] Settings dasar: grid, DataStore
-- [ ] In-app updater (pola skill: streaming .part, verifikasi APK)
+- [x] In-app updater (pola skill: streaming .part, verifikasi APK) — selesai 2026-12-01, lihat docs/STATE.md bagian "In-App Updater".
 
 ## 5. Fase Berikutnya (bukan MVP)
 - Fase 2: Sistem kaca penuh + fallback performa + token glass

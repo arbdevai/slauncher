@@ -123,4 +123,13 @@ dependencies {
 
     // Liquid Glass engine (Kyant0 Backdrop, dipakai penuh di Fase 2)
     implementation(libs.backdrop)
+
+    // In-app updater: Retrofit untuk GitHub Release API, OkHttp untuk
+    // streaming unduhan, WorkManager untuk cek berkala harian.
+    // okhttp-logging-interceptor sengaja TIDAK ditambahkan sebagai
+    // dependensi: tidak dibutuhkan dan tidak boleh aktif di release.
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.kotlinx.serialization.converter)
+    implementation(libs.okhttp)
+    implementation(libs.work.runtime.ktx)
 }

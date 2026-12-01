@@ -1,11 +1,11 @@
 # Project State & Session Memory — Slauncher
 
 ## Status Saat Ini
-- **Fase Aktif:** Fase 1 + Fase 2 + Fase 3 SELESAI (CI hijau); Fase 4 (performance pass, R8, smoke test) SELESAI (kode, belum push — pantau CI run baru sampai hijau). Berikutnya: commit `Release v1.0.0`.
-- **Kesenjangan yang diketahui (rencana v1.0.1, BUKAN pengurang scope diam-diam):** updater in-app belum diimplementasikan. PRD Fase 1 memasukkannya (cek update dari GitHub Release + unduh APK + instal via FileProvider), tapi tidak pernah masuk daftar tugas 4 fase dan tidak pernah dikerjakan agen mana pun. Fase 4 menghapus dependensi yang akan dibutuhkannya (retrofit/okhttp/work-runtime) karena tak terpakai. Untuk menambahkannya nanti: kembalikan dependensi itu, bangun UpdateChecker + Downloader (streaming OkHttp ke file `.part`, verifikasi APK 4 lapis) + Installer (`canRequestPackageInstalls()`), lalu satu putaran CI. Tanpa updater, pengguna memperbarui manual dari halaman GitHub Release.
+- **Fase Aktif:** Fase 1 + Fase 2 + Fase 3 + Fase 4 SELESAI dan sudah push (CI hijau, run 46584850341). In-app updater SELESAI (kode, menunggu push + CI — lihat "In-App Updater" di bawah). Berikutnya: commit `Release v1.0.0` (BUKAN oleh worker updater).
+- **Kesenjangan yang diketahui:** tidak ada kesenjangan terbuka untuk v1.0.0. Updater in-app yang sebelumnya tercatat di sini sudah diimplementasikan (lihat "In-App Updater").
 - **Versi Terakhir:** v1.0.0 (versionCode: 10000)
-- **Status CI Terakhir:** Run 46583337183 (commit ec6c92ac, Fase 3) FAILED di `:app:compileReleaseKotlin` — `HomeScreen.kt:34 Unresolved reference 'Velocity'` (import dari package yang salah, lihat Pola Kegagalan CI). Perbaikan sudah diterapkan, push berikutnya memuatnya.
-- **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 8ad6f5c91cd00f469be98468ed9c0bec0d602e8a).
+- **Status CI Terakhir:** Run 46584850341 (commit 5ac3c1ca, Fase 4) SUCCESS.
+- **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 5ac3c1ca2c1b3eee6c8a07768da8bd01838c9e91).
 - **Keystore/Secrets:** Release keystore di keystore/slauncher-release.keystore (gitignored), kredensial di ~/.slauncher-release-signing.env (600, jangan hilang). 4 secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) sudah di-set via PAT + sealed-box. keytool dari Temurin JRE 17 tarball via curl+proxy (/tmp/jre17) karena apt-get di VM ini hang (apt tidak pakai proxy).
 
 ## Keputusan Terkunci (2026-12-01)
@@ -33,7 +33,8 @@
 - [x] Fase 1 widget host: AppWidgetHost (id 1024), tambah/hapus/resize dasar, placement DataStore, WidgetArea di Home (commit 42b6d196)
 - [x] Fase 2 Liquid Glass: token GlassDock/GlassSheet/GlassSearchBar/GlassFolder di ui/theme/Glass.kt (Backdrop 2.0.0-alpha03, lens AGSL + blur), GlassSurface generik, CompositionLocal mode + backdrop sekali di MainActivity, wallpaper sistem via WallpaperManager di Home + Search (fallback solid bila tidak ada), fallback satu titik GlassCapabilities.resolveGlassMode (API 33+ refraksi, 31-32 blur, 30 solid; solid juga bila glassEnabled false / powerSaver / low-RAM <= 4 GB), DockBar -> GlassDock, SearchScreen -> GlassSearchBar, menu long-press -> permukaan frosted (containerColor + border kaca)
 - [x] Fase 3 folder/gesture/hide/Room/backup (2026-12-01, belum push): Room `launcher.db` v1 (Folder, FolderApp, HiddenApp; DAO DELETE/UPDATE suspend return Int; fallbackToDestructiveMigration karena v1 belum rilis), LauncherDataRepository (satu aplikasi hanya di satu folder; hapus folder = aplikasi kembali ke grid), folder di grid Home sebagai satu item (GlassFolder + mini-grid 2x2 ikon kecil), sheet folder kaca (GlassSheet + ModalBottomSheet: ganti nama, hapus folder, tambah/keluarkan aplikasi), gesture Home (NestedScrollConnection: geser ke atas di ujung bawah grid -> drawer, geser ke bawah di ujung atas grid -> search; ketuk dua kali area kosong -> kunci layar bila admin aktif, fallback buka search), hide app dari long-press (hilang dari Home/drawer/search; kelola + unhide di Settings), backup/restore JSON via SAF (merge: pengaturan hanya field yang ada di file, folder digabung per nama, hidden digabung; tanpa library baru, kotlinx-serialization), icon pack picker TERVERIFIKASI + DIPERBAIKI (lihat catatan di bawah)
-- [x] Fase 4 performance pass + R8 + smoke test (2026-12-01, belum push): cache ikon memori LRU + throttle trim disk, hoist menu long-press + contentType di semua lazy list, anggota folder dihitung sekali per perubahan data, dedup pemuatan awal LauncherApps, audit cold start (tidak ada kerja berat di main thread), 12 dependensi tak terpakai dihapus, R8 TETAP MATI di v1.0.0 (lihat "Keputusan R8 (Fase 4)" di bawah), draf keep rules di app/proguard-rules.pro, smoke test checklist di bawah
+- [x] Fase 4 performance pass + R8 + smoke test (2026-12-01): cache ikon memori LRU + throttle trim disk, hoist menu long-press + contentType di semua lazy list, anggota folder dihitung sekali per perubahan data, dedup pemuatan awal LauncherApps, audit cold start (tidak ada kerja berat di main thread), 12 dependensi tak terpakai dihapus, R8 TETAP MATI di v1.0.0 (lihat "Keputusan R8 (Fase 4)" di bawah), draf keep rules di app/proguard-rules.pro, smoke test checklist di bawah. Push + CI hijau run 46584850341 (commit 5ac3c1ca).
+- [x] In-app updater (2026-12-01): dependensi retrofit 3.0.0 / okhttp 5.1.0 / work-runtime-ktx 2.10.0 + converter kotlinx-serialization 1.0.0 dikembalikan; UpdateChecker (GitHub Release API, komparasi SemVer numerik, pilih aset per ABI dengan pembatas "-<abi>-"), UpdateDownloader (streaming OkHttp ke file `.part` di cacheDir/updates, buffer 64 KB, hapus `.part` saat gagal), UpdateInstaller (verifikasi APK 4 lapis persis referensi + instal via FileProvider), UpdateManager (StateFlow untuk Settings), UpdateCheckWorker (cek berkala 24 jam + notifikasi channel "slauncher_updates"), section "Pembaruan" di Settings, cek diam-diam sekali saat aplikasi dibuka via MainActivity. Lihat "In-App Updater" di bawah.
 - [x] Helper push PAT diperbaiki: tree dibuat bottom-up + PATCH ref retry (lihat Pola Kegagalan Push)
 
 ## Fase 4 — Performance Pass (2026-12-01, audit kode + konfigurasi)
@@ -74,6 +75,29 @@ Dihapus dari `app/build.gradle.kts` DAN entrinya di `gradle/libs.versions.toml` 
 
 ### Keputusan R8 (Fase 4) — TETAP MATI di v1.0.0
 `isMinifyEnabled = false`, `isShrinkResources = false` (eksplisit) di `app/build.gradle.kts`. Alasan: (1) ini rilis produksi pertama dan tidak ada perangkat untuk smoke test runtime di fase ini — kegagalan R8 (keep rule hilang untuk Hilt generated code, Room, kotlinx-serialization, shader AGSL Backdrop, `SlauncherDeviceAdminReceiver` + `FileProvider` yang dirujuk dari manifest) hanya terlihat saat aplikasi dibuka di HP, CI hanya membuktikan APK ter-build; (2) belum ada baseline profile / macrobenchmark (PRD Fase 4) sehingga keuntungan ukuran/kinerja belum terukur; (3) perilaku release saat ini identik dengan debug, tidak ada variabel baru menjelang rilis. `app/proguard-rules.pro` berisi DRAF keep rules (Hilt, Room, serialization, Backdrop, DeviceAdminReceiver, FileProvider) yang TIDAK AKTIF selama minify mati — siap dipakai bila minify dinyalakan setelah smoke test hijau di kedua HP. Syarat menyalakan nanti: ubah `isMinifyEnabled = true` (+ `isShrinkResources = true`), push, lalu jalankan SELURUH smoke test di bawah; bila ada crash saat buka aplikasi / buka folder / restore backup, matikan lagi dan lengkapi keep rules.
+
+## In-App Updater (2026-12-01)
+
+Satu vertical slice tuntas, mengikuti persis referensi `in_app_updater.md`.
+
+### File kunci
+- `feature/updater/UpdateModels.kt` — model GitHub Release API (`GithubRelease`/`GithubAsset`, kotlinx-serialization), `UpdateState` (NotChecked/Checking/UpToDate/Available/Downloading/Downloaded/Failed), `compareSemVer` numerik.
+- `feature/updater/UpdateChecker.kt` — `GithubApi` (GET releases/latest via Retrofit), pemilihan aset per ABI dari `Build.SUPPORTED_ABIS` dengan pencocokan `"-<abi>-"` (pembatas "-" mencegah "x86" mengambil aset "x86_64"; fallback universal lalu APK pertama).
+- `feature/updater/UpdateDownloader.kt` — streaming OkHttp ke file `.part` di `cacheDir/updates/` (buffer 64 KB, timeout connect 30 dtk / read+write 60 dtk, followRedirects + followSslRedirects); bersihkan `.apk`/`.part` lama sebelum unduh; hapus `.part` seketika bila gagal; rename ke `.apk` hanya bila selesai penuh.
+- `feature/updater/UpdateInstaller.kt` — `isApkValid` 4 lapis persis referensi (ukuran > 10 MB + selisih <= 2 KB bila ukuran API diketahui; `getPackageArchiveInfo` GET_SIGNING_CERTIFICATES|GET_ACTIVITIES tidak null; packageName persis; `longVersionCode` > `BuildConfig.VERSION_CODE`); `canRequestPackageInstalls()` + arahkan ke `ACTION_MANAGE_UNKNOWN_APP_SOURCES`; instal via FileProvider authority `${packageName}.provider` + ACTION_VIEW `application/vnd.android.package-archive`.
+- `feature/updater/UpdateManager.kt` — singleton, `StateFlow<UpdateState>`, cek/unduh/instal, `schedulePeriodicCheck()` (UniquePeriodicWork 24 jam, KEEP).
+- `feature/updater/UpdateCheckWorker.kt` — `CoroutineWorker` mandiri tanpa Hilt (tanpa HiltWorkerFactory); bila update tersedia, notifikasi channel `slauncher_updates` ("Pembaruan", ID 1001); bila POST_NOTIFICATIONS belum diizinkan, notifikasi diam-diam dilewati.
+- `feature/updater/UpdateViewModel.kt` — ekspos state + `currentVersion` ("v1.0.0 (10000)"); `startupCheck()` dipanggil sekali dari MainActivity (LaunchedEffect) — jadwalkan cek berkala + cek diam-diam, tidak blokir startup, tidak paksa update.
+- `di/UpdateModule.kt` — Hilt: OkHttpClient, GithubApi, UpdateChecker, UpdateDownloader, UpdateInstaller, UpdateManager. `Json` TIDAK disediakan sebagai binding (BackupManager/WidgetPlacementStore membuat Json sendiri) — Json dibangun di dalam `provideGithubApi`.
+- `ui/settings/SettingsScreen.kt` — section "Pembaruan": versi saat ini, status, tombol "Periksa update" / "Unduh & instal" / "Instal". Semua teks Indonesia, tanpa emoji.
+- `gradle/libs.versions.toml` + `app/build.gradle.kts` — retrofit 3.0.0, okhttp 5.1.0, work-runtime-ktx 2.10.0, retrofit-kotlinx-serialization-converter 1.0.0 dikembalikan.
+
+### Keputusan desain
+- Retrofit 3.0.0 TETAP memakai package `retrofit2.*` (terverifikasi dari isi jar di Maven Central); OkHttp 5.1.0 adalah artefak multiplatform — jar polosnya hampir kosong, Gradle menyelesaikan varian JVM lewat Gradle Module Metadata, jadi dependensi biasa tetap benar. WorkManager 2.10.0 TIDAK ada di Maven Central (404) tapi ADA di Google Maven (repo `google()` sudah dikonfigurasi) — CI mengambilnya dari sana.
+- `okhttp-logging-interceptor` dikembalikan entrinya di version catalog tapi TIDAK ditambahkan sebagai dependensi: tidak dibutuhkan dan tidak boleh aktif di release.
+- Cabang legacy referensi (`GET_SIGNATURES` / `versionCode` untuk API < 28) tidak dipakai: minSdk 30 membuat cabang itu tidak terjangkau; hanya jalur `GET_SIGNING_CERTIFICATES` / `longVersionCode`.
+- Worker tidak memakai Hilt (butuh `hilt-work` yang tidak ada di katalog) — ia membangun `UpdateChecker` sendiri lewat `UpdateChecker.createDefault()` dengan factory yang sama (`createGithubApi` / `createUpdateHttpClient`).
+- R8 tetap mati (tidak diubah). versionCode/versionName tidak diubah. Workflow tidak diubah.
 
 ## Smoke Test Checklist (Fase 4 — jalankan di HP setelah instal APK)
 Jalankan di Pixel 9 Pro XL (refraksi) dan Redmi 9C (mode solid) kecuali disebutkan satu HP saja.
@@ -116,8 +140,7 @@ Pola-pola berikut SUDAH menjadi rule deterministik di `verify_kotlin_syntax.py` 
 - **Catatan**: GET /git/trees untuk 6 subtree itu tetap 404 bahkan SETELAH bottom-up rebuild + PATCH sukses — GET tersebut bukan sumber kebenaran; yang menentukan adalah PATCH ref berhasil dan `verify` menunjukkan head baru.
 
 ## Tugas Aktif Selanjutnya (Next Actions)
-1. Push Fase 4 + STATE.md ini — pantau CI run baru sampai hijau.
-2. Commit `Release v1.0.0` (pesan diawali persis itu — memicu Publish tagged release), push via PAT, pantau CI rilis, verifikasi halaman GitHub Release + nama file APK `Slauncher-{abi}-v1.0.0.apk`.
-3. Jalankan smoke test checklist Fase 4 di atas di kedua HP setelah instal APK (termasuk cek visual kaca Pixel 9 Pro XL + Redmi 9C).
-4. v1.0.1 (nanti, bila disetujui): updater in-app — lihat kesenjangan di Status Saat Ini.
-5. Jalankan `python3 ~/workspace/custom-skills/android-compose-builder/scripts/verify_kotlin_syntax.py .` sebelum push apa pun.
+1. Commit `Release v1.0.0` (pesan diawali persis itu — memicu Publish tagged release), push via PAT, pantau CI rilis, verifikasi halaman GitHub Release + nama file APK `Slauncher-{abi}-v1.0.0.apk`. BUKAN oleh worker updater.
+2. Jalankan smoke test checklist Fase 4 di atas di kedua HP setelah instal APK (termasuk cek visual kaca Pixel 9 Pro XL + Redmi 9C).
+3. Smoke test updater di HP (setelah ada rilis v1.0.1 di GitHub): buka Settings > Pembaruan > Periksa update (harus menemukan v1.0.1), unduh (progres tampil), instal (izin sumber tak dikenal bila belum aktif), verifikasi versi terpasang berubah. Cek berkala 24 jam + notifikasi tidak bisa diuji cepat tanpa menunggu — verifikasi lewat log WorkManager bila perlu.
+4. Jalankan `python3 ~/workspace/custom-skills/android-compose-builder/scripts/verify_kotlin_syntax.py .` sebelum push apa pun.

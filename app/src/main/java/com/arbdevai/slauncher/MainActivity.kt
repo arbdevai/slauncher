@@ -6,12 +6,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.arbdevai.slauncher.core.glass.rememberGlassMode
+import com.arbdevai.slauncher.feature.updater.UpdateViewModel
 import com.arbdevai.slauncher.ui.navigation.SlauncherNav
 import com.arbdevai.slauncher.ui.settings.SettingsViewModel
 import com.arbdevai.slauncher.ui.theme.LocalGlassBackdrop
@@ -27,10 +29,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val settingsViewModel: SettingsViewModel = hiltViewModel()
+            val updateViewModel: UpdateViewModel = hiltViewModel()
             val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
             val navController = rememberNavController()
             val currentRoute = navController
                 .currentBackStackEntryAsState().value?.destination?.route
+
+            // Sekali saat aplikasi dibuka: jadwalkan cek berkala harian dan
+            // cek update diam-diam di background (tidak memblokir startup,
+            // tidak memaksa update; hasilnya hanya tercatat untuk Settings).
+            LaunchedEffect(Unit) {
+                updateViewModel.startupCheck()
+            }
 
             // Tombol kembali di layar selain Home kembali ke Home.
             // Di Home, BackHandler nonaktif sehingga sistem yang menangani.
