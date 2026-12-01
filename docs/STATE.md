@@ -524,7 +524,7 @@ Feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): panel raksasa hilan
 
 ### Poin Log (redo) — Diagnostik diperkaya
 - Alasan redo: worker diagnostik sebelumnya tidak mengubah file apa pun; bagian ini dikerjakan ulang dari nol. Keluhan user: "menu log datanya gak lengkap cuma scroll doang yang gak guna" — log lama hanya event sentuhan + performa + widget, hilang saat restart, dan layar Diagnostik tidak punya filter/pencarian.
-- Commit: (diisi setelah push), CI: (diisi setelah push).
+- Commit: eec83dc5adabee4888e48f685c095dc8fc93c5b6, CI hijau run 46621716664 (https://github.com/arbdevai/slauncher/actions/runs/46621716664).
 
 #### Apa yang kini dicatat AppLogger (sumber + level)
 - API `AppLogger.log(source, message)` DIPERTAHANKAN persis (semua call site lama — performa, widget, sentuhan, pengaturan, diagnostik — tetap kompilasi); tambahan opsional `log(source, message, level)` dengan level default INFO. Level: INFO / PERINGATAN / ERROR (`AppLogEntry.level`, default INFO). Format baris: `HH:mm:ss.SSS [sumber] pesan` (INFO) atau `HH:mm:ss.SSS [sumber] [PERINGATAN|ERROR] pesan`. Logcat: INFO -> Log.d, PERINGATAN -> Log.w, ERROR -> Log.e (tag `SlauncherApp` tetap).
