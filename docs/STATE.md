@@ -7,9 +7,9 @@
 - **Status Wave 2 (v1.1.0):** wallpaper + Home favorit + drawer 5x5 + animasi vertikal selesai (lihat "Wave 2" di bawah). Push pertama commit 2a31639a (run 46600718028) FAILED di `:app:compileReleaseKotlin` — import `dagger.hilt.EntryPointAccessors` salah package + `toBitmap` dipanggil sebagai fungsi biasa (lihat Pola Kegagalan CI). Perbaikan commit 54b9dceb, CI hijau run 46601668604.
 - **Status Wave 3 (v1.1.0):** ikon kaca + tuning Liquid Glass selesai (lihat "Wave 3" di bawah). Validator `verify_kotlin_syntax.py` 0 hard error (56 file Kotlin, 10 XML). Slot kosong mini-grid folder (FolderGridItem) ikut diselaraskan ke plate kaca via `GlassIconPlaceholder` baru (die ekstrak dari AppIcon). Push commit 8463c97e, CI hijau run 46603473758.
 - **Kesenjangan yang diketahui:** tidak ada kesenjangan terbuka untuk v1.0.0. Updater in-app yang sebelumnya tercatat di sini sudah diimplementasikan (lihat "In-App Updater").
-- **v1.1.1 — hotfix (mode otonom, 2026-12-01):** feedback user dari screenshot smoke test v1.1.0 (15:43 WIB): drawer kosong, panel Home raksasa, judul tak terbaca, tidak ada menu log yang bisa di-copy. Diagnosis + perbaikan (lihat "Hotfix v1.1.1" di bawah) + layar Diagnostik/Log baru + gaya referensi Liquid Glass ("Liquid Glass Foundations": blur 24, highlight 12%, radius 16/10/20/24). Haze Glass GUGUR (minCompileSdk 37 vs compileSdk 36) — jalur tune Backdrop. R8 TETAP MATI di v1.1.1.
+- **v1.1.1 — hotfix (mode otonom, 2026-12-01):** feedback user dari screenshot smoke test v1.1.0 (15:43 WIB): drawer kosong, panel Home raksasa, judul tak terbaca, tidak ada menu log yang bisa di-copy. Diagnosis + perbaikan (lihat "Hotfix v1.1.1" di bawah) + layar Diagnostik/Log baru + gaya referensi Liquid Glass ("Liquid Glass Foundations": blur 24, highlight 12%, radius 16/10/20/24). Haze Glass GUGUR (minCompileSdk 37 vs compileSdk 36) — jalur tune Backdrop. R8 TETAP MATI di v1.1.1. RILIS v1.1.1 TERBIT 2026-12-01: commit `Release v1.1.1` e73be449, CI hijau run 46612767618, GitHub Release live dengan 5 APK.
 - **Versi Terakhir:** v1.1.1 (versionCode: 10101)
-- **Status CI Terakhir:** Run 46611930943 (commit 481df838, Hotfix v1.1.1) SUCCESS — semua step hijau; step rilis skipped (bukan commit Release).
+- **Status CI Terakhir:** Run 46612767618 (commit e73be449, Release v1.1.1) SUCCESS — semua step hijau termasuk "Publish tagged release".
 - **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 964499312e7816667175df6f023390372ff6d26a).
 - **Keystore/Secrets:** Release keystore di keystore/slauncher-release.keystore (gitignored), kredensial di ~/.slauncher-release-signing.env (600, jangan hilang). 4 secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) sudah di-set via PAT + sealed-box. keytool dari Temurin JRE 17 tarball via curl+proxy (/tmp/jre17) karena apt-get di VM ini hang (apt tidak pakai proxy).
 
@@ -403,8 +403,8 @@ Jalankan di Pixel 9 Pro XL (refraksi) dan Redmi 9C (mode solid) setelah instal A
 
 ## Rilis v1.1.1 (2026-12-01)
 - Hotfix: commit 481df838, CI hijau run 46611930943.
-- Commit `Release v1.1.1` memicu step "Check for Release" di workflow (tag v1.1.1 diekstrak dari pesan commit) — GitHub Release terbit otomatis dengan 5 APK format `Slauncher-{abi}-v1.1.1.apk`.
-- (Detail rilis — URL + ukuran APK — dicatat setelah CI rilis hijau, lihat commit docs lanjutan.)
+- Commit `Release v1.1.1` e73be449d00764a6f7e66ab4554268cb8acbad84, CI hijau run 46612767618 — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release".
+- Release: https://github.com/arbdevai/slauncher/releases/tag/v1.1.1 — 5 APK: Slauncher-arm64-v8a-v1.1.1.apk, Slauncher-armeabi-v7a-v1.1.1.apk, Slauncher-universal-v1.1.1.apk, Slauncher-x86-v1.1.1.apk, Slauncher-x86_64-v1.1.1.apk (masing-masing ~46.61 MB; universal ~46.63 MB).
 
 ## Tugas Aktif Selanjutnya (Next Actions)
 1. Jalankan smoke test v1.1.1 di kedua HP setelah instal APK dari GitHub Release (lihat "Smoke Test v1.1.1" di atas) — terutama Redmi 9C mode SOLID: panel raksasa hilang + drawer menampilkan semua aplikasi.
