@@ -16,8 +16,8 @@ android {
         applicationId = "com.arbdevai.slauncher"
         minSdk = 30
         targetSdk = 36
-        versionCode = 10000
-        versionName = "1.0.0"
+        versionCode = 10100
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -51,13 +51,12 @@ android {
 
     buildTypes {
         release {
-            // R8/minify TETAP MATI di v1.0.0 (keputusan Fase 4, lihat
-            // docs/STATE.md): rilis produksi pertama, dan kegagalan
-            // R8 (keep rule hilang untuk Hilt/Room/serialization/
-            // Backdrop/DeviceAdminReceiver) hanya terlihat saat
-            // runtime di HP, bukan di CI. proguard-rules.pro berisi
-            // draf keep rules untuk penyalaan nanti setelah smoke
-            // test hijau di kedua HP.
+            // R8/minify TETAP MATI di v1.1.0 (keputusan Fase 4, lihat
+            // docs/STATE.md): kegagalan R8 (keep rule hilang untuk
+            // Hilt/Room/serialization/Backdrop/DeviceAdminReceiver)
+            // hanya terlihat saat runtime di HP, bukan di CI.
+            // proguard-rules.pro berisi draf keep rules untuk
+            // penyalaan nanti setelah smoke test hijau di kedua HP.
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(

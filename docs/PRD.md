@@ -48,3 +48,14 @@
 - Ikuti android-compose-builder: nol dummy data, skeleton shimmer saat loading, nol emoji dekoratif di UI/microcopy/commit, ikon vektor Material, warna netral true neutral/OLED (bukan navy #0F172A dkk), Scaffold + contentWindowInsets + imePadding.
 - Launcher harus tetap responsif 60/120fps; jank di scroll drawer adalah bug P0.
 - Jangan loncat fitur: tuntaskan satu vertical slice (data -> ViewModel/StateFlow -> Compose Screen) sebelum pindah.
+
+## 8. v1.1.0 — Renovasi UI/UX (2026-12-01, mode otonom)
+- **Versi:** 1.1.0 (versionCode 10100). R8 tetap mati.
+- **Home baru:** hanya aplikasi favorit + folder + widget + dock; semua aplikasi pindah ke drawer. Favorit dikelola dari long-press; default 4 aplikasi dock (telepon/pesan/browser/kamera).
+- **Drawer 5x5:** grid 5 kolom, scroll vertikal, search bar kaca dengan filter live (FuzzySearch), wallpaper di belakang grid.
+- **Wallpaper:** WallpaperRepository (sistem/bawaan/gambar sendiri, tanpa izin SET_WALLPAPER); perbaikan loading wallpaper sistem (ukuran layar eksplisit + jalur cadangan getWallpaperFile); luminance wallpaper menyesuaikan alpha kaca + scrim.
+- **Gesture Recent:** swipe up + tahan di Home membuka overview sistem via AccessibilityService (GLOBAL_ACTION_RECENTS, opt-in, default mati); Quickstep asli tidak bisa dipakai aplikasi biasa (butuh privileged). Hanya relevan untuk navigasi 3 tombol — di mode gesture sistem, SystemUI yang menangani.
+- **Ikon kaca:** plate translusen + sheen + border (alpha 0.55/0.30/0.20; frosted low-RAM 0.88/0.38/0.14); cache ikon berversi v2 (bitmap plate solid lama tidak terpakai lagi). Refraksi geometris live per ikon tidak mungkin (bitmap pre-render) — translusensi + sheen yang dicapai.
+- **Liquid Glass di-tune ulang:** dock 20/10 blur 16, search 16/8 blur 12, sheet 28/14 blur 16, folder 20/10 blur 16, tint gelap 0.35; Highlight + Shadow eksplisit dari Backdrop; overlay gradien + sheen di mode solid. Nilai tetap butuh cek visual di HP.
+- **Animasi vertikal:** drawer naik dari bawah, kembali turun; tidak ada lagi slide horizontal.
+- **Ghost touch:** penjaga di HomeGestureScrollConnection — hanya drag yang dihitung menuju ambang (fling diabaikan), pending di-reset tiap gesture, satu navigasi per gesture; logger sentuhan sementara (TouchLogger, default mati, Settings > Diagnosis sentuhan) untuk diagnosis on-device, WAJIB dihapus setelah diagnosis selesai (lihat STATE.md Wave 4).
