@@ -105,7 +105,11 @@ fun SearchScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(uiState.results, key = { it.packageName }) { app ->
+                    items(
+                        uiState.results,
+                        key = { it.packageName },
+                        contentType = { "app" }
+                    ) { app ->
                         val isFirst = uiState.results.firstOrNull() == app
                         SearchRow(
                             app = app,

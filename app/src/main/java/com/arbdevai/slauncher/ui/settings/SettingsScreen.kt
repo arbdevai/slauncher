@@ -214,7 +214,11 @@ fun SettingsScreen(
                     )
                 }
             }
-            items(hiddenApps, key = { item -> item.packageName }) { item ->
+            items(
+                hiddenApps,
+                key = { item -> item.packageName },
+                contentType = { "hidden-app" }
+            ) { item ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

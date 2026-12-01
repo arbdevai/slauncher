@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,6 +34,15 @@ class IconCache @Inject constructor(
     }
 
     private val mutex = Mutex()
+
+    /**
+     * Terakhir kali [trimToSize] benar-benar memindai direktori.
+     * Pemindaian penuh (listFiles + jumlah ukuran) dibatasi paling
+     * cepat 30 detik sekali: tanpa throttle, setiap cache miss ikon
+     * memicu satu pemindaian direktori, padahal isi cache hanya
+     * berubah satu file per miss.
+     */
+    private val lastTrimMs = AtomicLong(0L)
 
     /**
      * Kunci cache untuk satu ikon hasil render: SHA-256 hex dari
@@ -87,8 +97,14 @@ class IconCache @Inject constructor(
     /**
      * Menghapus file cache tertua (berdasarkan lastModified) sampai total
      * ukuran direktori berada di bawah [maxBytes]. Default 64 MB.
+     * Pemindaian dilewati bila pemindaian sebelumnya belum berumur
+     * [TRIM_THROTTLE_MS]; cache boleh melewati batas sementara sampai
+     * pemindaian berikutnya, selisihnya paling banyak beberapa ikon.
      */
     suspend fun trimToSize(maxBytes: Long = DEFAULT_MAX_BYTES) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        if (now - lastTrimMs.get() < TRIM_THROTTLE_MS) return@withContext
+        lastTrimMs.set(now)
         mutex.withLock {
             val files = cacheDir.listFiles() ?: return@withLock
             var total = files.sumOf { it.length() }
@@ -112,5 +128,8 @@ class IconCache @Inject constructor(
         private const val CACHE_DIR_NAME = "icon_cache"
         private const val FILE_EXTENSION = "png"
         const val DEFAULT_MAX_BYTES: Long = 64L * 1024L * 1024L
+
+        /** Jeda minimum antar pemindaian penuh direktori cache. */
+        private const val TRIM_THROTTLE_MS = 30_000L
     }
 }

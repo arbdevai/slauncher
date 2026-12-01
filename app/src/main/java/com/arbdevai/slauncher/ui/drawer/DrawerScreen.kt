@@ -101,31 +101,41 @@ fun DrawerScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                items(uiState.apps, key = { app -> app.packageName }) { app ->
-                    Box {
-                        DrawerRow(
-                            app = app,
-                            onClick = {
-                                // Repository sudah mengembalikan daftar terurut
-                                // alfabetis (drawerSort "name").
-                                viewModel.launch(context, app)
-                            },
-                            onLongClick = { menuApp = app }
-                        )
-                        AppLongPressMenu(
-                            app = app,
-                            expanded = menuApp == app,
-                            onDismiss = { menuApp = null },
-                            onLaunch = { viewModel.launch(context, app) },
-                            onAppInfo = { viewModel.openAppInfo(context, app) },
-                            onUninstall = { viewModel.uninstall(context, app) },
-                            onAddToFolder = { addToFolderApp = app },
-                            onHideApp = { viewModel.hideApp(app) }
-                        )
-                    }
+                items(
+                    uiState.apps,
+                    key = { app -> app.packageName },
+                    contentType = { "app" }
+                ) { app ->
+                    DrawerRow(
+                        app = app,
+                        onClick = {
+                            // Repository sudah mengembalikan daftar terurut
+                            // alfabetis (drawerSort "name").
+                            viewModel.launch(context, app)
+                        },
+                        onLongClick = { menuApp = app }
+                    )
                 }
             }
         }
+    }
+
+    // Satu menu konteks untuk seluruh drawer, di-render sekali di luar
+    // LazyColumn: sebelumnya satu DropdownMenu dibuat per baris
+    // (ratusan komposisi menu saat scroll) walau hanya satu yang
+    // pernah terbuka.
+    val currentMenuApp = menuApp
+    if (currentMenuApp != null) {
+        AppLongPressMenu(
+            app = currentMenuApp,
+            expanded = true,
+            onDismiss = { menuApp = null },
+            onLaunch = { viewModel.launch(context, currentMenuApp) },
+            onAppInfo = { viewModel.openAppInfo(context, currentMenuApp) },
+            onUninstall = { viewModel.uninstall(context, currentMenuApp) },
+            onAddToFolder = { addToFolderApp = currentMenuApp },
+            onHideApp = { viewModel.hideApp(currentMenuApp) }
+        )
     }
 
     val pendingApp = addToFolderApp

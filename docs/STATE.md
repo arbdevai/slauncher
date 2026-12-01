@@ -1,7 +1,8 @@
 # Project State & Session Memory — Slauncher
 
 ## Status Saat Ini
-- **Fase Aktif:** Fase 1 + Fase 2 SELESAI (CI hijau); Fase 3 (folder, gesture, hide app, icon pack picker, backup/restore) SELESAI (kode, belum push — pantau CI run baru sampai hijau)
+- **Fase Aktif:** Fase 1 + Fase 2 + Fase 3 SELESAI (CI hijau); Fase 4 (performance pass, R8, smoke test) SELESAI (kode, belum push — pantau CI run baru sampai hijau). Berikutnya: commit `Release v1.0.0`.
+- **Kesenjangan yang diketahui (rencana v1.0.1, BUKAN pengurang scope diam-diam):** updater in-app belum diimplementasikan. PRD Fase 1 memasukkannya (cek update dari GitHub Release + unduh APK + instal via FileProvider), tapi tidak pernah masuk daftar tugas 4 fase dan tidak pernah dikerjakan agen mana pun. Fase 4 menghapus dependensi yang akan dibutuhkannya (retrofit/okhttp/work-runtime) karena tak terpakai. Untuk menambahkannya nanti: kembalikan dependensi itu, bangun UpdateChecker + Downloader (streaming OkHttp ke file `.part`, verifikasi APK 4 lapis) + Installer (`canRequestPackageInstalls()`), lalu satu putaran CI. Tanpa updater, pengguna memperbarui manual dari halaman GitHub Release.
 - **Versi Terakhir:** v1.0.0 (versionCode: 10000)
 - **Status CI Terakhir:** Run 46583337183 (commit ec6c92ac, Fase 3) FAILED di `:app:compileReleaseKotlin` — `HomeScreen.kt:34 Unresolved reference 'Velocity'` (import dari package yang salah, lihat Pola Kegagalan CI). Perbaikan sudah diterapkan, push berikutnya memuatnya.
 - **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 8ad6f5c91cd00f469be98468ed9c0bec0d602e8a).
@@ -32,7 +33,71 @@
 - [x] Fase 1 widget host: AppWidgetHost (id 1024), tambah/hapus/resize dasar, placement DataStore, WidgetArea di Home (commit 42b6d196)
 - [x] Fase 2 Liquid Glass: token GlassDock/GlassSheet/GlassSearchBar/GlassFolder di ui/theme/Glass.kt (Backdrop 2.0.0-alpha03, lens AGSL + blur), GlassSurface generik, CompositionLocal mode + backdrop sekali di MainActivity, wallpaper sistem via WallpaperManager di Home + Search (fallback solid bila tidak ada), fallback satu titik GlassCapabilities.resolveGlassMode (API 33+ refraksi, 31-32 blur, 30 solid; solid juga bila glassEnabled false / powerSaver / low-RAM <= 4 GB), DockBar -> GlassDock, SearchScreen -> GlassSearchBar, menu long-press -> permukaan frosted (containerColor + border kaca)
 - [x] Fase 3 folder/gesture/hide/Room/backup (2026-12-01, belum push): Room `launcher.db` v1 (Folder, FolderApp, HiddenApp; DAO DELETE/UPDATE suspend return Int; fallbackToDestructiveMigration karena v1 belum rilis), LauncherDataRepository (satu aplikasi hanya di satu folder; hapus folder = aplikasi kembali ke grid), folder di grid Home sebagai satu item (GlassFolder + mini-grid 2x2 ikon kecil), sheet folder kaca (GlassSheet + ModalBottomSheet: ganti nama, hapus folder, tambah/keluarkan aplikasi), gesture Home (NestedScrollConnection: geser ke atas di ujung bawah grid -> drawer, geser ke bawah di ujung atas grid -> search; ketuk dua kali area kosong -> kunci layar bila admin aktif, fallback buka search), hide app dari long-press (hilang dari Home/drawer/search; kelola + unhide di Settings), backup/restore JSON via SAF (merge: pengaturan hanya field yang ada di file, folder digabung per nama, hidden digabung; tanpa library baru, kotlinx-serialization), icon pack picker TERVERIFIKASI + DIPERBAIKI (lihat catatan di bawah)
+- [x] Fase 4 performance pass + R8 + smoke test (2026-12-01, belum push): cache ikon memori LRU + throttle trim disk, hoist menu long-press + contentType di semua lazy list, anggota folder dihitung sekali per perubahan data, dedup pemuatan awal LauncherApps, audit cold start (tidak ada kerja berat di main thread), 12 dependensi tak terpakai dihapus, R8 TETAP MATI di v1.0.0 (lihat "Keputusan R8 (Fase 4)" di bawah), draf keep rules di app/proguard-rules.pro, smoke test checklist di bawah
 - [x] Helper push PAT diperbaiki: tree dibuat bottom-up + PATCH ref retry (lihat Pola Kegagalan Push)
+
+## Fase 4 — Performance Pass (2026-12-01, audit kode + konfigurasi)
+
+Semua evaluasi bersifat audit kode + konfigurasi: TIDAK ada emulator atau perangkat terhubung di VM, jadi tidak ada pengukuran runtime (cold start ms, frame time, ukuran APK) dan tidak ada klaim sudah diuji di HP.
+
+### Ikon (core/icons/IconEngineImpl.kt, IconCache.kt)
+- Cache memori LRU baru di `IconEngineImpl` (1/8 heap, ukuran dari `bitmap.byteCount`): sebelumnya setiap item grid/drawer yang masuk kembali ke layar saat scroll men-decode ulang bitmap dari disk; sekarang hit memori dulu, lalu disk, lalu render. Kunci sama dengan kunci disk; generasi cache tetap diperiksa; `invalidateAll()` mengosongkan memori + disk. Render tetap di `Dispatchers.Default`, IO cache di `Dispatchers.IO` — AppIcon sudah memuat di thread yang benar via `produceState` + `loadIcon` (suspend).
+- `IconCache.trimToSize()` di-throttle 30 detik: sebelumnya setiap cache miss memicu satu pemindaian direktori penuh (`listFiles` + jumlah ukuran). Cache boleh melewati batas 64 MB sementara paling banyak beberapa ikon.
+- Ukuran cache disk tetap 64 MB (tidak diubah: belum ada data pemakaian nyata untuk menaikkan/menurunkan).
+
+### Scroll drawer / grid (DrawerScreen, HomeScreen, FolderSheet, SearchScreen, SettingsScreen)
+- `contentType` ditambahkan ke semua `items()` lazy list yang sebelumnya tidak punya (drawer, grid Home app/folder, grid isi folder, daftar tambah-ke-folder, hasil search, aplikasi tersembunyi di Settings). Semua sudah punya `key` (packageName / app:/folder:) — key tidak diubah.
+- Menu long-press (`AppLongPressMenu`) di-hoist: sebelumnya satu `DropdownMenu` dibuat per baris drawer, per item grid Home, per item dock, dan per item grid isi folder — ratusan komposisi saat scroll, walau hanya satu menu yang pernah terbuka. Sekarang satu menu per layar (drawer, Home grid+dock, sheet folder), di-render di luar lazy list. Perilaku dipertahankan: menu dock tetap menawarkan "Hapus dari dock", menu grid "Tambah ke dock" (dipilih dari keanggotaan dock saat menu dibuka); sebelumnya aplikasi dock bisa memicu DUA menu sekaligus (grid + dock), sekarang satu.
+- Anggota folder di Home dihitung sekali per perubahan data (`remember(allApps, folders)` + `associateBy`): sebelumnya `allApps.filter { packageName in folder.packages }` berjalan di dalam lambda item grid dan di FolderSheet per rekomposisi (kuadratik); sekarang linear. Dipakai juga untuk `eligibleApps` sheet folder.
+
+### Cold start (audit — tidak ada yang dipindah dari main thread karena tidak ada yang berat di sana)
+- `SlauncherApp` tidak punya `onCreate` — hanya anotasi `@HiltAndroidApp`; tidak ada inisialisasi di Application.
+- `LauncherAppsRepository` init: `registerReceiver` + `loadApps()` di `Dispatchers.Default` (scope sendiri); `getActivityList` + `getPackageInfo` per aplikasi sudah di luar main thread. `HomeViewModel` memanggil `refresh()` di `viewModelScope` (Main) tapi `refresh()` sendiri `withContext(Dispatchers.Default)`.
+- Room: `Room.databaseBuilder().build()` di provider Hilt tidak membuka DB (buka saat query pertama, di executor Room); DAO Flow dikumpulkan di `viewModelScope`, query Room tidak berjalan di Main.
+- DataStore: `preferencesDataStore` lazy; baca pertama terjadi saat `SettingsViewModel`/`HomeViewModel` mengumpulkan `settings` di komposisi pertama, bukan di `onCreate`.
+- `WallpaperManager` di `WallpaperBackground`: `drawable?.toBitmap()` di `withContext(Dispatchers.Default)` (sudah benar).
+- `GlassCapabilities.resolveGlassMode`: `getMemoryInfo` sekali, di-`remember` di MainActivity (murah, tidak dipindah).
+- `WidgetHostManager` (`AppWidgetHost` id 1024): konstruktor murah; `startListening()` hanya saat `WidgetArea` tampil (`DisposableEffect`).
+- Satu-satunya duplikasi yang ditemukan dan diperbaiki: pemuatan awal aplikasi berjalan DUA kali bersamaan saat cold start (init repository + `refresh()` dari `HomeViewModel`). `refresh()` sekarang melewati pemuatan bila satu pemuatan awal sudah selesai (`initialLoadCompleted`); receiver paket tetap selalu memuat ulang, jadi instalasi/hapus aplikasi tidak terlewat.
+- Biaya refraksi: kaca hanya di permukaan mengambang (dock, search bar, sheet, folder); drawer/search list tidak memakai `drawBackdrop` per row. Mode SOLID di Redmi 9C (low-RAM <= 4 GB) mematikan refraksi sepenuhnya — tidak ada perubahan di sini, sudah benar sejak Fase 2.
+
+### Dependensi yang dihapus (Fase 4 — audit grep import/pemakaian di app/src + build files)
+Dihapus dari `app/build.gradle.kts` DAN entrinya di `gradle/libs.versions.toml` (versi + library): retrofit, retrofit-kotlinx-serialization-converter, okhttp, okhttp-logging-interceptor, coil-compose, coil-network-okhttp, zxing-core, work-runtime-ktx, lifecycle-viewmodel-compose, compose-ui-tooling-preview, compose-ui-tooling (debug), junit (testImplementation). Alasan per kelompok: tidak ada satu pun import/pemakaian di `app/src` (retrofit/okhttp/zxing/work: nol; coil: `AppIcon` sengaja TIDAK memakai Coil, hanya disebut di komentar; ui-tooling-preview: tidak ada `@Preview`; junit: tidak ada sumber test di `app/src/test` maupun `androidTest`; lifecycle-viewmodel-compose: tidak ada import langsung — `hiltViewModel` datang dari hilt-navigation-compose yang menyediakannya transitif). Catatan: updater in-app (PRD) belum diimplementasikan — bila dibangun nanti, retrofit/okhttp/work perlu ditambah kembali sesuai referensi `in_app_updater.md`.
+
+### Dependensi yang dipertahankan (Fase 4)
+- kotlinx-serialization-json + plugin: dipakai `BackupManager` (`SlauncherBackup`, `BackupSettingsData`, `BackupFolderData`) dan `WidgetPlacement`.
+- Room (runtime/ktx/compiler): dipakai Fase 3 (`LauncherDatabase`, `LauncherDao`).
+- Backdrop 2.0.0-alpha03: dipakai `Glass.kt` + `MainActivity` (token kaca, `rememberLayerBackdrop`).
+- Hilt + hilt-navigation-compose: dipakai semua ViewModel (`hiltViewModel`).
+- kotlinx-coroutines-android: tidak ada import langsung, TAPI dipertahankan karena `Dispatchers.Main`/`viewModelScope` membutuhkannya (disediakan transitif oleh lifecycle; deklarasi langsung dipertahankan agar eksplisit).
+- core-ktx, activity-compose, compose BOM/ui/graphics, material3, material-icons-extended, lifecycle-runtime-compose, navigation-compose, datastore: semua punya import/pemakaian langsung (cek: `toBitmap` di Glass.kt, `Icons.Filled.*`, `collectAsStateWithLifecycle`, `NavHost`, DataStore di SettingsRepository + WidgetPlacementStore).
+
+### Keputusan R8 (Fase 4) — TETAP MATI di v1.0.0
+`isMinifyEnabled = false`, `isShrinkResources = false` (eksplisit) di `app/build.gradle.kts`. Alasan: (1) ini rilis produksi pertama dan tidak ada perangkat untuk smoke test runtime di fase ini — kegagalan R8 (keep rule hilang untuk Hilt generated code, Room, kotlinx-serialization, shader AGSL Backdrop, `SlauncherDeviceAdminReceiver` + `FileProvider` yang dirujuk dari manifest) hanya terlihat saat aplikasi dibuka di HP, CI hanya membuktikan APK ter-build; (2) belum ada baseline profile / macrobenchmark (PRD Fase 4) sehingga keuntungan ukuran/kinerja belum terukur; (3) perilaku release saat ini identik dengan debug, tidak ada variabel baru menjelang rilis. `app/proguard-rules.pro` berisi DRAF keep rules (Hilt, Room, serialization, Backdrop, DeviceAdminReceiver, FileProvider) yang TIDAK AKTIF selama minify mati — siap dipakai bila minify dinyalakan setelah smoke test hijau di kedua HP. Syarat menyalakan nanti: ubah `isMinifyEnabled = true` (+ `isShrinkResources = true`), push, lalu jalankan SELURUH smoke test di bawah; bila ada crash saat buka aplikasi / buka folder / restore backup, matikan lagi dan lengkapi keep rules.
+
+## Smoke Test Checklist (Fase 4 — jalankan di HP setelah instal APK)
+Jalankan di Pixel 9 Pro XL (refraksi) dan Redmi 9C (mode solid) kecuali disebutkan satu HP saja.
+
+- [ ] Jadikan Slauncher launcher default (Home): tekan tombol Home, pilih Slauncher, "Selalu".
+- [ ] Grid Home tampil: semua aplikasi muncul dengan ikon squircle seragam + label, tanpa ikon mentah.
+- [ ] Dock: 4 aplikasi default (telepon, pesan, browser, kamera) atau dock tersimpan; tap meluncurkan aplikasi.
+- [ ] Drawer: buka dari tombol grid di dock / geser ke atas di ujung bawah grid Home; daftar alfabetis; scroll panjang mulus tanpa patah.
+- [ ] Search: buka dari geser ke bawah di ujung atas grid Home / tombol cari di drawer; ketik nama aplikasi, hasil muncul; shortcut aplikasi pertama tampil sebagai chip; tap shortcut meluncurkan.
+- [ ] Long-press aplikasi (Home, drawer, hasil search): menu muncul (Luncurkan, Info aplikasi, Hapus instalasi, Tambah ke dock/folder, Sembunyikan); tiap aksi bekerja.
+- [ ] Widget: tambah widget dari tombol "Tambah widget" di Home; widget tampil; ubah ukuran (Kecil/Sedang/Besar) dari menu titik tiga; hapus widget.
+- [ ] Folder: buat folder dari long-press > Tambah ke folder (baru + yang sudah ada); buka folder, mini-grid 2x2 tampil; tambah aplikasi dari sheet; keluarkan aplikasi; ganti nama folder; hapus folder (aplikasi kembali ke grid Home).
+- [ ] Gesture: geser ke atas di ujung bawah grid membuka drawer; geser ke bawah di ujung atas grid membuka search; scroll grid normal tidak memicu keduanya.
+- [ ] Double-tap kunci layar: aktifkan admin perangkat di Settings > Kunci layar; ketuk dua kali area kosong Home mengunci layar; bila admin belum aktif, double-tap membuka search.
+- [ ] Hide/unhide: sembunyikan aplikasi dari long-press (hilang dari Home, drawer, search); tampilkan kembali dari Settings > Aplikasi tersembunyi.
+- [ ] Ganti icon pack: pilih pack di Settings; semua ikon di layar berubah tanpa restart aplikasi; kembali ke bawaan sistem; restart aplikasi — pack tersimpan tetap aktif.
+- [ ] Backup lalu restore: buat backup JSON (Settings); hapus satu folder + sembunyikan satu aplikasi; restore file backup; folder dan hidden kembali.
+- [ ] Glass on/off + power saver: matikan kaca di Settings — dock/sheet menjadi solid; nyalakan lagi — kaca kembali; aktifkan mode hemat daya — kaca mati walau pengaturan kaca nyala.
+- [ ] Redmi 9C (mode solid): dock/sheet/folder solid, tanpa refraksi; launcher tetap responsif.
+- [ ] Pixel 9 Pro XL (refraksi): dock/sheet/folder membiaskan wallpaper di belakangnya; teks di atas kaca tetap terbaca.
+- [ ] Cold start: tutup paksa aplikasi, buka lewat Home — grid + dock muncul cepat, tanpa layar kosong lama.
+- [ ] Rotasi layar: putar HP ke landscape lalu kembali — grid, dock, dan widget tidak rusak/terpotong.
+- [ ] KETERBATASAN (cek visual, dicatat sejak Fase 2): nilai lens/alpha kaca (refractionHeight/Amount, alpha fallback 0.45/0.92) belum dicek visual — nilai di Pixel 9 Pro XL (refraksi) dan Redmi 9C (solid) sudah enak dilihat atau perlu disesuaikan.
+- [ ] KETERBATASAN (dicatat sejak Fase 3): gesture swipe atas/bawah dan double-tap kunci layar belum diuji di HP — pastikan tidak terpicu saat scroll grid biasa dan tidak mengganggu long-press.
 
 ## Catatan Bug Terselesaikan & Workaround
 - **Icon pack picker putus di dua titik (Fase 3, diperbaiki 2026-12-01)** — Rantai Settings -> selectIconPack -> setIconPack (DataStore) + IconEngine.setIconPack -> invalidateAll sudah benar, TAPI: (1) AppIcon memakai produceState dengan kunci packageName/componentName/versionCode/sizePx saja, jadi setelah ganti pack ikon di layar TIDAK berubah sampai restart aplikasi — perbaikan: IconEngine kini mengekspos `iconGeneration: StateFlow<Long>` (naik di invalidateAll) dan AppIcon memakainya sebagai kunci produceState (collectAsStateWithLifecycle). (2) Pack tersimpan tidak pernah diterapkan ke IconEngine saat proses restart (activeIconPack hanya di memori, reset ke null) — perbaikan: HomeViewModel mengumpulkan settings.iconPackPackage (distinctUntilChanged) dan memanggil iconEngine.setIconPack. Kunci cache sudah menyertakan pack (IconCache.cacheKey), jadi tidak ada bentrok cache antar pack.
@@ -51,7 +116,8 @@ Pola-pola berikut SUDAH menjadi rule deterministik di `verify_kotlin_syntax.py` 
 - **Catatan**: GET /git/trees untuk 6 subtree itu tetap 404 bahkan SETELAH bottom-up rebuild + PATCH sukses — GET tersebut bukan sumber kebenaran; yang menentukan adalah PATCH ref berhasil dan `verify` menunjukkan head baru.
 
 ## Tugas Aktif Selanjutnya (Next Actions)
-1. Push Fase 3 + STATE.md ini — pantau CI run baru sampai hijau.
-2. Cek visual kaca di Pixel 9 Pro XL dan Redmi 9C (nilai lens/alpha Fase 2 + folder sheet Fase 3).
-3. Fase 4: Performance pass + R8 evaluasi + smoke test, lalu commit `Release v1.0.0` dan pantau CI rilis.
-4. Jalankan `python3 ~/workspace/custom-skills/android-compose-builder/scripts/verify_kotlin_syntax.py .` sebelum push apa pun.
+1. Push Fase 4 + STATE.md ini — pantau CI run baru sampai hijau.
+2. Commit `Release v1.0.0` (pesan diawali persis itu — memicu Publish tagged release), push via PAT, pantau CI rilis, verifikasi halaman GitHub Release + nama file APK `Slauncher-{abi}-v1.0.0.apk`.
+3. Jalankan smoke test checklist Fase 4 di atas di kedua HP setelah instal APK (termasuk cek visual kaca Pixel 9 Pro XL + Redmi 9C).
+4. v1.0.1 (nanti, bila disetujui): updater in-app — lihat kesenjangan di Status Saat Ini.
+5. Jalankan `python3 ~/workspace/custom-skills/android-compose-builder/scripts/verify_kotlin_syntax.py .` sebelum push apa pun.

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Singleton
 class LauncherAppsRepository @Inject constructor(
@@ -46,6 +47,17 @@ class LauncherAppsRepository @Inject constructor(
 
     private val _apps = MutableStateFlow<List<AppInfo>>(emptyList())
     override val apps: StateFlow<List<AppInfo>> = _apps.asStateFlow()
+
+    /**
+     * True setelah satu pemuatan awal selesai dan mengisi [_apps].
+     * Pemuatan awal sudah dijalankan konstruktor (init) di
+     * [Dispatchers.Default]; [refresh] yang dipanggil HomeViewModel
+     * sesaat sesudahnya tidak perlu mengulang pemindaian
+     * getActivityList + getPackageInfo yang sama. Receiver paket
+     * tetap selalu memanggil [loadApps] langsung, jadi instalasi
+     * atau hapus aplikasi tidak pernah terlewat oleh flag ini.
+     */
+    private val initialLoadCompleted = AtomicBoolean(false)
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -70,7 +82,9 @@ class LauncherAppsRepository @Inject constructor(
     }
 
     override suspend fun refresh() {
-        withContext(Dispatchers.Default) { loadApps() }
+        withContext(Dispatchers.Default) {
+            if (!initialLoadCompleted.get()) loadApps()
+        }
     }
 
     override fun search(query: String): List<AppInfo> {
@@ -163,6 +177,7 @@ class LauncherAppsRepository @Inject constructor(
                 labelCollator.compare(first.label, second.label)
             }
         _apps.value = loaded
+        initialLoadCompleted.set(true)
     }
 
     private fun readVersionCode(packageName: String): Long {

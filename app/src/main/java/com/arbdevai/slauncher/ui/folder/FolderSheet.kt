@@ -1,6 +1,5 @@
 package com.arbdevai.slauncher.ui.folder
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -132,24 +131,32 @@ fun FolderSheet(
                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
                     ) {
-                        items(memberApps, key = { app -> app.packageName }) { app ->
-                            Box {
-                                AppGridItem(
-                                    app = app,
-                                    onClick = { onLaunchApp(app) },
-                                    onLongClick = { menuApp = app }
-                                )
-                                AppLongPressMenu(
-                                    app = app,
-                                    expanded = menuApp == app,
-                                    onDismiss = { menuApp = null },
-                                    onLaunch = { onLaunchApp(app) },
-                                    onAppInfo = { onAppInfo(app) },
-                                    onUninstall = { onUninstall(app) },
-                                    onRemoveFromFolder = { onRemoveApp(app) }
-                                )
-                            }
+                        items(
+                            memberApps,
+                            key = { app -> app.packageName },
+                            contentType = { "app" }
+                        ) { app ->
+                            AppGridItem(
+                                app = app,
+                                onClick = { onLaunchApp(app) },
+                                onLongClick = { menuApp = app }
+                            )
                         }
+                    }
+                    // Satu menu konteks untuk seluruh grid isi folder,
+                    // di-render sekali di luar grid (sebelumnya satu
+                    // DropdownMenu per item).
+                    val sheetMenuApp = menuApp
+                    if (sheetMenuApp != null) {
+                        AppLongPressMenu(
+                            app = sheetMenuApp,
+                            expanded = true,
+                            onDismiss = { menuApp = null },
+                            onLaunch = { onLaunchApp(sheetMenuApp) },
+                            onAppInfo = { onAppInfo(sheetMenuApp) },
+                            onUninstall = { onUninstall(sheetMenuApp) },
+                            onRemoveFromFolder = { onRemoveApp(sheetMenuApp) }
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -237,7 +244,11 @@ fun FolderSheet(
                             .fillMaxWidth()
                             .heightIn(max = 360.dp)
                     ) {
-                        items(eligibleApps, key = { app -> app.packageName }) { app ->
+                        items(
+                            eligibleApps,
+                            key = { app -> app.packageName },
+                            contentType = { "app" }
+                        ) { app ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

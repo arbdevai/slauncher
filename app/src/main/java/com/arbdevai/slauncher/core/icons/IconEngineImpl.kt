@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.util.LruCache
 import androidx.compose.ui.geometry.Size
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +60,20 @@ class IconEngineImpl @Inject constructor(
     private val _iconGeneration = MutableStateFlow(0L)
     override val iconGeneration: StateFlow<Long> = _iconGeneration.asStateFlow()
 
+    /**
+     * Cache memori (LRU, 1/8 heap, ukuran dihitung dari byteCount
+     * bitmap): ikon yang baru tampil tidak perlu di-decode ulang dari
+     * disk setiap kali item grid/drawer masuk kembali ke layar saat
+     * scroll. Kunci sama dengan kunci cache disk. Dibersihkan penuh
+     * saat [invalidateAll] karena kunci tidak bisa diurai balik
+     * per package.
+     */
+    private val memoryCache = object : LruCache<String, Bitmap>(MEMORY_CACHE_MAX_KB) {
+        override fun sizeOf(key: String, bitmap: Bitmap): Int {
+            return (bitmap.byteCount / 1024).coerceAtLeast(1)
+        }
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override suspend fun loadIcon(
@@ -71,8 +86,13 @@ class IconEngineImpl @Inject constructor(
         val pack = activeIconPack
         val key = iconCache.cacheKey(packageName, versionCode, pack, safeSize)
         val readGeneration = generation.get()
+        val memoryHit = memoryCache.get(key)
+        if (memoryHit != null && generation.get() == readGeneration) {
+            return@withContext memoryHit
+        }
         val cached = iconCache.get(key)
         if (cached != null && generation.get() == readGeneration) {
+            memoryCache.put(key, cached)
             return@withContext cached
         }
         val drawable = resolveRawDrawable(pack, componentName)
@@ -81,6 +101,7 @@ class IconEngineImpl @Inject constructor(
         } else {
             renderFallback(safeSize)
         }
+        memoryCache.put(key, bitmap)
         iconCache.put(key, bitmap)
         iconCache.trimToSize()
         bitmap
@@ -101,6 +122,7 @@ class IconEngineImpl @Inject constructor(
 
     override fun invalidateAll() {
         _iconGeneration.value = generation.incrementAndGet()
+        memoryCache.evictAll()
         scope.launch { iconCache.clear() }
     }
 
@@ -199,6 +221,10 @@ class IconEngineImpl @Inject constructor(
 
         /** Isi ikon sebagai fraksi sisi plate (PRD: 68-70%). */
         const val CONTENT_FRACTION: Float = 0.70f
+
+        /** Batas cache memori: 1/8 heap maksimum, dalam KB. */
+        private val MEMORY_CACHE_MAX_KB: Int =
+            (Runtime.getRuntime().maxMemory() / 1024 / 8).toInt().coerceAtLeast(1024)
 
         private const val MIN_SIZE_PX = 1
     }

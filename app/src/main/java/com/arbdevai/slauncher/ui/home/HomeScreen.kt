@@ -126,6 +126,29 @@ fun HomeScreen(
         folder.id == openFolderId
     }
 
+    /**
+     * Anggota tiap folder dihitung sekali per perubahan daftar aplikasi
+     * atau folder (bukan per item grid per rekomposisi): sebelumnya
+     * filter `allApps.filter { packageName in folder.packages }`
+     * berjalan di dalam lambda item LazyVerticalGrid dan dihitung ulang
+     * untuk setiap folder setiap kali grid di-rekomposisi. Pemetaan
+     * lewat associateBy membuat totalnya linear, bukan kuadratik.
+     */
+    val folderMembers = remember(uiState.allApps, uiState.folders) {
+        val byPackage = uiState.allApps.associateBy { app -> app.packageName }
+        uiState.folders.associate { folder ->
+            folder.id to folder.packages.mapNotNull { packageName ->
+                byPackage[packageName]
+            }
+        }
+    }
+    val eligibleApps = remember(uiState.allApps, uiState.folders) {
+        val folderPackages = uiState.folders
+            .flatMap { folder -> folder.packages }
+            .toSet()
+        uiState.allApps.filter { app -> app.packageName !in folderPackages }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -177,38 +200,28 @@ fun HomeScreen(
                                 is HomeGridItem.AppItem -> "app:${item.app.packageName}"
                                 is HomeGridItem.FolderItem -> "folder:${item.folder.id}"
                             }
+                        },
+                        contentType = { item ->
+                            when (item) {
+                                is HomeGridItem.AppItem -> "app"
+                                is HomeGridItem.FolderItem -> "folder"
+                            }
                         }
                     ) { item ->
                         when (item) {
                             is HomeGridItem.AppItem -> {
                                 val app = item.app
-                                Box {
-                                    AppGridItem(
-                                        app = app,
-                                        onClick = { viewModel.launch(context, app) },
-                                        onLongClick = { menuApp = app }
-                                    )
-                                    AppLongPressMenu(
-                                        app = app,
-                                        expanded = menuApp == app,
-                                        onDismiss = { menuApp = null },
-                                        onLaunch = { viewModel.launch(context, app) },
-                                        onAppInfo = { viewModel.openAppInfo(context, app) },
-                                        onUninstall = { viewModel.uninstall(context, app) },
-                                        onAddToDock = { viewModel.addToDock(app) },
-                                        onAddToFolder = { addToFolderApp = app },
-                                        onHideApp = { viewModel.hideApp(app) }
-                                    )
-                                }
+                                AppGridItem(
+                                    app = app,
+                                    onClick = { viewModel.launch(context, app) },
+                                    onLongClick = { menuApp = app }
+                                )
                             }
                             is HomeGridItem.FolderItem -> {
                                 val folder = item.folder
-                                val members = uiState.allApps.filter { app ->
-                                    app.packageName in folder.packages
-                                }
                                 FolderGridItem(
                                     folder = folder,
-                                    memberApps = members,
+                                    memberApps = folderMembers[folder.id].orEmpty(),
                                     onClick = { openFolderId = folder.id },
                                     onLongClick = { openFolderId = folder.id }
                                 )
@@ -220,15 +233,8 @@ fun HomeScreen(
 
             DockBar(
                 dockApps = uiState.dockApps,
-                menuApp = menuApp,
-                onMenuDismiss = { menuApp = null },
                 onAppClick = { app -> viewModel.launch(context, app) },
                 onAppLongClick = { app -> menuApp = app },
-                onAppInfo = { app -> viewModel.openAppInfo(context, app) },
-                onUninstall = { app -> viewModel.uninstall(context, app) },
-                onRemoveFromDock = { app -> viewModel.removeFromDock(app) },
-                onAddToFolder = { app -> addToFolderApp = app },
-                onHideApp = { app -> viewModel.hideApp(app) },
                 onOpenDrawer = onOpenDrawer,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -238,19 +244,41 @@ fun HomeScreen(
         }
     }
 
+    // Satu menu konteks untuk seluruh Home (grid + dock), di-render
+    // sekali di luar grid: sebelumnya satu DropdownMenu dibuat per item
+    // grid dan per item dock. Menu dock menawarkan "Hapus dari dock",
+    // menu grid menawarkan "Tambah ke dock"; bila aplikasi sudah di
+    // dock, menu yang sama menampilkan aksi hapus.
+    val currentMenuApp = menuApp
+    if (currentMenuApp != null) {
+        val isDockApp = currentMenuApp in uiState.dockApps
+        AppLongPressMenu(
+            app = currentMenuApp,
+            expanded = true,
+            onDismiss = { menuApp = null },
+            onLaunch = { viewModel.launch(context, currentMenuApp) },
+            onAppInfo = { viewModel.openAppInfo(context, currentMenuApp) },
+            onUninstall = { viewModel.uninstall(context, currentMenuApp) },
+            onAddToDock = if (!isDockApp) {
+                { viewModel.addToDock(currentMenuApp) }
+            } else {
+                null
+            },
+            onRemoveFromDock = if (isDockApp) {
+                { viewModel.removeFromDock(currentMenuApp) }
+            } else {
+                null
+            },
+            onAddToFolder = { addToFolderApp = currentMenuApp },
+            onHideApp = { viewModel.hideApp(currentMenuApp) }
+        )
+    }
+
     val folderToShow = openFolder
     if (folderToShow != null) {
-        val memberApps = uiState.allApps.filter { app ->
-            app.packageName in folderToShow.packages
-        }
-        val eligibleApps = uiState.allApps.filter { app ->
-            uiState.folders.none { folder ->
-                app.packageName in folder.packages
-            }
-        }
         FolderSheet(
             folder = folderToShow,
-            memberApps = memberApps,
+            memberApps = folderMembers[folderToShow.id].orEmpty(),
             eligibleApps = eligibleApps,
             onDismiss = { openFolderId = null },
             onRename = { name -> viewModel.renameFolder(folderToShow.id, name) },
@@ -281,15 +309,8 @@ fun HomeScreen(
 @Composable
 private fun DockBar(
     dockApps: List<AppInfo>,
-    menuApp: AppInfo?,
-    onMenuDismiss: () -> Unit,
     onAppClick: (AppInfo) -> Unit,
     onAppLongClick: (AppInfo) -> Unit,
-    onAppInfo: (AppInfo) -> Unit,
-    onUninstall: (AppInfo) -> Unit,
-    onRemoveFromDock: (AppInfo) -> Unit,
-    onAddToFolder: (AppInfo) -> Unit,
-    onHideApp: (AppInfo) -> Unit,
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -307,17 +328,6 @@ private fun DockBar(
                         onClick = { onAppClick(app) },
                         onLongClick = { onAppLongClick(app) },
                         showLabel = false
-                    )
-                    AppLongPressMenu(
-                        app = app,
-                        expanded = menuApp == app,
-                        onDismiss = onMenuDismiss,
-                        onLaunch = { onAppClick(app) },
-                        onAppInfo = { onAppInfo(app) },
-                        onUninstall = { onUninstall(app) },
-                        onRemoveFromDock = { onRemoveFromDock(app) },
-                        onAddToFolder = { onAddToFolder(app) },
-                        onHideApp = { onHideApp(app) }
                     )
                 }
             }
