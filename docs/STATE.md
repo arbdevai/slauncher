@@ -1,11 +1,11 @@
 # Project State & Session Memory — Slauncher
 
 ## Status Saat Ini
-- **Fase Aktif:** Fase 1 + Fase 2 + Fase 3 + Fase 4 SELESAI dan sudah push (CI hijau, run 46584850341). In-app updater SELESAI, push commit a099fafd, CI hijau run 46586105090. Berikutnya: commit `Release v1.0.0` (BUKAN oleh worker updater).
+- **Fase Aktif:** Fase 1 + Fase 2 + Fase 3 + Fase 4 SELESAI dan sudah push (CI hijau, run 46584850341). In-app updater SELESAI, push commit a099fafd, CI hijau run 46586105090. Rilis v1.0.0: commit `Release v1.0.0` (push via PAT, 2026-12-01) — memicu step "Publish tagged release" di workflow, tag v1.0.0. Berikutnya: smoke test di kedua HP setelah instal APK dari GitHub Release.
 - **Kesenjangan yang diketahui:** tidak ada kesenjangan terbuka untuk v1.0.0. Updater in-app yang sebelumnya tercatat di sini sudah diimplementasikan (lihat "In-App Updater").
 - **Versi Terakhir:** v1.0.0 (versionCode: 10000)
-- **Status CI Terakhir:** Run 46586105090 (commit a099fafd, updater) SUCCESS.
-- **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 5ac3c1ca2c1b3eee6c8a07768da8bd01838c9e91).
+- **Status CI Terakhir:** Run 46586105090 (commit a099fafd, updater) SUCCESS. Rilis v1.0.0: run CI rilis dicatat setelah push commit `Release v1.0.0` (lihat "Rilis v1.0.0" di bawah).
+- **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 974f4ec1c8da68c05c588c172a2d2390aa4203d6).
 - **Keystore/Secrets:** Release keystore di keystore/slauncher-release.keystore (gitignored), kredensial di ~/.slauncher-release-signing.env (600, jangan hilang). 4 secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) sudah di-set via PAT + sealed-box. keytool dari Temurin JRE 17 tarball via curl+proxy (/tmp/jre17) karena apt-get di VM ini hang (apt tidak pakai proxy).
 
 ## Keputusan Terkunci (2026-12-01)
@@ -139,8 +139,14 @@ Pola-pola berikut SUDAH menjadi rule deterministik di `verify_kotlin_syntax.py` 
 - **Flat POST /git/trees + base_tree menghilangkan subtree** — Push Wave 2 (58 file) membuat commit 6275cb27/8403999d tapi PATCH ref selalu gagal: 422 `Object does not exist`, lalu 500. Diagnosis: GET rekursif tree 943be612 menunjukkan 6 subtree 404 saat diambil satu per satu (`app/src/main`, `app/src/main/java`, `app/src/main/java/com/arbdevai`, `.../slauncher/data`, `.../ui/home`, `.../ui/theme`) — flat POST mengembalikan root tree yang mereferensikan subtree yang tidak pernah tersimpan GitHub. Commit dengan tree lama (probe 45a1de6b) bisa di-PATCH (200), commit dengan tree baru selalu gagal — isolasi A/B membuktikan tree-nya yang rusak, bukan pesan commit. Perbaikan: bangun tree bottom-up — POST tiap direktori dari yang terdalam ke root (SHA hasil identik, git content-addressed), lalu buat commit + PATCH; PATCH ke 42b6d196 berhasil 200. Helper `github_pat_slauncher.py` sudah diperbaiki: `create_tree_bottom_up()` + `patch_ref_with_retry()` (3x, jeda 30 dtk untuk 422/500). Jangan kembali ke flat POST + base_tree.
 - **Catatan**: GET /git/trees untuk 6 subtree itu tetap 404 bahkan SETELAH bottom-up rebuild + PATCH sukses — GET tersebut bukan sumber kebenaran; yang menentukan adalah PATCH ref berhasil dan `verify` menunjukkan head baru.
 
+## Rilis v1.0.0 (2026-12-01)
+
+- Commit `Release v1.0.0` (pesan diawali persis itu — memicu step "Check for Release" di workflow, tag v1.0.0 diekstrak dari pesan commit) push via PAT helper. Hash commit + run CI rilis dicatat di sini setelah push/CI selesai.
+- Workflow `.github/workflows/build-apk.yml`: rename APK ke `Slauncher-{abi}-v<version>.apk`, step "Generate professional zero-emoji release notes" (`.github/scripts/generate_release_notes.py` -> `RELEASE_NOTES.md`), step "Publish tagged release" (softprops/action-gh-release@v2, tag v1.0.0, files `app/build/outputs/apk/release/*.apk`).
+- R8 TETAP MATI di v1.0.0 (lihat "Keputusan R8 (Fase 4)"). versionCode 10000, versionName 1.0.0 — tidak diubah di commit rilis.
+
 ## Tugas Aktif Selanjutnya (Next Actions)
-1. Commit `Release v1.0.0` (pesan diawali persis itu — memicu Publish tagged release), push via PAT, pantau CI rilis, verifikasi halaman GitHub Release + nama file APK `Slauncher-{abi}-v1.0.0.apk`. BUKAN oleh worker updater.
-2. Jalankan smoke test checklist Fase 4 di atas di kedua HP setelah instal APK (termasuk cek visual kaca Pixel 9 Pro XL + Redmi 9C).
+1. Verifikasi GitHub Release v1.0.0 terbit (tag v1.0.0, nama file APK `Slauncher-{abi}-v1.0.0.apk`) lalu catat hash commit + run CI rilis di "Rilis v1.0.0" di atas.
+2. Jalankan smoke test checklist Fase 4 di atas di kedua HP setelah instal APK dari GitHub Release (termasuk cek visual kaca Pixel 9 Pro XL + Redmi 9C).
 3. Smoke test updater di HP (setelah ada rilis v1.0.1 di GitHub): buka Settings > Pembaruan > Periksa update (harus menemukan v1.0.1), unduh (progres tampil), instal (izin sumber tak dikenal bila belum aktif), verifikasi versi terpasang berubah. Cek berkala 24 jam + notifikasi tidak bisa diuji cepat tanpa menunggu — verifikasi lewat log WorkManager bila perlu.
 4. Jalankan `python3 ~/workspace/custom-skills/android-compose-builder/scripts/verify_kotlin_syntax.py .` sebelum push apa pun.
