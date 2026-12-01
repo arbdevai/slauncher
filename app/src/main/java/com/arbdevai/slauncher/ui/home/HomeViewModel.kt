@@ -81,7 +81,7 @@ class HomeViewModel @Inject constructor(
                 val allApps = apps.filter { app ->
                     app.packageName !in hidden
                 }
-                val dock = resolveDock(allApps, settings.dockApps)
+                val dock = resolveDock(allApps, settings.dockApps, settings.dockAppsSet)
                 // Home baru (Wave 2): grid hanya berisi folder + favorit.
                 // Semua aplikasi pindah ke drawer. Aturan folder tetap:
                 // aplikasi yang sudah di folder tidak tampil di grid
@@ -91,6 +91,7 @@ class HomeViewModel @Inject constructor(
                 val favorites = resolveFavorites(
                     allApps,
                     settings.favoriteApps,
+                    settings.favoriteAppsSet,
                     folderPackages
                 )
                 HomeUiState(
@@ -285,7 +286,16 @@ class HomeViewModel @Inject constructor(
      * Mengubah daftar paket favorit tersimpan menjadi daftar [AppInfo].
      * Bila belum ada favorit tersimpan dan daftar aplikasi sudah
      * tersedia, favorit default dihitung dari paket terkenal lalu
-     * disimpan — pola yang sama dengan dock default.
+     * disimpan — pola yang sama dengan dock default. Seed default
+     * HANYA bila kunci favorite_apps belum pernah ditulis sama
+     * sekali ([favoritesSet] false): daftar kosong yang sudah
+     * pernah ditulis berarti pengguna sengaja mengosongkan favorit
+     * (hapus satu per satu sampai nol, atau restore backup kosong),
+     * dan itu nilai yang valid — TIDAK di-seed ulang. Sebelum
+     * perbaikan ini, daftar kosong selalu dianggap "belum
+     * diinisialisasi", sehingga menghapus favorit terakhir langsung
+     * mengembalikan 4 favorit default (Telepon, Message, Chrome,
+     * kamera) — bug hotfix v1.2.1.
      *
      * Keputusan default (Wave 2): favorit awal = 4 aplikasi default
      * dock (telepon, pesan, browser, kamera — computeDefaultDock yang
@@ -298,6 +308,7 @@ class HomeViewModel @Inject constructor(
     private suspend fun resolveFavorites(
         apps: List<AppInfo>,
         storedFavoritePackages: List<String>,
+        favoritesSet: Boolean,
         folderPackages: Set<String>
     ): List<AppInfo> {
         val byPackage = apps.associateBy { it.packageName }
@@ -305,6 +316,7 @@ class HomeViewModel @Inject constructor(
             return storedFavoritePackages.mapNotNull { byPackage[it] }
                 .filter { app -> app.packageName !in folderPackages }
         }
+        if (favoritesSet) return emptyList()
         if (apps.isEmpty()) return emptyList()
         val computed = computeDefaultDock(apps)
             .filter { app -> app.packageName !in folderPackages }
@@ -315,16 +327,23 @@ class HomeViewModel @Inject constructor(
     /**
      * Mengubah daftar package dock tersimpan menjadi daftar [AppInfo].
      * Bila belum ada dock tersimpan dan daftar aplikasi sudah tersedia,
-     * dock default dihitung dari paket terkenal lalu disimpan.
+     * dock default dihitung dari paket terkenal lalu disimpan. Seed
+     * default HANYA bila kunci dock_apps belum pernah ditulis sama
+     * sekali ([dockSet] false): daftar kosong yang sudah pernah
+     * ditulis berarti pengguna sengaja mengosongkan dock, dan itu
+     * nilai yang valid — TIDAK di-seed ulang (bug yang sama dengan
+     * favorit, lihat resolveFavorites).
      */
     private suspend fun resolveDock(
         apps: List<AppInfo>,
-        storedDockPackages: List<String>
+        storedDockPackages: List<String>,
+        dockSet: Boolean
     ): List<AppInfo> {
         if (storedDockPackages.isNotEmpty()) {
             val byPackage = apps.associateBy { it.packageName }
             return storedDockPackages.mapNotNull { byPackage[it] }
         }
+        if (dockSet) return emptyList()
         if (apps.isEmpty()) return emptyList()
         val computed = computeDefaultDock(apps)
         settingsRepository.setDockApps(computed.map { it.packageName })

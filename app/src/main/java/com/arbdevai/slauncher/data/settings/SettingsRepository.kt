@@ -28,7 +28,20 @@ data class LauncherSettings(
     val drawerSort: String = "name",
     val recentsGestureEnabled: Boolean = false,
     val dockApps: List<String> = emptyList(),
+    /**
+     * True bila kunci dock_apps sudah pernah ditulis ke DataStore
+     * (oleh seed default, tambah/hapus pengguna, atau restore
+     * backup). Membedakan "belum pernah diinisialisasi" (seed
+     * default sekali) dari "sengaja dikosongkan" (daftar kosong
+     * adalah nilai valid, JANGAN di-seed ulang) — lihat
+     * HomeViewModel.resolveDock / resolveFavorites.
+     */
+    val dockAppsSet: Boolean = false,
     val favoriteApps: List<String> = emptyList(),
+    /**
+     * Sama seperti [dockAppsSet], untuk kunci favorite_apps.
+     */
+    val favoriteAppsSet: Boolean = false,
     val wallpaperSource: String = WALLPAPER_SOURCE_SYSTEM,
     val wallpaperBuiltinId: String = WALLPAPER_BUILTIN_GRAPHITE,
     /**
@@ -75,11 +88,13 @@ class SettingsRepository @Inject constructor(
                     ?.map { it.trim() }
                     ?.filter { it.isNotEmpty() }
                     ?: emptyList(),
+                dockAppsSet = preferences.contains(Keys.DOCK_APPS),
                 favoriteApps = preferences[Keys.FAVORITE_APPS]
                     ?.split(",")
                     ?.map { it.trim() }
                     ?.filter { it.isNotEmpty() }
                     ?: emptyList(),
+                favoriteAppsSet = preferences.contains(Keys.FAVORITE_APPS),
                 wallpaperSource = preferences[Keys.WALLPAPER_SOURCE]
                     ?: WALLPAPER_SOURCE_SYSTEM,
                 wallpaperBuiltinId = preferences[Keys.WALLPAPER_BUILTIN_ID]
@@ -129,6 +144,13 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Daftar paket aplikasi dock. Daftar kosong yang ditulis di
+     * sini adalah nilai yang valid dan disengaja (pengguna menghapus
+     * semua dock) — HomeViewModel membedakannya dari "belum pernah
+     * ditulis" lewat [LauncherSettings.dockAppsSet] dan TIDAK
+     * me-seed ulang ke default.
+     */
     suspend fun setDockApps(packages: List<String>) {
         dataStore.edit { preferences ->
             preferences[Keys.DOCK_APPS] = packages.joinToString(",")
@@ -136,10 +158,13 @@ class SettingsRepository @Inject constructor(
     }
 
     /**
-     * Daftar paket aplikasi favorit di Home. Daftar kosong berarti
-     * belum ada yang disimpan — HomeViewModel mengisinya dengan
-     * favorit default (lihat resolveFavorites) saat pertama kali
-     * daftar aplikasi tersedia.
+     * Daftar paket aplikasi favorit di Home. Daftar kosong yang
+     * ditulis di sini adalah nilai yang valid dan disengaja
+     * (pengguna menghapus semua favorit, atau restore backup
+     * kosong) — HomeViewModel membedakannya dari "belum pernah
+     * ditulis" lewat [LauncherSettings.favoriteAppsSet] dan TIDAK
+     * me-seed ulang ke default. Menulis daftar kosong menyimpan
+     * string "" sehingga kuncinya tetap ada di DataStore.
      */
     suspend fun setFavoriteApps(packages: List<String>) {
         dataStore.edit { preferences ->

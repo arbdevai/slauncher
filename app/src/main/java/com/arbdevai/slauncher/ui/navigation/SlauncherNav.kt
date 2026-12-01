@@ -66,7 +66,11 @@ fun SlauncherNav(
             DrawerScreen(
                 viewModel = hiltViewModel(),
                 onOpenSearch = { navController.navigate("search") },
-                onOpenSettings = { navController.navigate("settings") }
+                onOpenSettings = { navController.navigate("settings") },
+                // v1.2.1 Bagian 1/4: fling cepat ke bawah menutup
+                // drawer (DrawerCloseScrollConnection); back sistem
+                // tetap lewat pop back stack bawaan NavHost.
+                onCloseDrawer = { navController.popBackStack() }
             )
         }
         composable("search") {
