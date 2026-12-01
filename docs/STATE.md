@@ -548,7 +548,7 @@ Laporan user 2026-12-02 02:43 WIB: membuka drawer ("Semua aplikasi") di v1.1.4 l
 
 ### Verifikasi
 - Validator `verify_kotlin_syntax.py`: 0 hard error (60 file Kotlin, 10 XML).
-- Commit: (diisi push susulan) — CI hijau run (diisi push susulan).
+- Commit: `30cc3f446ef65532e1e6a01e28bfe376c64a557c` — CI hijau run 46730932737 (https://github.com/arbdevai/slauncher/actions/runs/46730932737), semua step success (step rilis skipped — commit bukan `Release v`).
 
 ### Smoke test Bagian 1/2 (jalankan di kedua HP setelah instal build ini)
 - [ ] Drawer: buka dari Home (tombol grid / geser ke atas) — TIDAK force close; grid alfabetis penuh tampil; scroll panjang mulus.
