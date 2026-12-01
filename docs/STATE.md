@@ -9,7 +9,7 @@
 - **Kesenjangan yang diketahui:** tidak ada kesenjangan terbuka untuk v1.0.0. Updater in-app yang sebelumnya tercatat di sini sudah diimplementasikan (lihat "In-App Updater").
 - **v1.1.1 — hotfix (mode otonom, 2026-12-01):** feedback user dari screenshot smoke test v1.1.0 (15:43 WIB): drawer kosong, panel Home raksasa, judul tak terbaca, tidak ada menu log yang bisa di-copy. Diagnosis + perbaikan (lihat "Hotfix v1.1.1" di bawah) + layar Diagnostik/Log baru + gaya referensi Liquid Glass ("Liquid Glass Foundations": blur 24, highlight 12%, radius 16/10/20/24). Haze Glass GUGUR (minCompileSdk 37 vs compileSdk 36) — jalur tune Backdrop. R8 TETAP MATI di v1.1.1.
 - **Versi Terakhir:** v1.1.1 (versionCode: 10101)
-- **Status CI Terakhir:** Run 46587270869 (commit 96449931, Release v1.0.0) SUCCESS — semua step hijau termasuk "Publish tagged release".
+- **Status CI Terakhir:** Run 46611930943 (commit 481df838, Hotfix v1.1.1) SUCCESS — semua step hijau; step rilis skipped (bukan commit Release).
 - **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 964499312e7816667175df6f023390372ff6d26a).
 - **Keystore/Secrets:** Release keystore di keystore/slauncher-release.keystore (gitignored), kredensial di ~/.slauncher-release-signing.env (600, jangan hilang). 4 secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) sudah di-set via PAT + sealed-box. keytool dari Temurin JRE 17 tarball via curl+proxy (/tmp/jre17) karena apt-get di VM ini hang (apt tidak pakai proxy).
 
@@ -400,6 +400,11 @@ Jalankan di Pixel 9 Pro XL (refraksi) dan Redmi 9C (mode solid) setelah instal A
 - [ ] Gaya kaca: dock/search/sheet/folder/ikon terlihat seperti referensi (blur 24, highlight 12%, tint langit/teal) di wallpaper terang maupun gelap; teks di atas kaca tetap terbaca; Redmi 9C tetap solid/frosted (bukan transparan mentah).
 - [ ] Ikon cache v3: setelah update dari v1.1.0, semua ikon me-render ulang ke plate baru (α 0.48, sheen 0.12) — tidak ada campuran plate lama/baru.
 - [ ] Regresi: favorit, folder, gesture recent, ghost touch, wallpaper picker, updater (Settings > Pembaruan menampilkan v1.1.1 (10101)) — semua seperti v1.1.0.
+
+## Rilis v1.1.1 (2026-12-01)
+- Hotfix: commit 481df838, CI hijau run 46611930943.
+- Commit `Release v1.1.1` memicu step "Check for Release" di workflow (tag v1.1.1 diekstrak dari pesan commit) — GitHub Release terbit otomatis dengan 5 APK format `Slauncher-{abi}-v1.1.1.apk`.
+- (Detail rilis — URL + ukuran APK — dicatat setelah CI rilis hijau, lihat commit docs lanjutan.)
 
 ## Tugas Aktif Selanjutnya (Next Actions)
 1. Jalankan smoke test v1.1.1 di kedua HP setelah instal APK dari GitHub Release (lihat "Smoke Test v1.1.1" di atas) — terutama Redmi 9C mode SOLID: panel raksasa hilang + drawer menampilkan semua aplikasi.
