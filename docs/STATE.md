@@ -569,7 +569,7 @@ Keputusan user 2026-12-02 ~03:57 WIB: STOP patch berlapis, rewrite UI Slauncher 
 - **Keputusan — `WidgetArea` kosong tetap merender `Box` + padding:** bila belum ada widget terpasang, area widget kini kosong (hanya padding 12dp vertikal dari modifier HomeScreen, ~24dp ruang kosong) — tidak ada placeholder/pesan pengganti. Alasan: Home memang sengaja tidak menampilkan semua aplikasi dan tidak butuh CTA; ruang kosong itu hilang sendiri begitu widget pertama ditambah. Bila koordinator/user merasa 24dp itu mengganggu, opsi: kembalikan `WidgetArea` hanya bila placements tidak kosong — bukan tambah tombol lagi.
 - **Verifikasi:** `verify_kotlin_syntax.py` 0 hard error (61 file Kotlin, 10 XML); grep `Glass|sheen|tint(` di `ui/home/` + `WidgetArea.kt` bersih; grep "Tambah widget" di `app/src` hanya kena komentar riwayat di `Theme.kt`/`HomeScreen.kt`/`WidgetArea.kt`.
 - **Commit / CI:** commit 7aab6c2f, CI hijau run 46748348339 (semua step hijau; step "Generate professional zero-emoji release notes" + "Publish tagged release" skipped — bukan commit Release).
-- **Commit docs:** TBD (commit docs ini; hash + CI dicatat koordinator).
+- **Commit docs:** 8d6ced5e (STATE.md Bagian 2 commit docs + Bagian 3/6), CI hijau run 46749609547.
 
 ## v1.1.5 — Bagian 1/2 Drawer force close (hotfix, SELESAI)
 
