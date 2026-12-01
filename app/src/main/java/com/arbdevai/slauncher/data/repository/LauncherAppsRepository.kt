@@ -7,7 +7,7 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
-import android.content.pm.ShortcutQuery
+import android.content.pm.LauncherApps.ShortcutQuery
 import android.net.Uri
 import android.os.Build
 import android.os.Process

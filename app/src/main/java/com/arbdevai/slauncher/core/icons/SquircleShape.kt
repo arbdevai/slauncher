@@ -93,5 +93,49 @@ class SquircleShape : Shape {
             }
             return path
         }
+
+        /**
+         * Varian android.graphics.Path dari squircle yang sama (matematika
+         * sudut identik dengan [createSquirclePath]). Dipakai saat render
+         * bitmap di luar Compose (misal IconEngineImpl memakai
+         * android.graphics.Canvas, yang tidak menerima
+         * androidx.compose.ui.graphics.Path).
+         */
+        fun createAndroidSquirclePath(sidePx: Float): android.graphics.Path {
+            val half = sidePx / 2f
+            val end = half * ENDPOINT_FRACTION
+            val control = end * CONTROL_FRACTION
+            return android.graphics.Path().apply {
+                moveTo(sidePx, half)
+                // Sudut kanan bawah.
+                cubicTo(
+                    sidePx, sidePx - control,
+                    sidePx - control, sidePx,
+                    sidePx - end, sidePx
+                )
+                lineTo(end, sidePx)
+                // Sudut kiri bawah.
+                cubicTo(
+                    control, sidePx,
+                    0f, sidePx - control,
+                    0f, sidePx - end
+                )
+                lineTo(0f, end)
+                // Sudut kiri atas.
+                cubicTo(
+                    0f, control,
+                    control, 0f,
+                    end, 0f
+                )
+                lineTo(sidePx - end, 0f)
+                // Sudut kanan atas.
+                cubicTo(
+                    sidePx - control, 0f,
+                    sidePx, control,
+                    sidePx, end
+                )
+                close()
+            }
+        }
     }
 }

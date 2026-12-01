@@ -27,7 +27,8 @@ data class LauncherSettings(
     val glassEnabled: Boolean = true,
     val powerSaver: Boolean = false,
     val themeMode: String = "system",
-    val drawerSort: String = "name"
+    val drawerSort: String = "name",
+    val dockApps: List<String> = emptyList()
 )
 
 @Singleton
@@ -52,7 +53,12 @@ class SettingsRepository @Inject constructor(
                 glassEnabled = preferences[Keys.GLASS_ENABLED] ?: true,
                 powerSaver = preferences[Keys.POWER_SAVER] ?: false,
                 themeMode = preferences[Keys.THEME_MODE] ?: "system",
-                drawerSort = preferences[Keys.DRAWER_SORT] ?: "name"
+                drawerSort = preferences[Keys.DRAWER_SORT] ?: "name",
+                dockApps = preferences[Keys.DOCK_APPS]
+                    ?.split(",")
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+                    ?: emptyList()
             )
         }
 
@@ -97,6 +103,12 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    suspend fun setDockApps(packages: List<String>) {
+        dataStore.edit { preferences ->
+            preferences[Keys.DOCK_APPS] = packages.joinToString(",")
+        }
+    }
+
     private object Keys {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val ICON_PACK_PACKAGE = stringPreferencesKey("icon_pack_package")
@@ -104,5 +116,6 @@ class SettingsRepository @Inject constructor(
         val POWER_SAVER = booleanPreferencesKey("power_saver")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DRAWER_SORT = stringPreferencesKey("drawer_sort")
+        val DOCK_APPS = stringPreferencesKey("dock_apps")
     }
 }

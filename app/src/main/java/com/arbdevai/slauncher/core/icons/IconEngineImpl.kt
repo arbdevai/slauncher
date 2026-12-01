@@ -183,15 +183,13 @@ class IconEngineImpl @Inject constructor(
             color = PLATE_COLOR
             style = Paint.Style.FILL
         }
-        val path = SquircleShape.createSquirclePath(
-            Size(sizePx.toFloat(), sizePx.toFloat())
-        )
+        val path = SquircleShape.createAndroidSquirclePath(sizePx.toFloat())
         canvas.drawPath(path, paint)
     }
 
     companion object {
         /** Warna plate netral true neutral, sama dengan placeholder di UI. */
-        const val PLATE_COLOR: Int = 0xFF1E1E1E
+        val PLATE_COLOR: Int = 0xFF1E1E1E.toInt()
 
         /** Isi ikon sebagai fraksi sisi plate (PRD: 68-70%). */
         const val CONTENT_FRACTION: Float = 0.70f
