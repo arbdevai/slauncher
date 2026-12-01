@@ -26,6 +26,9 @@
 ## Catatan Bug Terselesaikan & Workaround
 - Belum ada catatan bug.
 
+## Pola Kegagalan CI (CI Failure Patterns)
+- **Backdrop 2.0.0/2.0.1 butuh compileSdk 37** — Run 46576458545 (commit ab086e20) gagal di `:app:checkReleaseAarMetadata`: `Dependency 'io.github.kyant0:backdrop-android:2.0.0' requires libraries and applications that depend on it to compile against version 37 or later`. Terverifikasi dari aar-metadata.properties: 2.0.0-rc01/2.0.0/2.0.1 minCompileSdk=37, sedangkan 2.0.0-alpha03 minCompileSdk=36. Perbaikan: pin Backdrop ke 2.0.0-alpha03. JANGAN naikkan ke 2.0.0+ tanpa menaikkan compileSdk ke 37 + AGP ke versi yang mendukung 37.
+
 ## Tugas Aktif Selanjutnya (Next Actions)
 1. Buat repo GitHub arbdevai/slauncher + setup keystore/secrets (butuh persetujuan push user).
 2. Fase 1: AppList repository via LauncherApps + Home screen + Drawer + Search (vertical slice pertama).

@@ -1,0 +1,116 @@
+package com.arbdevai.slauncher.core.icons
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Cache ikon hasil render di penyimpanan internal aplikasi.
+ *
+ * Satu entri per kombinasi aplikasi, versionCode, icon pack aktif, dan
+ * ukuran render. File disimpan sebagai PNG di direktori `icon_cache`
+ * dalam filesDir. Nama file hanyalah hash hex; tidak ada path absolut
+ * yang disimpan di mana pun. Seluruh akses diserialisasi dengan [Mutex]
+ * dan berjalan di dispatcher IO.
+ */
+@Singleton
+class IconCache @Inject constructor(
+    @ApplicationContext context: Context
+) {
+
+    private val cacheDir = File(context.filesDir, CACHE_DIR_NAME).apply {
+        if (!exists()) mkdirs()
+    }
+
+    private val mutex = Mutex()
+
+    /**
+     * Kunci cache untuk satu ikon hasil render: SHA-256 hex dari
+     * `"$packageName|$versionCode|$iconPack|$sizePx"`. Icon pack null
+     * diwakili string kosong sehingga pergantian pack menghasilkan
+     * kunci yang berbeda.
+     */
+    fun cacheKey(
+        packageName: String,
+        versionCode: Long,
+        iconPack: String?,
+        sizePx: Int
+    ): String {
+        val raw = "$packageName|$versionCode|${iconPack.orEmpty()}|$sizePx"
+        val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        return digest.joinToString(separator = "") { byte -> "%02x".format(byte) }
+    }
+
+    /**
+     * Membaca bitmap dari cache. Mengembalikan null bila tidak ada entri
+     * untuk [key] atau file tidak bisa di-decode.
+     */
+    suspend fun get(key: String): Bitmap? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val file = File(cacheDir, "$key.$FILE_EXTENSION")
+            if (!file.exists()) return@withLock null
+            try {
+                BitmapFactory.decodeFile(file.absolutePath)
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+
+    /**
+     * Menyimpan [bitmap] ke cache di bawah [key] sebagai PNG.
+     * Menimpa entri yang sudah ada dengan kunci yang sama.
+     */
+    suspend fun put(key: String, bitmap: Bitmap) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val file = File(cacheDir, "$key.$FILE_EXTENSION")
+            try {
+                FileOutputStream(file).use { stream ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                }
+            } catch (e: Exception) {
+                file.delete()
+            }
+        }
+    }
+
+    /**
+     * Menghapus file cache tertua (berdasarkan lastModified) sampai total
+     * ukuran direktori berada di bawah [maxBytes]. Default 64 MB.
+     */
+    suspend fun trimToSize(maxBytes: Long = DEFAULT_MAX_BYTES) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val files = cacheDir.listFiles() ?: return@withLock
+            var total = files.sumOf { it.length() }
+            if (total <= maxBytes) return@withLock
+            files.sortedBy { it.lastModified() }.forEach { file ->
+                if (total <= maxBytes) return@forEach
+                val size = file.length()
+                if (file.delete()) total -= size
+            }
+        }
+    }
+
+    /** Menghapus seluruh isi cache. */
+    suspend fun clear() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            cacheDir.listFiles()?.forEach { it.delete() }
+        }
+    }
+
+    companion object {
+        private const val CACHE_DIR_NAME = "icon_cache"
+        private const val FILE_EXTENSION = "png"
+        const val DEFAULT_MAX_BYTES: Long = 64L * 1024L * 1024L
+    }
+}

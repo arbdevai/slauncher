@@ -18,7 +18,7 @@ hilt = "2.52"
 ksp = "2.2.20-2.0.4"
 room = "2.6.1"
 hilt-navigation-compose = "1.2.0"
-backdrop = "2.0.0"
+backdrop = "2.0.0-alpha03"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core-ktx" }
