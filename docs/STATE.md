@@ -406,6 +406,49 @@ Jalankan di Pixel 9 Pro XL (refraksi) dan Redmi 9C (mode solid) setelah instal A
 - Commit `Release v1.1.1` e73be449d00764a6f7e66ab4554268cb8acbad84, CI hijau run 46612767618 — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release".
 - Release: https://github.com/arbdevai/slauncher/releases/tag/v1.1.1 — 5 APK: Slauncher-arm64-v8a-v1.1.1.apk, Slauncher-armeabi-v7a-v1.1.1.apk, Slauncher-universal-v1.1.1.apk, Slauncher-x86-v1.1.1.apk, Slauncher-x86_64-v1.1.1.apk (masing-masing ~46.61 MB; universal ~46.63 MB).
 
+## Hotfix v1.1.2 (2026-12-01, mode otonom)
+
+Feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): panel raksasa hilang dan drawer sudah menampilkan semua aplikasi, TAPI 6 masalah baru: (1) load agak berat, (2) ikon bermasalah — tampil sebagai kotak putih di atas plate kaca gelap, label drawer terpotong, (3) UI/UX Settings jelek, (4) menu log datanya tidak lengkap, cuma scroll doang, tidak guna, (5) frustrasi pace/kualitas, (6) widget tidak support. Hotfix dikerjakan per bagian (1/4 performa, 2/4 ikon + label, 3/4 Settings + log, 4/4 widget), tiap bagian commit + push + CI sendiri. JANGAN bump versionCode/versionName (tetap 10101/1.1.1) sampai commit Release nanti.
+
+### Bagian 1/4 — Performa (SELESAI)
+- Commit ed268c3f84d489e767918c2efe7ccf27f84e9ac8, CI hijau run 46615688786. Isi: race loadApps 2x, IPC versionCode batch, wallpaper gradient 1xH, luminance stride, log performa. (Detail lengkap di laporan worker Bagian 1/4.)
+
+### Bagian 2/4 — Ikon + label (SELESAI)
+
+#### Akar masalah ikon kotak putih — diagnosis dari kode (bukan tebakan)
+- Jalur render tunggal: `AppIcon.kt` hanya menampilkan bitmap dari `IconEngine.loadIcon`; tidak ada jalur UI yang menggambar ikon mentah PackageManager. Semua ikon melewati `IconEngineImpl.renderIcon`.
+- `IconEngineImpl.kt` (lama, `renderIcon`): plate squircle kaca digambar memenuhi bitmap, lalu isi digambar mentah dengan bounds PERSEGI — AdaptiveIcon: `background.setBounds(0, 0, contentSize, contentSize)` + `background.draw(canvas)` lalu foreground yang sama; legacy: `setBounds(left, left, left + contentSize, ...)` + draw. Tidak ada clip/mask ke squircle di mana pun.
+- Background AdaptiveIcon ADALAH persegi penuh: putih untuk Chrome / Brave / Message, hijau untuk Telepon, teal untuk Alpha — persis kotak-kotak di screenshot user (`1000003103_3_6f42.png` Home, `1000003104_4_nf7c.png` drawer). Plate kaca hanya tersisa sebagai rim gelap tipis di sekeliling kotak. Desain PRD ("AdaptiveIcon di-render ulang ke satu bentuk squircle") tidak pernah diterapkan pada isi — hanya plate-nya yang squircle.
+- Perangkat di screenshot adalah Redmi 9C (mode SOLID/frosted, plate alpha 0.88) — kontras kotak putih vs plate gelap makin keras di sana, tapi bug-nya ada di semua perangkat karena mask memang tidak ada.
+
+#### Perbaikan ikon
+- Baru: `drawIconContent()` di `IconEngineImpl.kt` — isi digambar lalu di-mask ke squircle yang sama dengan plate (`SquircleShape.createAndroidSquirclePath(contentSize)` + offset tengah) lewat `saveLayer` + `PorterDuff.Mode.DST_IN`. Dipakai untuk AdaptiveIcon (background + foreground), drawable legacy / icon pack, dan fallback (`sym_def_app_icon` di `renderFallback`, sebelumnya digambar mentah juga).
+- Mask memakai DST_IN, bukan `clipPath`: tepi hasil mask dihaluskan anti-alias oleh `drawPath`, sedangkan `clipPath` bergerigi pada kontras putih-gelap.
+- Background TIDAK dibuang (sengaja): sebagian foreground adalah glyph yang hanya terbaca di atas background-nya sendiri (mis. glyph gelap di atas putih); membuang background akan membuat glyph itu hilang di atas plate gelap. Yang diseragamkan adalah BENTUK (squircle), bukan warna latar — sama seperti mask launcher bawaan. Safe zone AdaptiveIcon (lingkaran 66dp di tengah viewport 108dp) sepenuhnya berada di dalam squircle isi, jadi glyph tidak terpotong; yang terpotong hanya sudut persegi di luar squircle.
+- Ukuran isi tetap 70% plate (`CONTENT_FRACTION`, PRD 68-70%); plate, alpha, sheen, border tidak diubah. Berlaku seragam di Home favorit/dock, drawer, folder (mini-grid 22dp), dan search — semuanya lewat pipeline yang sama.
+- Invalidasi cache: `CACHE_KEY_VERSION` 3 → 4 di `IconCache.kt` (pola yang sama seperti v2→v3 di v1.1.1). Bitmap lama tidak kena-hit; terhapus sendiri oleh `trimToSize` sebagai file tertua.
+
+#### Akar masalah label terpotong + perbaikan
+- `AppGridItem.kt` (dipakai drawer, grid Home, sheet folder): label `maxLines = 1` + `Ellipsis` 12sp — nama panjang dipotong di tengah kata ("APKMirror I...", "Mobile Lege...", "Indosat Oor...", "DevBox (Ro...") padahal sel grid masih punya ruang vertikal.
+- Perbaikan: label boleh 2 baris (`maxLines = 2`, tetap `Ellipsis` bila 2 baris pun tidak muat) + `textAlign = Center`. Dock tidak berubah (`showLabel = false`). Nama folder di `FolderGridItem.kt` diselaraskan sama (2 baris, rata tengah). Baris hasil search (`SearchScreen.kt`, layout horizontal) tetap 1 baris tapi kini memakai `Ellipsis` eksplisit pada label + package name (sebelumnya tanpa overflow, terpotong tanpa penanda).
+- Font tetap 12sp; tinggi baris grid menyesuaikan (baris berisi label 2 baris jadi lebih tinggi — perilaku grid standar).
+
+#### File kunci Bagian 2/4
+- `core/icons/IconEngineImpl.kt` (mask squircle `drawIconContent`, import PorterDuff/PorterDuffXfermode)
+- `core/icons/IconCache.kt` (`CACHE_KEY_VERSION` 3 → 4)
+- `ui/components/AppGridItem.kt` (label 2 baris, rata tengah)
+- `ui/folder/FolderGridItem.kt` (nama folder 2 baris, rata tengah)
+- `ui/search/SearchScreen.kt` (ellipsis label + package di baris hasil)
+- TIDAK disentuh: `feature/widgets/*`, `SettingsScreen.kt`, `feature/diagnostics/*`, versionCode/versionName (10101/1.1.1).
+
+#### Smoke test Bagian 2/4 (jalankan di kedua HP setelah instal build ini)
+- [ ] Ikon bukan lagi kotak: semua ikon berbentuk squircle seragam dengan rim kaca di sekelilingnya (Home, drawer, folder, search); tidak ada sudut persegi putih/hijau/teal yang menonjol.
+- [ ] Ikon cache v4: setelah update dari v1.1.1, semua ikon me-render ulang ke bentuk squircle — tidak ada campuran kotak lama/squircle baru.
+- [ ] Glyph tetap terbaca: ikon dengan glyph gelap di atas latar terang (mis. ikon jam/kalkulator) tetap terlihat — bukan glyph hilang.
+- [ ] Label drawer: "APKMirror Installer", "Mobile Legends", "Indosat Ooredoo", "DevBox (Root)" tampil utuh (maksimal 2 baris); nama yang sangat panjang tetap berakhir ellipsis, bukan terpotong diam-diam.
+- [ ] Label Home/dock/folder/search: konsisten 2 baris (grid/folder) / ellipsis (search); dock tanpa label tidak berubah.
+- [ ] Regresi: favorit, folder, gesture, wallpaper, updater — semua seperti v1.1.1.
+
 ## Tugas Aktif Selanjutnya (Next Actions)
 1. Jalankan smoke test v1.1.1 di kedua HP setelah instal APK dari GitHub Release (lihat "Smoke Test v1.1.1" di atas) — terutama Redmi 9C mode SOLID: panel raksasa hilang + drawer menampilkan semua aplikasi.
 2. Smoke test updater di HP (setelah rilis v1.1.1 di GitHub): buka Settings > Pembaruan > Periksa update (harus menemukan v1.1.1 saat terpasang v1.1.0), unduh (progres tampil), instal (izin sumber tak dikenal bila belum aktif), verifikasi versi terpasang berubah. Cek berkala 24 jam + notifikasi tidak bisa diuji cepat tanpa menunggu — verifikasi lewat log WorkManager bila perlu.

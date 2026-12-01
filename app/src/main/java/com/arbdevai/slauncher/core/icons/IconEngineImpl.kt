@@ -8,6 +8,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
@@ -37,8 +39,11 @@ import javax.inject.Singleton
  *    untuk komponen ini, jatuh ke `PackageManager.getActivityIcon`.
  * 3. Render ke bitmap: plate squircle KACA translusen netral (isi
  *    semi-transparan + sheen atas + border terang), isi drawable di
- *    tengah dengan ukuran 70% dari sisi plate. AdaptiveIcon di-render
- *    lapis background lalu foreground.
+ *    tengah dengan ukuran 70% dari sisi plate, lalu isi di-mask ke
+ *    squircle yang sama dengan plate (saveLayer + DST_IN — lihat
+ *    [drawIconContent]). AdaptiveIcon di-render lapis background
+ *    lalu foreground; mask inilah yang mencegah background
+ *    AdaptiveIcon yang persegi tampil sebagai kotak di atas plate.
  * 4. Simpan hasil ke cache, kembalikan bitmap.
  *
  * Batasan bitmap vs refraksi live: ikon di-render sekali menjadi bitmap
@@ -179,7 +184,8 @@ class IconEngineImpl @Inject constructor(
     /**
      * Me-render [drawable] ke bitmap persegi [sizePx] x [sizePx]:
      * plate squircle kaca translusen memenuhi penuh, isi drawable
-     * di tengah dengan ukuran 70% dari sisi plate.
+     * di tengah dengan ukuran 70% dari sisi plate, di-mask ke
+     * squircle yang sama dengan plate (lihat [drawIconContent]).
      */
     private fun renderIcon(drawable: Drawable, sizePx: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
@@ -192,26 +198,72 @@ class IconEngineImpl @Inject constructor(
         } catch (e: Exception) {
             drawable
         }
+        drawIconContent(canvas, safeDrawable, sizePx, offset, contentSize)
+        return bitmap
+    }
+
+    /**
+     * Menggambar isi ikon di tengah bitmap lalu me-mask-nya ke
+     * squircle yang sama dengan plate, pada [offset] dengan ukuran
+     * [contentSize]. AdaptiveIcon digambar lapis background lalu
+     * foreground; drawable legacy / icon pack digambar utuh.
+     *
+     * AKAR BUG v1.1.1 (kotak putih di screenshot user): isi dulu
+     * digambar mentah dengan bounds persegi — background
+     * AdaptiveIcon adalah persegi penuh (putih untuk Chrome / Brave /
+     * Message, hijau untuk Telepon, teal untuk Alpha), jadi ia
+     * menutupi plate kaca sebagai KOTAK dan hanya menyisakan rim
+     * gelap tipis di sekelilingnya. Mask squircle di sini yang
+     * membuat isi mengikuti bentuk plate.
+     *
+     * Mask memakai saveLayer + DST_IN (bukan clipPath): tepi hasil
+     * mask dihaluskan anti-alias oleh drawPath, sedangkan clipPath
+     * bergerigi pada kontras putih-gelap. Background TIDAK dibuang:
+     * sebagian foreground adalah glyph yang hanya terbaca di atas
+     * background-nya sendiri (mis. glyph gelap di atas putih);
+     * membuang background akan membuat glyph itu hilang di atas
+     * plate gelap. Yang diseragamkan adalah BENTUK (squircle),
+     * bukan warna latar — sama seperti mask launcher bawaan.
+     * Safe zone AdaptiveIcon (lingkaran 66dp di tengah viewport
+     * 108dp) sepenuhnya berada di dalam squircle isi, jadi glyph
+     * tidak terpotong; yang terpotong hanya sudut persegi di luar
+     * squircle.
+     */
+    private fun drawIconContent(
+        canvas: Canvas,
+        drawable: Drawable,
+        sizePx: Int,
+        offset: Float,
+        contentSize: Int
+    ) {
+        canvas.saveLayer(0f, 0f, sizePx.toFloat(), sizePx.toFloat(), null)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            safeDrawable is AdaptiveIconDrawable
+            drawable is AdaptiveIconDrawable
         ) {
             canvas.save()
             canvas.translate(offset, offset)
-            safeDrawable.background?.let { background ->
+            drawable.background?.let { background ->
                 background.setBounds(0, 0, contentSize, contentSize)
                 background.draw(canvas)
             }
-            safeDrawable.foreground?.let { foreground ->
+            drawable.foreground?.let { foreground ->
                 foreground.setBounds(0, 0, contentSize, contentSize)
                 foreground.draw(canvas)
             }
             canvas.restore()
         } else {
             val left = offset.toInt()
-            safeDrawable.setBounds(left, left, left + contentSize, left + contentSize)
-            safeDrawable.draw(canvas)
+            drawable.setBounds(left, left, left + contentSize, left + contentSize)
+            drawable.draw(canvas)
         }
-        return bitmap
+        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+            color = Color.BLACK
+        }
+        val contentPath = SquircleShape.createAndroidSquirclePath(contentSize.toFloat())
+        contentPath.offset(offset, offset)
+        canvas.drawPath(contentPath, maskPaint)
+        canvas.restore()
     }
 
     /**
@@ -229,9 +281,8 @@ class IconEngineImpl @Inject constructor(
         }
         if (fallback != null) {
             val contentSize = (sizePx * CONTENT_FRACTION).toInt().coerceAtLeast(1)
-            val offset = (sizePx - contentSize) / 2
-            fallback.setBounds(offset, offset, offset + contentSize, offset + contentSize)
-            fallback.draw(canvas)
+            val offset = (sizePx - contentSize) / 2f
+            drawIconContent(canvas, fallback, sizePx, offset, contentSize)
         }
         return bitmap
     }

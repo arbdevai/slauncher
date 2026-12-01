@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,8 +94,12 @@ fun FolderGridItem(
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = folder.name,
-            maxLines = 1,
+            // Sama seperti label aplikasi (v1.1.2 Bagian 2/4): nama
+            // folder boleh 2 baris, rata tengah, ellipsis bila tetap
+            // tidak muat.
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurface
         )

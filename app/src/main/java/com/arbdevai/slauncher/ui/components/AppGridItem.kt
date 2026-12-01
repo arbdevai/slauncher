@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,8 +66,14 @@ fun AppGridItem(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = app.label,
-                maxLines = 1,
+                // Label boleh 2 baris (v1.1.2 Bagian 2/4): sebelumnya
+                // maxLines = 1 memotong nama panjang di tengah kata
+                // ("APKMirror I...", "Mobile Lege...") padahal sel
+                // grid masih punya ruang vertikal. Ellipsis tetap
+                // aktif untuk nama yang bahkan 2 baris tidak muat.
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
                 // Label duduk langsung di atas wallpaper di grid
                 // Home/drawer: bayangan tipis lokal menjamin kontras
                 // di wallpaper terang tanpa mengubah layout/warna.
