@@ -128,7 +128,14 @@ fun DrawerScreen(
                                 disabledContainerColor = Color.Transparent,
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent,
-                                disabledIndicatorColor = Color.Transparent
+                                disabledIndicatorColor = Color.Transparent,
+                                // v1.1.3 Bagian 1/5: fokus search = lime
+                                // — ikon kaca pembesar berubah lime saat
+                                // kolom aktif; kursor sudah lime lewat
+                                // primary tema. Saat tidak fokus ikon
+                                // tetap onSurfaceVariant (default).
+                                focusedLeadingIconColor =
+                                    MaterialTheme.colorScheme.primary
                             ),
                             modifier = Modifier.weight(1f)
                         )

@@ -441,7 +441,11 @@ private fun DockBar(
                     imageVector = Icons.Filled.GridView,
                     contentDescription = "Semua aplikasi",
                     modifier = Modifier.size(28.dp),
-                    tint = MaterialTheme.colorScheme.onSurface
+                    // v1.1.3 Bagian 1/5: tombol buka drawer di dock
+                    // memakai aksen lime (primary), bukan onSurface —
+                    // satu-satunya ikon aksen di dock, senada dengan
+                    // nav aktif lime di DrxTool.
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
         }

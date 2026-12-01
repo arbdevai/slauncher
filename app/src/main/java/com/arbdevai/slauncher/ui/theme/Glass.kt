@@ -69,7 +69,7 @@ private const val LIGHT_WALLPAPER_SCRIM_ALPHA = 0.22f
 /**
  * Specular highlight + edge light untuk semua permukaan kaca, dari
  * efek shader Backdrop alpha03 ([Highlight] + [HighlightStyle.Default]):
- * garis terang 1 dp di sekeliling bentuk, putih 0.45 dengan arah cahaya
+ * garis terang 1 dp di sekeliling bentuk, LIME 0.45 dengan arah cahaya
  * 45 derajat dan falloff 1 (sisi yang menghadap cahaya paling terang,
  * sisi tegak lurus meredup — seperti pantulan tepi kaca iOS). Sebelum
  * Wave 3 nilai ini dipakai secara implisit lewat default `drawBackdrop`
@@ -79,12 +79,15 @@ private const val LIGHT_WALLPAPER_SCRIM_ALPHA = 0.22f
  * 0.6→0.45 dan blur 0.5→1 dp, jadi edge light lebih lembut dan lebar,
  * bukan garis keras — di wallpaper ramai tepi tetap terbaca, di
  * wallpaper tenang tampil seperti kaca referensi yang terang/lapang.
+ * v1.1.3 Bagian 1/5: warna highlight putih→LIME #C6F135 (alpha tetap
+ * 0.45) supaya identitas lime ada di tepi kaca, bukan cuma di tint.
  * Di mode BLUR (API 31-32, tanpa RuntimeShader) shader sudutnya tidak
  * aktif dan highlight jatuh ke garis polos dengan warna dan blur yang
  * sama — tetap ada edge light, hanya tanpa variasi sudut. Di mode SOLID
  * tidak ada drawBackdrop, jadi edge light diganti overlay Compose
  * (lihat [glassEdgeLightBrush] + sheen di [GlassSurface]); sheen solid
- * 0.10→0.12 mengikuti harfiah "Highlight 12%" dari referensi.
+ * 0.10→0.12 mengikuti harfiah "Highlight 12%" dari referensi, dan
+ * sejak v1.1.3 juga berwarna lime.
  *
  * InnerShadow Backdrop sengaja TIDAK dipakai: ia menggelapkan rim dalam
  * permukaan, tepat di tempat ikon/teks duduk, dan highlight + border
@@ -95,7 +98,7 @@ private val GlassHighlight = Highlight(
     blurRadius = 1.dp,
     alpha = 0.9f,
     style = HighlightStyle.Default(
-        color = Color.White.copy(alpha = 0.45f),
+        color = Color(0xFFC6F135).copy(alpha = 0.45f),
         angle = 45f,
         falloff = 1f
     )
@@ -123,39 +126,41 @@ private val GlassSheetShadow = Shadow(
 )
 
 /**
- * Tint warna kaca per permukaan (hotfix v1.1.1, referensi "Liquid Glass
- * Foundations": ubin kaca oranye/pink, biru, bening, teal — kaca
- * berwarna, bukan gelap polos). Alpha sengaja kecil (0.05–0.08):
- * warna dasar tetap netral dari tema ([Theme.kt], skala true neutral),
- * tint hanya aksen tipis di atas kaca supaya permukaan tidak terasa
- * gelap polos dan memantulkan rona seperti ubin referensi. Satu
- * keluarga rona dingin (langit/teal) untuk semua permukaan agar tidak
- * jadi pelangi yang tidak konsisten; sheet memakai rona langit yang
- * sama dengan alpha lebih kecil karena permukaannya paling luas.
- * Tint digambar sebagai overlay DI ATAS warna fallback netral dan DI
- * BAWAH konten (lihat [GlassSurface]), di semua mode termasuk SOLID —
- * jadi Redmi 9C ikut mendapat rona, bukan permukaan gelap polos.
- * Dampak kontras dapat diabaikan: alpha <= 0.08 di atas
- * surfaceContainerHigh tidak mengubah keterbacaan teks; adaptasi
- * luminance Wave 2 tetap berlaku penuh.
+ * Tint warna kaca per permukaan (v1.1.3 Bagian 1/5, palet DrxTool:
+ * OLED hitam + volt lime #C6F135 — MENGGANTIKAN rona langit/teal
+ * hotfix v1.1.1). Alpha sengaja kecil (0.05–0.08): warna dasar tetap
+ * netral dari tema ([Theme.kt], skala true neutral), tint hanya aksen
+ * tipis di atas kaca supaya permukaan tidak terasa gelap polos dan
+ * memantulkan rona lime seperti aksen DrxTool. Satu keluarga rona
+ * lime untuk semua permukaan agar konsisten; sheet memakai alpha
+ * lebih kecil karena permukaannya paling luas. Bilah pencarian tetap
+ * memakai tint putih ("bening", bukan langit/teal — sengaja tidak
+ * diubah di Bagian 1/5). Tint digambar sebagai overlay DI ATAS warna
+ * fallback netral dan DI BAWAH konten (lihat [GlassSurface]), di
+ * semua mode termasuk SOLID — jadi Redmi 9C ikut mendapat rona,
+ * bukan permukaan gelap polos. Dampak kontras dapat diabaikan:
+ * alpha <= 0.08 di atas surfaceContainerHigh tidak mengubah
+ * keterbacaan teks; adaptasi luminance Wave 2 tetap berlaku penuh.
  */
-private val GlassTintDock = Color(0xFF9FC4FF).copy(alpha = 0.08f)
+private val GlassTintDock = Color(0xFFC6F135).copy(alpha = 0.08f)
 private val GlassTintSearchBar = Color.White.copy(alpha = 0.06f)
-private val GlassTintSheet = Color(0xFF9FC4FF).copy(alpha = 0.06f)
-private val GlassTintFolder = Color(0xFF8FE3D4).copy(alpha = 0.08f)
+private val GlassTintSheet = Color(0xFFC6F135).copy(alpha = 0.06f)
+private val GlassTintFolder = Color(0xFFC6F135).copy(alpha = 0.08f)
 
 /**
  * Kuas edge light untuk permukaan yang tidak bisa memakai shader
  * (mode SOLID + menu long-press di jendela popup): gradien vertikal
- * putih — terang di tepi atas, redup di tengah, sedikit naik lagi di
+ * LIME — terang di tepi atas, redup di tengah, sedikit naik lagi di
  * bawah — sebagai border. Meniru arah cahaya 45 derajat dari
  * [GlassHighlight] sejauh yang bisa dilakukan border Compose.
+ * v1.1.3 Bagian 1/5: putih→lime supaya identitas lime ada bahkan di
+ * Redmi 9C mode SOLID (tanpa shader sama sekali).
  */
 private fun glassEdgeLightBrush(): Brush = Brush.verticalGradient(
     listOf(
-        Color.White.copy(alpha = 0.28f),
-        Color.White.copy(alpha = 0.08f),
-        Color.White.copy(alpha = 0.16f)
+        Color(0xFFC6F135).copy(alpha = 0.28f),
+        Color(0xFFC6F135).copy(alpha = 0.08f),
+        Color(0xFFC6F135).copy(alpha = 0.16f)
     )
 )
 
@@ -313,7 +318,7 @@ fun GlassSurface(
     val density = LocalDensity.current
     val solidSheenBrush = remember(density) {
         Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.12f), Color.Transparent),
+            colors = listOf(Color(0xFFC6F135).copy(alpha = 0.12f), Color.Transparent),
             startY = 0f,
             endY = with(density) { 28.dp.toPx() }
         )
@@ -395,6 +400,7 @@ fun GlassSurface(
  *
  * Hotfix v1.1.1 (referensi): blur 24, lens 24/12, radius 24,
  * tint langit 0.08, bayangan lembut.
+ * v1.1.3 Bagian 1/5: tint langit→lime #C6F135 α 0.08.
  */
 @Composable
 fun GlassDock(
@@ -442,6 +448,7 @@ fun GlassSearchBar(
  *
  * Hotfix v1.1.1 (referensi): blur 24, lens 32/16, radius atas 24,
  * tint langit 0.06, bayangan sheet tetap 32 dp.
+ * v1.1.3 Bagian 1/5: tint langit→lime #C6F135 α 0.06.
  */
 @Composable
 fun GlassSheet(
@@ -466,6 +473,7 @@ fun GlassSheet(
  *
  * Hotfix v1.1.1 (referensi): blur 20, lens 24/12, radius 20,
  * tint teal 0.08, bayangan lembut.
+ * v1.1.3 Bagian 1/5: tint teal→lime #C6F135 α 0.08.
  */
 @Composable
 fun GlassFolder(

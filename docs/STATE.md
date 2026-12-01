@@ -416,6 +416,49 @@ Jalankan di Pixel 9 Pro XL (refraksi) dan Redmi 9C (mode solid) setelah instal A
 - Commit `Release v1.1.2` d56b4cb8670856509fd2a07d67a087acf80f1541 (version bump 10102/1.1.2 + PRD bagian 10 + STATE.md), CI hijau run 46623315461 — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release".
 - Release: https://github.com/arbdevai/slauncher/releases/tag/v1.1.2 — 5 APK: Slauncher-arm64-v8a-v1.1.2.apk (46.67 MB), Slauncher-armeabi-v7a-v1.1.2.apk (46.66 MB), Slauncher-universal-v1.1.2.apk (46.69 MB), Slauncher-x86-v1.1.2.apk (46.67 MB), Slauncher-x86_64-v1.1.2.apk (46.67 MB).
 
+## v1.1.3 — Bagian 1/5 Palet OLED hitam + volt lime (SELESAI)
+
+Arah desain DIKUNCI user 2026-12-01 17:35 WIB: palet DrxTool — OLED hitam + volt lime **#C6F135** sebagai house style arbdevai. Arah ini MENGGANTIKAN token kaca netral lama (tint langit #9FC4FF / teal #8FE3D4, primary abu netral) dan mengesampingkan aturan skill "true-neutral colors" untuk aksen. Dikerjakan per bagian (1/5 palet, 2/5 ikon, 3/5 kaca, 4/5 drawer, 5/5 layout), tiap bagian commit + push + CI sendiri. Version bump 10103/1.1.3 dilakukan di commit Release oleh koordinator (bukan di bagian ini).
+
+- Commit: (diisi setelah push) — CI hijau run (diisi setelah push).
+
+### Token baru (nilai lama → baru)
+- `ui/theme/Theme.kt` (ditulis ulang):
+  - Gelap: primary 0xFFE6E6E6 → **lime #C6F135**, onPrimary hitam (tetap); secondary 0xFFA6A6A6 → lime; secondaryContainer (baru didefinisikan) = lime solid, onSecondaryContainer hitam — chip/filter aktif (FilterChip Diagnostik) kini pill lime + teks hitam seperti pill nav aktif DrxTool; primaryContainer = #2E3D0B (lime gelap), onPrimaryContainer lime; tertiary = #9EC12A (lime redup) supaya tidak ada default ungu M3 yang bocor.
+  - Terang: primary 0xFF1A1A1A → **lime #C6F135**, onPrimary putih → hitam; secondary 0xFF595959 → lime gelap #5C7000 (tetap terbaca di atas putih); secondaryContainer = lime solid, onSecondaryContainer hitam; primaryContainer = tint lime terang #EDF7BE, onPrimaryContainer #3F5100.
+  - Skala surface gelap kini lengkap dan true neutral (sebelumnya role yang tak disebut memakai default baseline M3 yang bertint ungu: surfaceContainerLowest #000000, Low #0E0E0E, Highest #2A2A2A, surfaceDim #000000, surfaceBright #2E2E2E, inverseSurface #E6E6E6, inversePrimary lime gelap #5C7000, outlineVariant #262626). Surface/surfaceContainerHigh tetap #121212/#1E1E1E (kartu DrxTool ~#1E1E1E di atas hitam murni), background tetap #000000. Skala terang dilengkapi dengan nilai netral yang sama (surfaceContainerLowest putih, Low #F5F5F5, Highest #E6E6E6, surfaceDim #DDDDDD, inverseSurface #1A1A1A, inversePrimary lime).
+  - Role error TIDAK diubah (default M3, sesuai batasan bagian ini).
+  - Efek otomatis lewat default M3 (tanpa ubah call site): tombol "Tambah widget" jadi lime + teks hitam (persis tombol "Hubungkan" DrxTool); Switch/RadioButton terpilih lime; kursor + label fokus TextField lime; TextButton lime; judul grup Settings (primary) lime; Snackbar action (inversePrimary) lime gelap di tema gelap.
+- `ui/theme/Glass.kt`:
+  - Tint kaca: dock langit #9FC4FF α0.08 → **lime α0.08**; sheet langit α0.06 → **lime α0.06**; folder teal #8FE3D4 α0.08 → **lime α0.08**. Bilah pencarian SENGAJA tetap putih α0.06 (ubin "bening", bukan langit/teal).
+  - Highlight shader (`GlassHighlight`): putih 0.45 → **lime 0.45** (lebar/blur/sudut tidak diubah).
+  - Edge light SOLID (`glassEdgeLightBrush`, juga dipakai border menu long-press): putih 0.28/0.08/0.16 → **lime 0.28/0.08/0.16** — identitas lime ada bahkan di Redmi 9C mode SOLID tanpa shader.
+  - Sheen solid (`solidSheenBrush`): putih 0.12 → **lime 0.12**.
+  - Blur/lens/radius TIDAK diubah (itu Bagian 3).
+- `ui/home/HomeScreen.kt`: ikon grid "Semua aplikasi" di dock — tint onSurface → **primary (lime)**. Satu-satunya ikon aksen di dock.
+- `ui/drawer/DrawerScreen.kt`: TextField pencarian — `focusedLeadingIconColor` = **primary (lime)**; ikon kaca pembesar berubah lime saat kolom fokus. Kursor sudah lime lewat primary tema. Ikon gear Pengaturan tetap onSurface.
+- Shadow teks dipertahankan utuh: `DrawerTitleShadow`, `AppLabelShadow`, `HomeTextShadow` (tidak diubah) — teks di atas wallpaper terang tetap terbaca.
+
+### Yang SENGAJA tidak disentuh (keputusan, bukan kelupaan)
+- `core/icons/*` + `ui/components/AppIcon.kt` (plate ikon + placeholder): sheen/border plate masih putih karena placeholder MEMBACA konstanta yang sama dari `IconEngineImpl` (satu sumber kebenaran, STATE.md Wave 3) — mengubah placeholder saja tanpa engine akan memecah konsistensi itu. Plate ikon adalah Bagian 2 (themed icons).
+- `ui/components/SkeletonComponents.kt` (shimmer): tetap netral true neutral 0xFF232323/0xFF3A3A3A (gelap) — shimmer adalah placeholder, bukan aksen; tidak ada elemen aksen di dalamnya yang perlu jadi lime.
+- Warna error/sistem: dibiarkan seperti semula (default M3).
+- Ikon launcher aplikasi (`res/drawable/ic_launcher_foreground.xml`, glyph #ECEFF4 di atas hitam): tidak diubah — aset ikon, diusulkan untuk Bagian 2 (glyph → lime #C6F135 supaya selaras ikon DrxTool).
+- `versionCode`/`versionName` tetap 10102/1.1.2; PRD tidak diubah di bagian ini (koordinator menulis bagian 11 di commit Release).
+
+### Batasan yang diketahui — TEMA TERANG
+- Primary tema terang sengaja tetap lime #C6F135 sesuai arahan eksplisit — kontras lime di atas putih hanya ~1,6:1, jadi **teks primary di tema terang kurang terbaca**: judul grup Settings (titleMedium primary) dan teks TextButton (mis. "Pilih", "Periksa update") di atas kartu putih. Tombol berisi (lime + teks hitam) dan aksen bentuk (RadioButton, Switch) tetap terbaca baik. Opsi yang sudah disiapkan bila user mengeluh: pakai lime gelap #5C7000 sebagai primary tema terang (kontras ~5,5:1, sudah didefinisikan sebagai `DarkLime` di Theme.kt) — keputusan ada di user/koordinator, bukan diubah diam-diam di sini.
+
+### Smoke test Bagian 1/5 (jalankan di kedua HP setelah instal build ini)
+- [ ] Pixel 9 Pro XL (refraksi): dock/search/sheet/folder punya rona lime tipis di tepi + highlight lime; teks di atas kaca tetap terbaca.
+- [ ] Redmi 9C (SOLID): dock/search/sheet/folder solid dengan edge light + sheen LIME (bukan putih); menu long-press ber-border lime; semua teks terbaca.
+- [ ] Tombol "Tambah widget" di Home: pill lime + teks hitam (seperti tombol "Hubungkan" DrxTool).
+- [ ] Settings: judul 4 grup lime; RadioButton/Switch terpilih lime; kartu tetap #1E1E1E di atas hitam (tema gelap).
+- [ ] Diagnostik: chip filter terpilih = pill lime + teks hitam; kolom "Cari di log" fokus ber-border lime.
+- [ ] Drawer: ketuk kolom search — ikon kaca pembesar berubah lime + kursor lime; ikon grid di dock lime.
+- [ ] Tema terang (Settings > Tema > Terang): permukaan terang netral tetap utuh; tombol berisi lime + teks hitam terbaca; CATAT apakah judul grup lime di atas putih terasa kurang terbaca (lihat "Batasan — tema terang" di atas).
+- [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget — semua seperti v1.1.2, hanya warna yang berubah.
+
 ## Hotfix v1.1.2 (2026-12-01, mode otonom)
 
 Feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): panel raksasa hilang dan drawer sudah menampilkan semua aplikasi, TAPI 6 masalah baru: (1) load agak berat, (2) ikon bermasalah — tampil sebagai kotak putih di atas plate kaca gelap, label drawer terpotong, (3) UI/UX Settings jelek, (4) menu log datanya tidak lengkap, cuma scroll doang, tidak guna, (5) frustrasi pace/kualitas, (6) widget tidak support. Hotfix dikerjakan per bagian (1/4 performa, 2/4 ikon + label, 3/4 Settings UI/UX, 4/4 widget, + redo log), tiap bagian commit + push + CI sendiri. Version bump 10102/1.1.2 dilakukan di commit Release (lihat "Rilis v1.1.2" di bawah).
