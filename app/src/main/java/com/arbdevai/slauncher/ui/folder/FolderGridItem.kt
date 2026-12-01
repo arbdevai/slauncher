@@ -32,7 +32,7 @@ import com.arbdevai.slauncher.ui.components.IconPlaceholder
 import com.arbdevai.slauncher.ui.theme.SlauncherFolder
 
 /**
- * Satu folder di grid Home: plate squircle solid berisi mini-grid 2x2
+ * Satu folder di grid Home: permukaan solid berisi mini-grid 2x2
  * ikon aplikasi di dalamnya (maksimal 4 ikon kecil), plus nama folder.
  * Folder kosong menampilkan ikon folder. Klik atau long-press membuka
  * sheet folder.

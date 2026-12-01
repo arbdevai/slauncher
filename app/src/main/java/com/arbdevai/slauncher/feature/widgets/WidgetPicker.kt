@@ -42,9 +42,9 @@ import kotlinx.coroutines.launch
  * Launcher penambah widget lewat pemilih provider DALAM aplikasi
  * (lihat [WidgetProviderPickerDialog]).
  *
- * Alur: tap pill "Tambah widget" -> daftar provider dari
- * `AppWidgetManager.getInstalledProviders()` -> pilih satu ->
- * alokasi id -> bind -> bila provider butuh konfigurasi
+ * Alur: menu long-press area kosong Home > Widget -> daftar
+ * provider dari `AppWidgetManager.getInstalledProviders()` -> pilih
+ * satu -> alokasi id -> bind -> bila provider butuh konfigurasi
  * (`configure != null`), buka activity konfigurasinya -> placement
  * baru disimpan HANYA setelah bind + konfigurasi selesai (RESULT_OK).
  * Setiap kegagalan di tengah jalan menghapus id yang sudah dialokasi,
@@ -80,9 +80,10 @@ class WidgetAddLauncher internal constructor(
     private var pendingConfigureInfo: AppWidgetProviderInfo? = null
 
     /**
-     * Titik masuk dari pill "Tambah widget": tampilkan pemilih provider
-     * dalam aplikasi, atau beri tahu pengguna bila tidak ada provider
-     * widget terpasang di HP ini — jangan pernah diam saja.
+     * Titik masuk dari menu long-press area kosong Home (Opsi Home >
+     * Widget): tampilkan pemilih provider dalam aplikasi, atau beri
+     * tahu pengguna bila tidak ada provider widget terpasang di HP
+     * ini — jangan pernah diam saja.
      */
     fun addWidget(activity: Activity) {
         val providers = widgetHostManager.getProviders()

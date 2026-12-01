@@ -76,9 +76,10 @@ private val LightColorScheme = lightColorScheme(
     // Bagian 1/5): primary tema terang BUKAN lagi lime #C6F135
     // (kontras ~1,6:1 di atas putih, judul grup Settings + teks
     // TextButton tidak terbaca), melainkan lime gelap #5C7000
-    // (DarkLime, kontras ~5,5:1). Tombol berisi TIDAK ikut berubah:
-    // satu-satunya filled Button ("Tambah widget") memakai warna
-    // eksplisit VoltLime + teks hitam di WidgetArea, jadi tetap lime.
+    // (DarkLime, kontras ~5,5:1). v1.2.0 Bagian 3/6: pill
+    // "Tambah widget" (satu-satunya filled Button, warna eksplisit
+    // VoltLime + teks hitam) sudah dihapus, jadi tidak ada lagi
+    // filled Button yang memakai warna eksplisit itu.
     primary = DarkLime,
     // Putih di atas DarkLime (~5,5:1) — lebih terbaca daripada hitam
     // (~3,8:1) untuk konten di atas primary (mis. thumb Switch).

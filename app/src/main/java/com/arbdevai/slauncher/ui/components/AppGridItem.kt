@@ -24,7 +24,7 @@ import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.model.AppInfo
 
 /**
- * Satu item aplikasi di grid home: ikon squircle 56dp + label.
+ * Satu item aplikasi di grid home: ikon polos 56dp + label.
  * Klik meluncurkan aplikasi, long-press membuka menu konteks.
  */
 @OptIn(ExperimentalFoundationApi::class)

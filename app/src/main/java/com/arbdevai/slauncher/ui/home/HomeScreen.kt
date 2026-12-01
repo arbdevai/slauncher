@@ -142,9 +142,11 @@ fun HomeScreen(
     val showWidgetMessage: (String) -> Unit = { message ->
         coroutineScope.launch { widgetSnackbarHostState.showSnackbar(message) }
     }
-    // Launcher tambah widget dari menu long-press: pemilih provider
-    // dalam aplikasi yang SAMA dengan pill "Tambah widget" di
-    // WidgetArea (WidgetAddLauncher + WidgetProviderPickerDialog).
+    // Launcher tambah widget dari menu long-press area kosong Home:
+    // pemilih provider dalam aplikasi (WidgetAddLauncher +
+    // WidgetProviderPickerDialog). Sejak v1.2.0 Bagian 3/6 ini
+    // satu-satunya jalur tambah widget — pill "Tambah widget" di
+    // WidgetArea sudah dihapus.
     val widgetAddLauncher = rememberWidgetAddLauncher(
         widgetHostManager,
         widgetPlacementStore,
@@ -225,8 +227,8 @@ fun HomeScreen(
                     //   double-tap yang tidak memicu kunci layar di
                     //   atas item).
                     // - Widget menelan sentuhannya sendiri
-                    //   (AppWidgetHostView), tombol "Tambah widget"
-                    //   dan tombol drawer adalah clickable.
+                    //   (AppWidgetHostView), tombol drawer adalah
+                    //   clickable.
                     // - Dock dikecualikan eksplisit lewat batas
                     //   koordinatnya di bawah: celah di antara ikon
                     //   dock bukan area kosong Home.
@@ -478,7 +480,7 @@ fun HomeScreen(
         }
 
         // Umpan balik kegagalan tambah widget dari menu long-press
-        // (mis. tidak ada provider terpasang): pill/widget area punya
+        // (mis. tidak ada provider terpasang): WidgetArea punya
         // SnackbarHost sendiri, menu ini memakai yang ini.
         SnackbarHost(
             hostState = widgetSnackbarHostState,
@@ -559,8 +561,8 @@ fun HomeScreen(
     }
 
     // Menu long-press area kosong (v1.1.5 Bagian 3/3) + dialog yang
-    // dibukanya. "Widget" memakai pemilih provider dalam aplikasi
-    // yang sama dengan pill "Tambah widget" di WidgetArea.
+    // dibukanya. "Widget" memakai pemilih provider dalam aplikasi —
+    // sejak v1.2.0 Bagian 3/6 ini satu-satunya jalur tambah widget.
     if (showEmptySpaceMenu) {
         HomeEmptySpaceMenu(
             onDismiss = { showEmptySpaceMenu = false },

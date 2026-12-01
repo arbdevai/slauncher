@@ -1,22 +1,14 @@
 package com.arbdevai.slauncher.feature.widgets
 
-import android.app.Activity
 import android.app.Application
-import android.appwidget.AppWidgetProviderInfo
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -35,7 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -61,24 +52,25 @@ interface WidgetHostEntryPoint {
 }
 
 /**
- * Area widget di Home screen: daftar widget yang dipasang plus tombol
- * tambah widget. Bila belum ada widget, hanya tombol tambah yang tampil
- * (wadah kosong tetap kecil, tidak makan layar).
+ * Area widget di Home screen: daftar widget yang dipasang.
+ *
+ * v1.2.0 Bagian 3/6: tombol "+ Tambah widget" raksasa DIHAPUS total —
+ * tambah widget HANYA lewat menu long-press area kosong Home
+ * (Home > Opsi Home > Widget), yang memakai `WidgetAddLauncher` +
+ * `WidgetProviderPickerDialog` yang sama dari HomeScreen. Logika
+ * tambah widget TIDAK lagi ada di file ini; yang tersisa di sini
+ * hanya menampilkan widget yang sudah dipasang (placements,
+ * AppWidgetHost, resize, hapus widget).
  *
  * Menu tiap widget (long-press pada widget, atau tombol titik tiga di
  * pojok kanan atas widget) berisi ubah ukuran dan hapus widget. Tombol
  * titik tiga disediakan karena AppWidgetHostView menelan sentuhan widget,
  * sehingga long-press tidak selalu sampai ke container.
- *
- * Umpan balik: setiap kegagalan penambahan widget menampilkan Snackbar
- * (mis. tidak ada provider terpasang) — pill tidak pernah diam saja.
- * Dialog pemilih provider tampil dari state lokal di sini.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WidgetArea(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val activity = context as? Activity
     val (manager, store) = remember(context.applicationContext) {
         val entryPoint = EntryPointAccessors.fromApplication(
             context.applicationContext as Application,
@@ -88,17 +80,6 @@ fun WidgetArea(modifier: Modifier = Modifier) {
     }
     val placements by store.placements.collectAsStateWithLifecycle(initialValue = emptyList())
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val showMessage: (String) -> Unit = { message ->
-        scope.launch { snackbarHostState.showSnackbar(message) }
-    }
-    var pickerProviders by remember { mutableStateOf<List<AppWidgetProviderInfo>?>(null) }
-    val addLauncher = rememberWidgetAddLauncher(
-        manager,
-        store,
-        onShowPicker = { providers -> pickerProviders = providers },
-        onError = showMessage
-    )
 
     DisposableEffect(manager) {
         manager.startListening()
@@ -106,64 +87,16 @@ fun WidgetArea(modifier: Modifier = Modifier) {
     }
 
     Box(modifier = modifier) {
-        Column {
-            for (placement in placements.sortedBy { it.position }) {
-                WidgetHostItem(
-                    placement = placement,
-                    manager = manager,
-                    store = store
-                )
-            }
-            Button(
-                onClick = {
-                    if (activity != null) {
-                        addLauncher.addWidget(activity)
-                    } else {
-                        showMessage("Tidak dapat membuka penambah widget")
-                    }
-                },
-                // v1.1.3 Bagian 5/5: satu-satunya filled Button di
-                // aplikasi — warna eksplisit VoltLime + teks hitam
-                // supaya tetap lime walau primary tema terang kini
-                // DarkLime (lihat Theme.kt); radius 20dp selaras
-                // token bilah pencarian solid; tinggi 52dp supaya
-                // terasa sebagai CTA utama Home, bukan pill kecil.
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFC6F135),
-                    contentColor = Color(0xFF000000)
-                ),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .padding(top = 8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = null
-                )
-                Text("Tambah widget")
-            }
+        for (placement in placements.sortedBy { it.position }) {
+            WidgetHostItem(
+                placement = placement,
+                manager = manager,
+                store = store
+            )
         }
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter)
-        )
-    }
-
-    val providersToShow = pickerProviders
-    if (providersToShow != null) {
-        WidgetProviderPickerDialog(
-            providers = providersToShow,
-            onDismiss = { pickerProviders = null },
-            onSelect = { info ->
-                pickerProviders = null
-                if (activity != null) {
-                    addLauncher.addProvider(activity, info)
-                } else {
-                    showMessage("Tidak dapat membuka penambah widget")
-                }
-            }
         )
     }
 }
