@@ -55,7 +55,11 @@ interface IconEngine {
      * Mengganti icon pack global yang aktif. Hanya satu pack yang aktif
      * dalam satu waktu. Nilai null berarti tidak ada pack aktif dan semua
      * ikon diambil dari PackageManager lalu dinormalisasi.
-     * Memanggil fungsi ini membatalkan seluruh isi cache ikon.
+     * Memanggil fungsi ini dengan pack yang BERBEDA membatalkan seluruh
+     * isi cache ikon; memanggilnya dengan pack yang sama dengan yang
+     * aktif (termasuk penerapan ulang pack tersimpan saat proses restart)
+     * tidak melakukan apa-apa, supaya cache disk tidak terhapus di setiap
+     * cold start.
      */
     fun setIconPack(packageName: String?)
 
@@ -69,9 +73,13 @@ interface IconEngine {
     fun invalidate(packageName: String)
 
     /**
-     * Membatalkan seluruh isi cache ikon. Dijalankan secara asinkron di
-     * dispatcher IO; pemuatan ikon yang sudah berjalan tetap selesai dengan
-     * bitmap lamanya, pemuatan berikutnya me-render ulang.
+     * Membatalkan seluruh isi cache ikon: menaikkan [iconGeneration]
+     * (UI me-render ulang ikon yang tampil) dan mengosongkan cache
+     * memori. Cache disk SENGAJA tidak dihapus: kuncinya sudah memuat
+     * pack + versionCode + versi render, jadi entri lama tidak pernah
+     * kena-hit; file basi terhapus sendiri oleh trim saat cache melewati
+     * batas. Menghapus disk di sini memaksa render ulang semua ikon
+     * saat drawer pertama dibuka setelah ganti pack / restart proses.
      */
     fun invalidateAll()
 }

@@ -18,13 +18,10 @@ import android.util.LruCache
 import androidx.compose.ui.geometry.Size
 import com.arbdevai.slauncher.core.glass.GlassCapabilities
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -113,8 +110,6 @@ class IconEngineImpl @Inject constructor(
         }
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     override suspend fun loadIcon(
         packageName: String,
         componentName: ComponentName,
@@ -147,6 +142,13 @@ class IconEngineImpl @Inject constructor(
     }
 
     override fun setIconPack(packageName: String?) {
+        // Pack tidak berubah (termasuk pemanggilan ulang dengan pack
+        // tersimpan yang sama saat proses restart): jangan batalkan
+        // apa-apa. Tanpa penjaga ini, HomeViewModel yang menerapkan
+        // pack tersimpan di setiap cold start memicu invalidateAll()
+        // -> hapus seluruh cache disk -> semua ikon drawer harus
+        // di-render ulang dari nol saat pertama dibuka.
+        if (packageName == activeIconPack) return
         activeIconPack = packageName
         invalidateAll()
     }
@@ -162,7 +164,13 @@ class IconEngineImpl @Inject constructor(
     override fun invalidateAll() {
         _iconGeneration.value = generation.incrementAndGet()
         memoryCache.evictAll()
-        scope.launch { iconCache.clear() }
+        // SENGAJA tidak lagi menghapus cache disk: kunci disk sudah
+        // memuat pack + versionCode + versi render (IconCache.cacheKey),
+        // jadi entri pack/versi lama tidak pernah kena-hit di bawah
+        // kunci baru; file basi terhapus sendiri oleh trimToSize sebagai
+        // file tertua saat cache melewati 64 MB. Menghapus disk di sini
+        // berarti setiap ganti pack / restart proses memaksa render ulang
+        // semua ikon saat drawer pertama dibuka (lihat setIconPack).
     }
 
     /**

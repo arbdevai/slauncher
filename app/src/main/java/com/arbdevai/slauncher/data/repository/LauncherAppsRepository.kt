@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
+import com.arbdevai.slauncher.core.icons.IconEngine
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.model.ShortcutInfo
 import com.arbdevai.slauncher.data.search.FuzzySearch
@@ -24,6 +25,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +35,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 @Singleton
 class LauncherAppsRepository @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val iconEngine: IconEngine
 ) : AppRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -80,6 +83,15 @@ class LauncherAppsRepository @Inject constructor(
      * hilang — permintaan digabung, bukan dibuang.
      */
     private val reloadRequested = AtomicBoolean(false)
+
+    /**
+     * Pemanasan cache ikon ([warmUpIcons]) hanya sekali per proses:
+     * pemuatan ulang karena instal/hapus aplikasi tidak memanaskan
+     * ulang seluruh daftar — ikon aplikasi baru itu di-render saat
+     * tampil di drawer (satu ikon, murah), sementara pemanasan penuh
+     * yang berulang hanya membuang CPU di background.
+     */
+    private val iconWarmUpStarted = AtomicBoolean(false)
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -219,6 +231,7 @@ class LauncherAppsRepository @Inject constructor(
                 }
             _apps.value = loaded
             initialLoadCompleted.set(true)
+            maybeStartIconWarmUp(loaded)
             AppLogger.log(
                 "performa",
                 "loadApps: ${loaded.size} aplikasi dalam " +
@@ -231,6 +244,72 @@ class LauncherAppsRepository @Inject constructor(
                 scope.launch { loadApps() }
             }
         }
+    }
+
+    /**
+     * Memulai pemanasan cache ikon sekali per proses, setelah pemuatan
+     * awal aplikasi selesai (lihat [warmUpIcons]).
+     */
+    private fun maybeStartIconWarmUp(apps: List<AppInfo>) {
+        if (!iconWarmUpStarted.compareAndSet(false, true)) return
+        scope.launch { warmUpIcons(apps) }
+    }
+
+    /**
+     * Pemanasan cache ikon drawer (v1.1.3 Bagian 4/5): me-render semua
+     * ikon sekali di background, BERURUTAN, supaya saat drawer pertama
+     * dibuka ikon sudah ada di cache disk + memori dan grid tampil penuh
+     * tanpa menunggu render per ikon.
+     *
+     * Kenapa berurutan, bukan paralel: [IconEngine.loadIcon] sendiri
+     * sudah memakai Dispatchers.Default; 25 ikon drawer yang dibuka
+     * bersamaan saja sudah memenuhi semua core saat cache dingin —
+     * pemanasan paralel ~150 ikon akan berebut CPU dengan UI dan dengan
+     * pemuatan ikon drawer itu sendiri bila pengguna membuka drawer di
+     * tengah pemanasan. Berurutan hanya memakai satu thread Default:
+     * pemanasan penuh (~150 ikon) selesai dalam hitungan detik di
+     * background, dan tiap [loadIcon] adalah titik suspensi sehingga
+     * loop ini kooperatif (tidak memblokir thread).
+     *
+     * Ukuran pemanasan = ukuran ikon drawer/Home (56dp, AppGridItem):
+     * kunci cache memuat ukuran px, jadi pemanasan pada ukuran lain
+     * tidak akan kena-hit di drawer. Ikon baris search (48dp) tidak
+     * ikut dipanaskan — bukan keluhan bagian ini, dan di-render saat
+     * tampil (baris hasil sedikit).
+     */
+    private suspend fun warmUpIcons(apps: List<AppInfo>) {
+        // Beri waktu HomeViewModel menerapkan icon pack tersimpan ke
+        // IconEngine (baca DataStore pertama) supaya pemanasan memakai
+        // pack yang benar, bukan bawaan sistem.
+        delay(ICON_WARM_UP_START_DELAY_MS)
+        val sizePx = (DRAWER_ICON_SIZE_DP *
+            context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        AppLogger.log("performa", "pemanasan ikon mulai: ${apps.size} aplikasi")
+        val startMs = SystemClock.uptimeMillis()
+        var slowLoads = 0
+        for (app in apps) {
+            val itemStartMs = SystemClock.uptimeMillis()
+            runCatching {
+                iconEngine.loadIcon(
+                    app.packageName,
+                    app.componentName,
+                    app.versionCode,
+                    sizePx
+                )
+            }
+            // Hit cache (memori/disk) hanya butuh beberapa ms; di atas
+            // ambang ini diduga render ulang dari cache dingin.
+            if (SystemClock.uptimeMillis() - itemStartMs > SLOW_ICON_LOAD_MS) {
+                slowLoads++
+            }
+        }
+        AppLogger.log(
+            "performa",
+            "pemanasan ikon selesai: ${apps.size} ikon dalam " +
+                "${SystemClock.uptimeMillis() - startMs} ms " +
+                "($slowLoads di antaranya >$SLOW_ICON_LOAD_MS ms, " +
+                "diduga render ulang)"
+        )
     }
 
     /**
@@ -271,5 +350,24 @@ class LauncherAppsRepository @Inject constructor(
 
     companion object {
         private const val SELF_PACKAGE = "com.arbdevai.slauncher"
+
+        /**
+         * Ukuran ikon drawer/Home dalam dp (AppGridItem: 56dp).
+         * Pemanasan memakai ukuran yang sama persis supaya kena-hit
+         * di drawer; kunci cache memuat ukuran px.
+         */
+        private const val DRAWER_ICON_SIZE_DP = 56f
+
+        /**
+         * Jeda sebelum pemanasan ikon mulai: beri waktu HomeViewModel
+         * menerapkan icon pack tersimpan ke IconEngine.
+         */
+        private const val ICON_WARM_UP_START_DELAY_MS = 1_000L
+
+        /**
+         * Ambang "lambat" per ikon saat pemanasan (ms): di atas ini
+         * diduga render ulang dari cache dingin, bukan hit cache.
+         */
+        private const val SLOW_ICON_LOAD_MS = 25L
     }
 }

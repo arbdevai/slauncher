@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class DrawerUiState(
     val apps: List<AppInfo> = emptyList(),
@@ -57,7 +58,15 @@ class DrawerViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            appRepository.apps.first()
+            // StateFlow.first() langsung kembali dengan nilai SAAT INI —
+            // emptyList saat cold start — jadi jangan jadikan itu tanda
+            // "selesai dimuat": tunggu daftar pertama yang tidak kosong,
+            // dengan batas waktu supaya perangkat yang benar-benar tanpa
+            // aplikasi tetap menampilkan empty state, bukan skeleton
+            // selamanya.
+            withTimeoutOrNull(DRAWER_FIRST_LOAD_TIMEOUT_MS) {
+                appRepository.apps.first { it.isNotEmpty() }
+            }
             _loading.value = false
         }
         viewModelScope.launch {
@@ -176,3 +185,10 @@ class DrawerViewModel @Inject constructor(
         }
     }
 }
+
+/**
+ * Batas waktu menunggu daftar aplikasi pertama yang tidak kosong saat
+ * drawer dibuka (cold start): sesudahnya skeleton diganti empty state
+ * bila daftar memang kosong.
+ */
+private const val DRAWER_FIRST_LOAD_TIMEOUT_MS = 10_000L
