@@ -7,11 +7,13 @@ import java.util.Date
 import java.util.Locale
 import kotlin.collections.ArrayDeque
 
+import com.arbdevai.slauncher.feature.diagnostics.AppLogger
+
 /**
- * Pencatat event sentuhan SEMENTARA untuk diagnosis sentuhan hantu
- * (Wave 4, v1.1.0). Bukan fitur produk — alat diagnosis yang harus
- * DIHAPUS total setelah penyebab ghost touch ketemu (lihat
- * docs/STATE.md bagian "Wave 4", "Cara menghapus logger").
+ * Pencatat event sentuhan untuk diagnosis sentuhan hantu dan layar
+ * Diagnostik (Wave 4, v1.1.0; dilebur jadi fitur produk di v1.1.1
+ * atas permintaan pengguna — lihat docs/STATE.md bagian
+ * "Rekonsiliasi TouchLogger (v1.1.1)").
  *
  * Yang dicatat per event: waktu (jam + uptime), handler yang
  * memprosesnya (pointer-observer, nested-scroll, double-tap,
@@ -22,14 +24,18 @@ import kotlin.collections.ArrayDeque
  * teks, nama aplikasi, atau data pribadi apa pun.
  *
  * Dua keluaran: logcat dengan tag [TAG] ("SlauncherTouch") dan ring
- * buffer di memori (maksimal [MAX_EVENTS] event terakhir) yang bisa
- * dilihat/diekspor dari Settings.
+ * buffer di memori (maksimal [MAX_EVENTS] event terakhir). Selain
+ * itu setiap event juga dicerminkan ke [AppLogger] (sumber
+ * "sentuhan") supaya tampil di layar Diagnostik bersama log
+ * aplikasi lain.
  *
  * MATI secara default: [log] langsung kembali tanpa kerja apa pun
  * bila [isEnabled] false (nol overhead saat mati — hanya satu baca
- * volatile). Sakelar hidup/mati ada di Settings
- * ("Diagnosis sentuhan (sementara)") dan tersimpan di DataStore
- * (SettingsRepository.touchLoggingEnabled, default false).
+ * volatile). Sakelar hidup/mati ada di layar Diagnostik dan
+ * tersimpan di DataStore (SettingsRepository.touchLoggingEnabled,
+ * default false). Mematikan sakelar mengosongkan ring buffer
+ * sentuhan, tapi event yang sudah tercermin di AppLogger tetap ada
+ * di log aplikasi sampai log dibersihkan dari layar Diagnostik.
  */
 object TouchLogger {
 
@@ -72,8 +78,9 @@ object TouchLogger {
 
     /**
      * Mencatat satu event. Bila logger mati, langsung kembali tanpa
-     * alokasi apa pun. Bila hidup, event masuk ring buffer dan ditulis
-     * ke logcat dengan tag [TAG].
+     * alokasi apa pun. Bila hidup, event masuk ring buffer, ditulis
+     * ke logcat dengan tag [TAG], dan dicerminkan ke AppLogger
+     * supaya tampil di layar Diagnostik bersama log aplikasi lain.
      */
     fun log(
         handler: String,
@@ -99,6 +106,7 @@ object TouchLogger {
             }
         }
         Log.d(TAG, formatEntry(entry, SimpleDateFormat("HH:mm:ss.SSS", Locale("id"))))
+        AppLogger.log("sentuhan", describe(entry))
     }
 
     /** Salinan event di ring buffer (terlama dulu). */
@@ -129,12 +137,17 @@ object TouchLogger {
 
     private fun formatEntry(entry: TouchLogEntry, timeFormat: SimpleDateFormat): String {
         val time = timeFormat.format(Date(entry.wallTimeMs))
+        return "$time uptime=${entry.uptimeMs} ${describe(entry)}"
+    }
+
+    /** Isi event tanpa waktu: dipakai logcat dan cermin AppLogger. */
+    private fun describe(entry: TouchLogEntry): String {
         val position = if (entry.x != null && entry.y != null) {
             " x=${entry.x.toInt()} y=${entry.y.toInt()}"
         } else {
             ""
         }
         val extra = if (entry.detail != null) " ${entry.detail}" else ""
-        return "$time uptime=${entry.uptimeMs} ${entry.handler} ${entry.action}$position$extra"
+        return "${entry.handler} ${entry.action}$position$extra"
     }
 }

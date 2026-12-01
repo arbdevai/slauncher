@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -43,6 +45,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -247,6 +250,11 @@ fun HomeScreen(
                     Text(
                         text = "Belum ada favorit. Tekan lama aplikasi di " +
                             "drawer untuk menambah favorit.",
+                        // Teks duduk langsung di atas wallpaper:
+                        // bayangan lokal menjamin kontras di wallpaper
+                        // terang (Glass.kt milik worker lain, jadi
+                        // bayangan didefinisikan di file ini).
+                        style = TextStyle(shadow = HomeTextShadow),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 32.dp)
                     )
@@ -304,6 +312,15 @@ fun HomeScreen(
                 }
             }
 
+            // height(IntrinsicSize.Min): memaksa dock setinggi
+            // kontennya (strip kompak di bawah). Workaround call-site
+            // untuk bug GlassSurface di Glass.kt (milik worker lain):
+            // anak sheen mode SOLID memakai fillMaxSize di dalam Box
+            // yang ukurannya ditentukan konten, sehingga dock
+            // membengkak menjadi panel raksasa setinggi layar.
+            // Perbaikan kanonis di Glass.kt adalah matchParentSize
+            // pada sheen itu; bila sudah diterapkan, modifier ini
+            // jadi no-op yang aman.
             DockBar(
                 dockApps = uiState.dockApps,
                 onAppClick = { app -> viewModel.launch(context, app) },
@@ -312,6 +329,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .height(IntrinsicSize.Min)
             )
             }
         }
@@ -620,3 +638,14 @@ private class HomeGestureScrollConnection(
 private val SWIPE_THRESHOLD_DP = 72.dp
 private val RECENTS_ARM_DISTANCE_DP = 48.dp
 private const val FLING_VELOCITY_THRESHOLD = 1000f
+
+/**
+ * Bayangan teks lokal untuk empty state Home (teks duduk langsung di
+ * atas wallpaper). Didefinisikan di file ini karena Glass.kt sedang
+ * dimiliki worker lain.
+ */
+private val HomeTextShadow = Shadow(
+    color = Color.Black.copy(alpha = 0.55f),
+    offset = Offset(0f, 2f),
+    blurRadius = 12f
+)

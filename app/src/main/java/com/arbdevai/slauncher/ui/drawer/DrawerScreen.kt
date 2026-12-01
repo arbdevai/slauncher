@@ -3,6 +3,7 @@ package com.arbdevai.slauncher.ui.drawer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,8 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,16 +78,35 @@ fun DrawerScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
+                // Judul duduk langsung di atas wallpaper (bukan di
+                // atas kaca): bayangan teks hitam lembut (lokal di
+                // file ini — Glass.kt milik worker lain) menjamin
+                // kontras di wallpaper terang maupun gelap. Adaptasi
+                // luminance rata-rata saja tidak cukup: wallpaper
+                // yang rata-ratanya gelap bisa punya strip atas
+                // terang (langit) tempat judul ini berada.
                 Text(
                     text = "Semua aplikasi",
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        shadow = DrawerTitleShadow
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
+                // height(IntrinsicSize.Min): memaksa bilah kaca
+                // setinggi kontennya. Workaround call-site untuk bug
+                // GlassSurface di Glass.kt (milik worker lain): anak
+                // sheen mode SOLID memakai fillMaxSize di dalam Box
+                // yang ukurannya ditentukan konten, sehingga bilah
+                // membengkak setinggi sisa layar dan grid (weight)
+                // mendapat sisa 0. Perbaikan kanonis di Glass.kt
+                // adalah matchParentSize pada sheen itu; bila sudah
+                // diterapkan, modifier ini jadi no-op yang aman.
                 GlassSearchBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .height(IntrinsicSize.Min)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically
@@ -112,7 +135,14 @@ fun DrawerScreen(
                         IconButton(onClick = onOpenSettings) {
                             Icon(
                                 imageVector = Icons.Filled.Settings,
-                                contentDescription = "Pengaturan"
+                                contentDescription = "Pengaturan",
+                                // Tint eksplisit: Scaffold di sini
+                                // memakai containerColor transparan
+                                // sehingga LocalContentColor menjadi
+                                // Unspecified dan ikon tanpa tint
+                                // jatuh ke hitam bawaan vektor (tidak
+                                // terlihat di atas panel gelap).
+                                tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -137,6 +167,7 @@ fun DrawerScreen(
                             } else {
                                 "Tidak ditemukan untuk \"${uiState.query}\""
                             },
+                            style = TextStyle(shadow = DrawerTitleShadow),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -245,3 +276,15 @@ private fun DrawerSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
 }
 
 private const val DRAWER_COLUMNS = 5
+
+/**
+ * Bayangan teks lokal untuk judul + empty state drawer (lihat
+ * komentar di judul): teks terang tetap terbaca di atas wallpaper
+ * apa pun tanpa mengubah warna/layout. Didefinisikan di file ini
+ * karena Glass.kt sedang dimiliki worker lain.
+ */
+private val DrawerTitleShadow = Shadow(
+    color = Color.Black.copy(alpha = 0.55f),
+    offset = Offset(0f, 2f),
+    blurRadius = 12f
+)

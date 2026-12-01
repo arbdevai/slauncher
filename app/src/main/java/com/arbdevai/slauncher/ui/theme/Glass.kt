@@ -69,17 +69,22 @@ private const val LIGHT_WALLPAPER_SCRIM_ALPHA = 0.22f
 /**
  * Specular highlight + edge light untuk semua permukaan kaca, dari
  * efek shader Backdrop alpha03 ([Highlight] + [HighlightStyle.Default]):
- * garis terang 1 dp di sekeliling bentuk, putih 0.6 dengan arah cahaya
+ * garis terang 1 dp di sekeliling bentuk, putih 0.45 dengan arah cahaya
  * 45 derajat dan falloff 1 (sisi yang menghadap cahaya paling terang,
  * sisi tegak lurus meredup — seperti pantulan tepi kaca iOS). Sebelum
  * Wave 3 nilai ini dipakai secara implisit lewat default `drawBackdrop`
- * (lebar 0.5 dp, putih 0.5); sekarang eksplisit dan sedikit diperkuat
- * agar tepi kaca terbaca di atas wallpaper ramai. Di mode BLUR (API
- * 31-32, tanpa RuntimeShader) shader sudutnya tidak aktif dan highlight
- * jatuh ke garis polos dengan warna dan blur yang sama — tetap ada
- * edge light, hanya tanpa variasi sudut. Di mode SOLID tidak ada
- * drawBackdrop, jadi edge light diganti overlay Compose (lihat
- * [glassEdgeLightBrush] + sheen di [GlassSurface]).
+ * (lebar 0.5 dp, putih 0.5); Wave 3 membuatnya eksplisit dan diperkuat
+ * (putih 0.6, blur 0.5 dp). Hotfix v1.1.1 melembutkannya lagi mengikuti
+ * referensi "Liquid Glass Foundations" ("Highlight 12%"): putih
+ * 0.6→0.45 dan blur 0.5→1 dp, jadi edge light lebih lembut dan lebar,
+ * bukan garis keras — di wallpaper ramai tepi tetap terbaca, di
+ * wallpaper tenang tampil seperti kaca referensi yang terang/lapang.
+ * Di mode BLUR (API 31-32, tanpa RuntimeShader) shader sudutnya tidak
+ * aktif dan highlight jatuh ke garis polos dengan warna dan blur yang
+ * sama — tetap ada edge light, hanya tanpa variasi sudut. Di mode SOLID
+ * tidak ada drawBackdrop, jadi edge light diganti overlay Compose
+ * (lihat [glassEdgeLightBrush] + sheen di [GlassSurface]); sheen solid
+ * 0.10→0.12 mengikuti harfiah "Highlight 12%" dari referensi.
  *
  * InnerShadow Backdrop sengaja TIDAK dipakai: ia menggelapkan rim dalam
  * permukaan, tepat di tempat ikon/teks duduk, dan highlight + border
@@ -87,13 +92,27 @@ private const val LIGHT_WALLPAPER_SCRIM_ALPHA = 0.22f
  */
 private val GlassHighlight = Highlight(
     width = 1.dp,
-    blurRadius = 0.5.dp,
+    blurRadius = 1.dp,
     alpha = 0.9f,
     style = HighlightStyle.Default(
-        color = Color.White.copy(alpha = 0.6f),
+        color = Color.White.copy(alpha = 0.45f),
         angle = 45f,
         falloff = 1f
     )
+)
+
+/**
+ * Bayangan jatuh lembut ("Shadow soft" di referensi) untuk permukaan
+ * kecil/menengah (dock, bilah pencarian, folder): radius 24 dp, offset
+ * y 4 dp, hitam 0.12 — lebih besar dan lebih redup dari [Shadow.Default]
+ * Backdrop, jadi bayangan menyebar halus, bukan garis keras di bawah
+ * permukaan. Sheet memakai [GlassSheetShadow] yang lebih besar karena
+ * paling luas.
+ */
+private val GlassSoftShadow = Shadow(
+    radius = 24.dp,
+    offset = DpOffset(0.dp, 4.dp),
+    color = Color.Black.copy(alpha = 0.12f)
 )
 
 /** Bayangan jatuh sheet bawah: lebih besar dari permukaan lain karena sheet paling luas. */
@@ -102,6 +121,28 @@ private val GlassSheetShadow = Shadow(
     offset = DpOffset(0.dp, 6.dp),
     color = Color.Black.copy(alpha = 0.14f)
 )
+
+/**
+ * Tint warna kaca per permukaan (hotfix v1.1.1, referensi "Liquid Glass
+ * Foundations": ubin kaca oranye/pink, biru, bening, teal — kaca
+ * berwarna, bukan gelap polos). Alpha sengaja kecil (0.05–0.08):
+ * warna dasar tetap netral dari tema ([Theme.kt], skala true neutral),
+ * tint hanya aksen tipis di atas kaca supaya permukaan tidak terasa
+ * gelap polos dan memantulkan rona seperti ubin referensi. Satu
+ * keluarga rona dingin (langit/teal) untuk semua permukaan agar tidak
+ * jadi pelangi yang tidak konsisten; sheet memakai rona langit yang
+ * sama dengan alpha lebih kecil karena permukaannya paling luas.
+ * Tint digambar sebagai overlay DI ATAS warna fallback netral dan DI
+ * BAWAH konten (lihat [GlassSurface]), di semua mode termasuk SOLID —
+ * jadi Redmi 9C ikut mendapat rona, bukan permukaan gelap polos.
+ * Dampak kontras dapat diabaikan: alpha <= 0.08 di atas
+ * surfaceContainerHigh tidak mengubah keterbacaan teks; adaptasi
+ * luminance Wave 2 tetap berlaku penuh.
+ */
+private val GlassTintDock = Color(0xFF9FC4FF).copy(alpha = 0.08f)
+private val GlassTintSearchBar = Color.White.copy(alpha = 0.06f)
+private val GlassTintSheet = Color(0xFF9FC4FF).copy(alpha = 0.06f)
+private val GlassTintFolder = Color(0xFF8FE3D4).copy(alpha = 0.08f)
 
 /**
  * Kuas edge light untuk permukaan yang tidak bisa memakai shader
@@ -212,6 +253,29 @@ fun WallpaperBackground(modifier: Modifier = Modifier) {
  * keterbacaan teks terang di atas wallpaper terang tidak boleh
  * dikorbankan. SEMUA nilai ini tetap butuh cek visual di Pixel 9 Pro
  * XL (refraksi) dan Redmi 9C (solid) — smoke test Wave 3.
+ *
+ * Retune hotfix v1.1.1 (referensi "Liquid Glass Foundations", board
+ * panel kaca besar di atas latar faset biru muda terang): blur naik
+ * mendekati "Glass blur 24" (dock 16→24, sheet 16→24, folder 16→20,
+ * search 12→16 — search tetap paling ringan supaya teks pencarian
+ * tetap tajam); lens sedikit diperkuat di permukaan besar dengan rasio
+ * 0.5 dipertahankan (dock 20/10→24/12, sheet 28/14→32/16, folder
+ * 20/10→24/12, search tetap 16/8); radius diselaraskan ke set
+ * referensi 16/10/20/24 (dock 24, search 24→20, sheet atas 28→24,
+ * folder 24→20); highlight dilembutkan (putih 0.6→0.45, blur 0.5→1 dp)
+ * dan sheen solid 0.10→0.12 mengikuti "Highlight 12%"; tiap token
+ * mendapat tint warna tipis ([GlassTintDock] dkk., alpha 0.05–0.08)
+ * supaya kaca berwarna, bukan gelap polos; bayangan dibuat eksplisit
+ * lembut ([GlassSoftShadow] 24 dp / hitam 0.12, solid 12→16 dp).
+ * Evaluasi Haze Glass 2.0.0-alpha04 GUGUR untuk hotfix ini (bukti di
+ * laporan hotfix): artefak `haze-glass-android` ADA di Maven Central
+ * tapi `aar-metadata.properties`-nya menyatakan minCompileSdk=37,
+ * sementara proyek terkunci di compileSdk 36; Haze juga menuntut
+ * Kotlin 2.4.10 + Compose Multiplatform 1.11.1 (proyek: Kotlin 2.2.20
+ * + BOM 2025.09.00) — naik toolchain di tengah hotfix berisiko
+ * menunda rilis v1.1.1. Jadi restyle ini tetap di atas Backdrop
+ * alpha03 yang sudah dipakai; Haze ditunda ke evaluasi pasca-rilis.
+ * Nilai baru ini JUGA belum dicek visual — smoke test hotfix di kedua HP.
  */
 @Composable
 fun GlassSurface(
@@ -221,6 +285,7 @@ fun GlassSurface(
     refractionAmount: Dp,
     blurRadius: Dp,
     shadow: Shadow = Shadow.Default,
+    tint: Color = Color.Transparent,
     content: @Composable BoxScope.() -> Unit
 ) {
     val mode = LocalGlassMode.current
@@ -248,7 +313,7 @@ fun GlassSurface(
     val density = LocalDensity.current
     val solidSheenBrush = remember(density) {
         Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+            colors = listOf(Color.White.copy(alpha = 0.12f), Color.Transparent),
             startY = 0f,
             endY = with(density) { 28.dp.toPx() }
         )
@@ -274,7 +339,7 @@ fun GlassSurface(
             shadow = { shadow }
         )
 
-        else -> modifier.shadow(12.dp, shape)
+        else -> modifier.shadow(16.dp, shape)
     }
 
     Box(
@@ -288,12 +353,36 @@ fun GlassSurface(
                 }
             ),
     ) {
-        if (useFallbackSurface) {
-            // Sheen atas di BAWAH konten: hanya menint permukaan,
-            // tidak menimpa ikon/teks.
+        if (tint != Color.Transparent) {
+            // Tint warna tipis DI ATAS warna fallback netral (dan di
+            // atas backdrop hasil refraksi) tapi DI BAWAH konten:
+            // memberi rona kaca tanpa menimpa ikon/teks. matchParentSize
+            // mengikuti ukuran Box hasil ukur konten tanpa
+            // memengaruhinya (alasan yang sama seperti sheen solid di
+            // bawah — jangan ganti ke fillMaxSize).
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
+                    .background(tint, shape)
+            )
+        }
+        if (useFallbackSurface) {
+            // Sheen atas di BAWAH konten: hanya menint permukaan,
+            // tidak menimpa ikon/teks. HARUS matchParentSize, BUKAN
+            // fillMaxSize: anak fillMaxSize di dalam Box yang
+            // ukurannya ditentukan konten memaksa Box membesar
+            // mengikuti constraint masuk (di dalam Column: sisa
+            // tinggi layar) — akibatnya dock/bilah pencarian
+            // membengkak menjadi panel raksasa setinggi layar dan
+            // grid (weight) di bawahnya mendapat sisa 0 sehingga
+            // tidak menampilkan satu pun aplikasi. matchParentSize
+            // mengikuti ukuran Box hasil ukur konten tanpa
+            // memengaruhinya. Bug ini hanya muncul di mode SOLID
+            // (HP low-RAM) karena di mode refraksi/blur sheen tidak
+            // di-compos — itu sebabnya lolos di Pixel.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
                     .background(solidSheenBrush, shape)
             )
         }
@@ -303,6 +392,9 @@ fun GlassSurface(
 
 /**
  * Token kaca untuk dock di layar utama.
+ *
+ * Hotfix v1.1.1 (referensi): blur 24, lens 24/12, radius 24,
+ * tint langit 0.08, bayangan lembut.
  */
 @Composable
 fun GlassDock(
@@ -312,15 +404,21 @@ fun GlassDock(
     GlassSurface(
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
-        refractionHeight = 20.dp,
-        refractionAmount = 10.dp,
-        blurRadius = 16.dp,
+        refractionHeight = 24.dp,
+        refractionAmount = 12.dp,
+        blurRadius = 24.dp,
+        shadow = GlassSoftShadow,
+        tint = GlassTintDock,
         content = content
     )
 }
 
 /**
  * Token kaca untuk bilah pencarian.
+ *
+ * Hotfix v1.1.1 (referensi): blur 16 (paling ringan supaya teks
+ * pencarian tetap tajam), lens 16/8, radius 20, tint bening 0.06,
+ * bayangan lembut.
  */
 @Composable
 fun GlassSearchBar(
@@ -329,16 +427,21 @@ fun GlassSearchBar(
 ) {
     GlassSurface(
         modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         refractionHeight = 16.dp,
         refractionAmount = 8.dp,
-        blurRadius = 12.dp,
+        blurRadius = 16.dp,
+        shadow = GlassSoftShadow,
+        tint = GlassTintSearchBar,
         content = content
     )
 }
 
 /**
  * Token kaca untuk sheet bawah (lembar bawah).
+ *
+ * Hotfix v1.1.1 (referensi): blur 24, lens 32/16, radius atas 24,
+ * tint langit 0.06, bayangan sheet tetap 32 dp.
  */
 @Composable
 fun GlassSheet(
@@ -347,11 +450,12 @@ fun GlassSheet(
 ) {
     GlassSurface(
         modifier = modifier,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        refractionHeight = 28.dp,
-        refractionAmount = 14.dp,
-        blurRadius = 16.dp,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        refractionHeight = 32.dp,
+        refractionAmount = 16.dp,
+        blurRadius = 24.dp,
         shadow = GlassSheetShadow,
+        tint = GlassTintSheet,
         content = content
     )
 }
@@ -359,6 +463,9 @@ fun GlassSheet(
 /**
  * Token kaca untuk folder aplikasi. UI folder penuh dikerjakan di Fase 3;
  * token ini sudah siap dipakai.
+ *
+ * Hotfix v1.1.1 (referensi): blur 20, lens 24/12, radius 20,
+ * tint teal 0.08, bayangan lembut.
  */
 @Composable
 fun GlassFolder(
@@ -367,10 +474,12 @@ fun GlassFolder(
 ) {
     GlassSurface(
         modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        refractionHeight = 20.dp,
-        refractionAmount = 10.dp,
-        blurRadius = 16.dp,
+        shape = RoundedCornerShape(20.dp),
+        refractionHeight = 24.dp,
+        refractionAmount = 12.dp,
+        blurRadius = 20.dp,
+        shadow = GlassSoftShadow,
+        tint = GlassTintFolder,
         content = content
     )
 }

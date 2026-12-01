@@ -144,7 +144,7 @@ class IconCache @Inject constructor(
          * (Fase 1–Wave 2); v2 = plate kaca translusen + border +
          * highlight tepi (Wave 3).
          */
-        private const val CACHE_KEY_VERSION = 2
+        private const val CACHE_KEY_VERSION = 3
 
         /** Jeda minimum antar pemindaian penuh direktori cache. */
         private const val TRIM_THROTTLE_MS = 30_000L

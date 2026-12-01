@@ -34,9 +34,10 @@ data class LauncherSettings(
     val wallpaperSource: String = WALLPAPER_SOURCE_SYSTEM,
     val wallpaperBuiltinId: String = WALLPAPER_BUILTIN_GRAPHITE,
     /**
-     * Pencatat event sentuhan sementara (Wave 4, diagnosis ghost
-     * touch). Default MATI. Sengaja TIDAK ikut backup/restore JSON:
-     * ini sakelar diagnosis per perangkat, bukan pengaturan produk.
+     * Pencatat event sentuhan (Wave 4, diagnosis ghost touch; sejak
+     * v1.1.1 jadi bagian layar Diagnostik). Default MATI. Sengaja
+     * TIDAK ikut backup/restore JSON: ini sakelar diagnosis per
+     * perangkat, bukan pengaturan produk.
      */
     val touchLoggingEnabled: Boolean = false
 )
@@ -187,9 +188,9 @@ class SettingsRepository @Inject constructor(
     }
 
     /**
-     * Pencatat event sentuhan sementara (Wave 4, diagnosis ghost
-     * touch). Default mati; hanya dicatat bila pengguna menyalakan
-     * sakelarnya di Settings.
+     * Pencatat event sentuhan (Wave 4, diagnosis ghost touch; sejak
+     * v1.1.1 jadi bagian layar Diagnostik). Default mati; hanya
+     * dicatat bila pengguna menyalakan sakelarnya di layar Diagnostik.
      */
     suspend fun setTouchLoggingEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->

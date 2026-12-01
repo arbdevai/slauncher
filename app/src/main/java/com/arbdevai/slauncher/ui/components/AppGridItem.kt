@@ -11,6 +11,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,9 +67,29 @@ fun AppGridItem(
                 text = app.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                fontSize = 12.sp,
+                // Label duduk langsung di atas wallpaper di grid
+                // Home/drawer: bayangan tipis lokal menjamin kontras
+                // di wallpaper terang tanpa mengubah layout/warna.
+                // (Glass.kt milik worker lain, jadi bayangan
+                // didefinisikan di file ini.)
+                style = TextStyle(
+                    fontSize = 12.sp,
+                    shadow = AppLabelShadow
+                ),
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
     }
 }
+
+/**
+ * Bayangan teks lokal untuk label ikon (12sp): label duduk langsung
+ * di atas wallpaper, bayangan tipis menjamin kontras di wallpaper
+ * terang. Didefinisikan di file ini karena Glass.kt sedang dimiliki
+ * worker lain.
+ */
+private val AppLabelShadow = Shadow(
+    color = Color.Black.copy(alpha = 0.5f),
+    offset = Offset(0f, 1f),
+    blurRadius = 6f
+)

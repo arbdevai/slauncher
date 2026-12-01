@@ -10,13 +10,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.arbdevai.slauncher.feature.diagnostics.DiagnosticsScreen
 import com.arbdevai.slauncher.ui.drawer.DrawerScreen
 import com.arbdevai.slauncher.ui.home.HomeScreen
 import com.arbdevai.slauncher.ui.search.SearchScreen
 import com.arbdevai.slauncher.ui.settings.SettingsScreen
 
 /**
- * Navigasi utama Slauncher: home, drawer, search, settings.
+ * Navigasi utama Slauncher: home, drawer, search, settings,
+ * diagnostics.
  *
  * Transisi vertikal (Wave 2): tidak ada lagi slide horizontal.
  * Drawer naik dari bawah saat dibuka dan turun kembali ke Home saat
@@ -70,7 +72,16 @@ fun SlauncherNav(
             SearchScreen(viewModel = hiltViewModel())
         }
         composable("settings") {
-            SettingsScreen(viewModel = hiltViewModel())
+            SettingsScreen(
+                viewModel = hiltViewModel(),
+                onOpenDiagnostics = { navController.navigate("diagnostics") }
+            )
+        }
+        composable("diagnostics") {
+            DiagnosticsScreen(
+                viewModel = hiltViewModel(),
+                onBack = { navController.popBackStack() }
+            )
         }
     }
 }

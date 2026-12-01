@@ -293,16 +293,16 @@ class IconEngineImpl @Inject constructor(
          * belakang ikon jelas terlihat menembus; frosted (low-RAM):
          * lebih opak agar ikon tetap terbaca tanpa refraksi.
          */
-        const val PLATE_ALPHA_GLASS: Float = 0.55f
+        const val PLATE_ALPHA_GLASS: Float = 0.48f
         const val PLATE_ALPHA_FROSTED: Float = 0.88f
 
         /** Opasitas border putih tipis di sekeliling plate. */
-        const val PLATE_BORDER_ALPHA_GLASS: Float = 0.30f
+        const val PLATE_BORDER_ALPHA_GLASS: Float = 0.32f
         const val PLATE_BORDER_ALPHA_FROSTED: Float = 0.38f
 
         /** Opasitas puncak sheen putih di tepi atas plate. */
-        const val PLATE_SHEEN_ALPHA_GLASS: Float = 0.20f
-        const val PLATE_SHEEN_ALPHA_FROSTED: Float = 0.14f
+        const val PLATE_SHEEN_ALPHA_GLASS: Float = 0.12f
+        const val PLATE_SHEEN_ALPHA_FROSTED: Float = 0.12f
 
         /** Tinggi sheen sebagai fraksi sisi plate (separuh atas). */
         private const val PLATE_SHEEN_HEIGHT_FRACTION: Float = 0.5f

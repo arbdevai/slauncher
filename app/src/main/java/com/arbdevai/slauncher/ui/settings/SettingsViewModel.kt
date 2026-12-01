@@ -9,7 +9,6 @@ import com.arbdevai.slauncher.core.icons.IconEngine
 import com.arbdevai.slauncher.core.icons.IconPackInfo
 import com.arbdevai.slauncher.core.icons.IconPackRepository
 import com.arbdevai.slauncher.core.recents.RecentsManager
-import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.backup.BackupManager
 import com.arbdevai.slauncher.data.repository.AppRepository
 import com.arbdevai.slauncher.data.repository.LauncherDataRepository
@@ -20,6 +19,7 @@ import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_CUSTOM
 import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_SYSTEM
 import com.arbdevai.slauncher.data.wallpaper.BuiltinWallpaper
 import com.arbdevai.slauncher.data.wallpaper.WallpaperRepository
+import com.arbdevai.slauncher.feature.diagnostics.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -100,16 +100,6 @@ class SettingsViewModel @Inject constructor(
     val wallpaperStatus: StateFlow<String?> = _wallpaperStatus.asStateFlow()
 
     /**
-     * Teks ring buffer logger sentuhan sementara (Wave 4, diagnosis
-     * ghost touch): 50 event terakhir. Diperbarui lewat
-     * [refreshTouchLog] (otomatis tiap 2 detik selama Settings
-     * menampilkan section diagnosis dan logger menyala).
-     */
-    private val _touchLogText =
-        MutableStateFlow("Logger sentuhan mati.")
-    val touchLogText: StateFlow<String> = _touchLogText.asStateFlow()
-
-    /**
      * Daftar aplikasi favorit di Home dengan label yang bisa dibaca.
      * Paket yang sudah tidak terinstal tetap tampil dengan package name.
      */
@@ -166,35 +156,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Menghidupkan/mematikan pencatat event sentuhan sementara (Wave 4,
-     * diagnosis ghost touch). Langsung diterapkan ke TouchLogger supaya
-     * berlaku tanpa menunggu Home dibuka lagi.
-     */
-    fun setTouchLoggingEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setTouchLoggingEnabled(enabled)
-            TouchLogger.setEnabled(enabled)
-            refreshTouchLog()
-        }
-    }
-
-    /** Membaca ulang ring buffer logger sentuhan ke teks tampilan. */
-    fun refreshTouchLog() {
-        _touchLogText.value = if (TouchLogger.isEnabled()) {
-            TouchLogger.snapshotText()
-        } else {
-            "Logger sentuhan mati. Nyalakan sakelar di atas untuk " +
-                "mulai mencatat."
-        }
-    }
-
-    /** Mengosongkan ring buffer logger sentuhan. */
-    fun clearTouchLog() {
-        TouchLogger.clear()
-        refreshTouchLog()
-    }
-
     /** Membaca ulang status service aksesibilitas Recent dari sistem. */
     fun refreshRecentsServiceState() {
         _recentsServiceActive.value = recentsManager.isServiceEnabled()
@@ -213,6 +174,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setIconPack(pkg)
             iconEngine.setIconPack(pkg)
+            AppLogger.log(
+                "pengaturan",
+                "Icon pack diganti: ${pkg ?: "sistem (bawaan)"}."
+            )
         }
     }
 
@@ -244,8 +209,10 @@ class SettingsViewModel @Inject constructor(
             try {
                 backupManager.exportTo(uri)
                 _backupStatus.value = "Cadangan tersimpan."
+                AppLogger.log("pengaturan", "Cadangan tersimpan.")
             } catch (e: Exception) {
                 _backupStatus.value = "Cadangan gagal: ${e.message}"
+                AppLogger.log("pengaturan", "Cadangan gagal: ${e.message}")
             }
         }
     }
@@ -259,8 +226,16 @@ class SettingsViewModel @Inject constructor(
                     "${summary.foldersMerged} folder digabung, " +
                     "${summary.appsAdded} aplikasi ditambah, " +
                     "${summary.hiddenAdded} aplikasi tersembunyi."
+                AppLogger.log(
+                    "pengaturan",
+                    "Pulihkan cadangan: ${summary.foldersCreated} folder baru, " +
+                        "${summary.foldersMerged} digabung, " +
+                        "${summary.appsAdded} aplikasi, " +
+                        "${summary.hiddenAdded} tersembunyi."
+                )
             } catch (e: Exception) {
                 _backupStatus.value = "Pulihkan gagal: ${e.message}"
+                AppLogger.log("pengaturan", "Pulihkan gagal: ${e.message}")
             }
         }
     }
@@ -304,9 +279,11 @@ class SettingsViewModel @Inject constructor(
             if (saved) {
                 settingsRepository.setWallpaperSource(WALLPAPER_SOURCE_CUSTOM)
                 _wallpaperStatus.value = "Wallpaper sendiri dipakai."
+                AppLogger.log("pengaturan", "Wallpaper sendiri disimpan dan dipakai.")
             } else {
                 _wallpaperStatus.value =
                     "Gambar tidak bisa dipakai sebagai wallpaper."
+                AppLogger.log("pengaturan", "Wallpaper sendiri gagal disimpan.")
             }
         }
     }
