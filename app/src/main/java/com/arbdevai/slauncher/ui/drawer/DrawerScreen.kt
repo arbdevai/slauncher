@@ -48,7 +48,7 @@ import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
 import com.arbdevai.slauncher.ui.components.SkeletonBox
 import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
-import com.arbdevai.slauncher.ui.theme.GlassSearchBar
+import com.arbdevai.slauncher.ui.theme.SlauncherSearchBar
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 
 /**
@@ -112,7 +112,7 @@ fun DrawerScreen(
                             shape = RoundedCornerShape(2.dp)
                         )
                 )
-                GlassSearchBar(
+                SlauncherSearchBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 4.dp)

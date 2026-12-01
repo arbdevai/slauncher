@@ -73,7 +73,7 @@ import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
 import com.arbdevai.slauncher.ui.folder.FolderGridItem
 import com.arbdevai.slauncher.ui.folder.FolderSheet
 import com.arbdevai.slauncher.ui.settings.SettingsViewModel
-import com.arbdevai.slauncher.ui.theme.GlassDock
+import com.arbdevai.slauncher.ui.theme.SlauncherDock
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.launch
@@ -615,7 +615,7 @@ private fun DockBar(
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    GlassDock(modifier = modifier) {
+    SlauncherDock(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

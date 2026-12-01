@@ -29,7 +29,7 @@ import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.repository.FolderWithApps
 import com.arbdevai.slauncher.ui.components.AppIcon
 import com.arbdevai.slauncher.ui.components.GlassIconPlaceholder
-import com.arbdevai.slauncher.ui.theme.GlassFolder
+import com.arbdevai.slauncher.ui.theme.SlauncherFolder
 
 /**
  * Satu folder di grid Home: plate squircle solid berisi mini-grid 2x2
@@ -63,7 +63,7 @@ fun FolderGridItem(
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        GlassFolder(modifier = Modifier.size(56.dp)) {
+        SlauncherFolder(modifier = Modifier.size(56.dp)) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center

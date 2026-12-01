@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arbdevai.slauncher.ui.settings.SettingsViewModel
 import com.arbdevai.slauncher.ui.settings.WallpaperPickerContent
-import com.arbdevai.slauncher.ui.theme.GlassSheet
+import com.arbdevai.slauncher.ui.theme.SlauncherSheet
 
 /**
  * Menu long-press area kosong Home (v1.1.5 Bagian 3/3) — seperti
@@ -46,8 +46,8 @@ import com.arbdevai.slauncher.ui.theme.GlassSheet
  * drawer: drawer sempat force close di v1.1.4, dan satu-satunya jalan
  * ke Settings saat itu adalah lewat drawer.
  *
- * Sheet solid (GlassSheet: permukaan opak + border lime, tanpa
- * gradien/blur) mengikuti palet v1.1.4. Ketiga pilihan memakai ulang
+ * Sheet solid (SlauncherSheet: permukaan opak tanpa border/tint,
+ * tanpa gradien/blur) mengikuti palet v1.2.0. Ketiga pilihan memakai ulang
  * alur yang sudah ada — tidak ada pemilih baru: Wallpaper memakai
  * WallpaperPickerContent yang sama dengan kartu Wallpaper di
  * Settings; Widget memakai pemilih provider dalam aplikasi
@@ -68,7 +68,7 @@ fun HomeEmptySpaceMenu(
         containerColor = Color.Transparent,
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
-        GlassSheet(
+        SlauncherSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp)

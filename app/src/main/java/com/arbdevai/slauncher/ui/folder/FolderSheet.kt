@@ -41,7 +41,7 @@ import com.arbdevai.slauncher.data.repository.FolderWithApps
 import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppIcon
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
-import com.arbdevai.slauncher.ui.theme.GlassSheet
+import com.arbdevai.slauncher.ui.theme.SlauncherSheet
 
 /**
  * Sheet solid isi satu folder: nama + aksi ganti nama / hapus folder,
@@ -78,7 +78,7 @@ fun FolderSheet(
         containerColor = Color.Transparent,
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
-        GlassSheet(
+        SlauncherSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp)

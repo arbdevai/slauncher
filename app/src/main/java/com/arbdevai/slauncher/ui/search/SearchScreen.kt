@@ -47,7 +47,7 @@ import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.model.ShortcutInfo
 import com.arbdevai.slauncher.ui.components.AppIcon
-import com.arbdevai.slauncher.ui.theme.GlassSearchBar
+import com.arbdevai.slauncher.ui.theme.SlauncherSearchBar
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 
 /**
@@ -78,7 +78,7 @@ fun SearchScreen(
                     .padding(innerPadding)
                     .imePadding()
             ) {
-                GlassSearchBar(
+                SlauncherSearchBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 12.dp)

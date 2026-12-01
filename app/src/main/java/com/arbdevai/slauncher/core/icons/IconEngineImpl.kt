@@ -49,8 +49,8 @@ import javax.inject.Singleton
  * Batasan bitmap vs permukaan: ikon di-render sekali menjadi bitmap
  * PNG lalu di-cache, jadi plate TIDAK bisa berubah mengikuti wallpaper
  * secara live. Sejak v1.1.4 Bagian 2/3 plate ikon solid opak seperti
- * permukaan launcher ([GlassSurface]) — wallpaper tidak terlihat
- * menembus plate; border lime di atas isi opak hanya aksen.
+ * permukaan launcher (SlauncherSurface, v1.2.0) — wallpaper tidak
+ * terlihat menembus plate; border lime di atas isi opak hanya aksen.
  * (Bagian 1/3 v1.1.4 sempat mempertahankan plate translusen v1.1.3;
  * Bagian 2/3 menyamakannya ke solid.)
  *

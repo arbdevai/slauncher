@@ -4,19 +4,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.model.ShortcutInfo
-import com.arbdevai.slauncher.ui.theme.GlassMenuBorder
-import com.arbdevai.slauncher.ui.theme.GlassMenuContainerColor
 
 /**
  * Menu konteks long-press untuk satu aplikasi: luncurkan, info aplikasi,
  * hapus instalasi, tambah/hapus dari dock, tambah/hapus favorit,
  * tambah ke folder, sembunyikan, lalu daftar shortcut aplikasi (bila
- * ada). Wadah menu memakai permukaan solid opak + border lime.
+ * ada). Wadah menu memakai permukaan solid opak tanpa border dan
+ * tanpa shadow (v1.2.0 Bagian 1/6).
  */
 @Composable
 fun AppLongPressMenu(
@@ -40,9 +40,8 @@ fun AppLongPressMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(16.dp),
-        containerColor = GlassMenuContainerColor(),
-        shadowElevation = 8.dp,
-        border = GlassMenuBorder()
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 0.dp
     ) {
         DropdownMenuItem(
             text = { Text("Luncurkan") },
