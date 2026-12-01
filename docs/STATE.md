@@ -512,6 +512,48 @@ Keputusan user DIKUNCI 2026-12-01: ikon bertema — BUANG background kotak ikon,
 - [ ] Icon pack: ganti icon pack di Settings — ikon pack ikut bertema (atau fallback mask bila pack-nya artwork); kembali ke bawaan sistem — normal kembali.
 - [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget, Settings — semua seperti v1.1.2, hanya ikon yang berubah.
 
+## v1.1.3 — Bagian 3/5 Kaca real, bukan glassmorphism (SELESAI)
+
+Menjawab keluhan user 2026-12-01 17:26 WIB: "Liquid glass lu gak real cuma kek glassmorphism." Referensi visual: `1000003132_5_2zex.png` (Home) + `1000003133_6_3f2y.png` (drawer) v1.1.2 — dock/search tampak seperti panel gelap datar, rim nyaris tak ada.
+
+- Commit: (diisi setelah push) — CI hijau run (diisi setelah CI hijau).
+
+### Diagnosis — akar masalah (bukti kode + sumber library, bukan tebakan)
+- Jalur refraksi SUDAH benar: `MainActivity.kt` menyediakan satu `rememberLayerBackdrop()` + `rememberGlassMode(...)` lewat `LocalGlassBackdrop`/`LocalGlassMode`; `WallpaperBackground` mendaftarkan wallpaper via `Modifier.layerBackdrop(backdrop)`; `GlassSurface` memanggil `lens()` di semua token pada mode REFRACTION. Plumbing bukan penyebab — nilainya yang membunuh efek.
+- (1) Blur terlalu berat SEBELUM lens: blur 24/16/24/20 dp, dan `Lens.kt` (sumber Backdrop alpha03, diverifikasi dari `backdrop-2.0.0-alpha03-sources.jar`) membuktikan shader `Refraction` membaca `content` hasil rantai efek — lens membiaskan backdrop yang SUDAH di-blur. Blur 24 dp (~60-70 px) melebur detail wallpaper jadi massa halus jauh sebelum lens sempat membengkokkannya; library sendiri mencatat blur 8 dp saja sudah "smears into one mass". Urutan blur→lens BUKAN bugnya — itu urutan kanonis katalog Kyant (vibrancy, blur, lens). Koreksi atas catatan Wave 3 yang menyalahkan urutan.
+- (2) Lens terlalu jinak: rasio amount/height 0.5 di semua token (12/24, 8/16, 16/32, 12/24), sementara resep katalog Kyant memakai amount >= height — tab bar 64 dp: vibrancy, blur 8, lens(24, 24); kapsul 48 dp: vibrancy, blur 2, lens(12, 24). Geseran maksimum 8-16 dp di atas backdrop yang sudah lebur = tidak terlihat.
+- (3) Tidak ada `vibrancy()` (resep katalog selalu menyertakan, saturasi 1.5 — `ColorFilter.kt` alpha03 memastikannya ada) dan tidak ada `chromaticAberration` (`lens(..., chromaticAberration)` memakai shader dispersi `RoundedRectRefractionWithDispersion`, juga ada di alpha03) — dua ciri kaca asli yang tampak tidak pernah dihidupkan.
+- (4) Kerudung di atas refraksi: `.background(fallbackColor)` surfaceContainerHigh α0.35 (0.68 di wallpaper terang) digambar DI ATAS hasil `drawBackdrop`, lalu tint α0.06-0.08 di atasnya lagi — refraksi yang sudah lemah tertutup selapis gelap.
+- (5) Highlight `Default` DIREKSIONAL (sudut 45°, falloff 1): `HighlightModifier.kt` alpha03 membuktikan rim adalah stroke `strokeWidth = ceil(width) * 2` dengan alpha efektif `Highlight.alpha × style.color.alpha` ≈ 0.9 × 0.45 ≈ 0.4 (additif) dan blur 1 dp melunakkan stroke 2 dp itu; tepi panjang horizontal dock/search yang tegak lurus cahaya justru paling redup. Ditambah border datar `outline` α0.50 di atas segalanya yang meratakan rim jadi garis abu.
+- (6) Di Redmi 9C refraksi memang TIDAK PERNAH aktif: RAM 4 GB → `isLowRamDevice` true → mode SOLID (sengaja, ambang `LOW_RAM_TOTAL_BYTES` di `GlassCapabilities` TIDAK diubah) — jadi keluhan user kemungkinan besar dilihat di mode SOLID, dan di sana edge light lime 0.28 + sheen 0.12 + bayangan 16 dp memang terlalu redup untuk dibedakan dari blur polos.
+
+### Nilai lama → baru (semua di `ui/theme/Glass.kt`, satu-satunya file kode yang diubah)
+- Rantai efek mode REFRACTION: `blur(blurRadius) + lens(h, a)` → **`vibrancy() + blur(refractionBlurRadius) + lens(h, a, chromaticAberration = true)`**. Mode BLUR: `blur(blurRadius)` → **`vibrancy() + blur(blurRadius)`** (blur tetap penuh karena di sana blur ADALAH efeknya; `vibrancy` adalah RenderEffect API 31+, jadi aman di BLUR).
+- Blur dipisah per mode — param baru `refractionBlurRadius` di `GlassSurface` (default = `blurRadius`): dock 24→**8**, search 16→**8**, sheet 24→**8**, folder 20→**8** (mode REFRACTION saja; blur mode BLUR tetap 24/16/24/20).
+- Lens (height/amount, rasio): dock 24/12 (0.5)→**28/24 (0.86)**; search 16/8 (0.5)→**24/20 (0.83)**; sheet 32/16 (0.5)→**40/32 (0.8)**; folder 24/12 (0.5)→**24/20 (0.83)**. Height tetap DI BAWAH inradius (minDimension/2) supaya refraksi atas/bawah tidak bertemu di sumbu tengah dan menimbulkan garis gelap: dock ~64 dp → 28 < 32; search ~56 dp → 24 < 28; folder 56 dp → 24 < 28; sheet paling luas → 40.
+- Fallback α: mode REFRACTION gelap 0.35→**0.22**, terang 0.68→**0.55**; BLUR/SOLID tidak berubah (BLUR 0.35/0.68, SOLID 0.92).
+- Tint efektif per mode (nilai dasar token TIDAK diubah): REFRACTION ×0.6 (dock 0.08→~0.05, sheet 0.06→~0.04, folder 0.08→~0.05, search putih 0.06→~0.04); SOLID ×1.5 (dock 0.08→0.12, sheet 0.06→0.09, folder 0.08→0.12, search 0.06→0.09); BLUR apa adanya.
+- Highlight shader (`GlassHighlight`, tetap gaya `Default` direksional — bukan `Plain` seragam — supaya cahaya terarah yang membuat kaca terlihat seperti kaca, bukan outline neon): lebar 1→**1.5 dp**, blur 1→**0.5 dp** (rim lebih tajam), alpha layer 0.9→**1.0**, warna lime 0.45→**0.60**, falloff 1→**0.5** (variasi sudut lebih landai, rim terbaca di lebih banyak sisi).
+- Border datar: mode REFRACTION 0.50→**0.25** (terang 0.62→**0.35**) supaya rim shader yang bicara; BLUR/SOLID tidak berubah.
+- Bayangan: `GlassSoftShadow` radius 24→**28 dp**, α 0.12→**0.16**; `GlassSheetShadow` 32→**36 dp**, α 0.14→**0.18**; bayangan jatuh SOLID (`Modifier.shadow`) 16→**24 dp**.
+- SOLID (Redmi 9C, refraksi TETAP tidak ada): edge light lime `glassEdgeLightBrush` 0.28/0.08/0.16→**0.55/0.14/0.30** (juga dipakai border menu long-press di semua mode, jadi menu ikut lebih tegas); sheen lime 0.12→**0.22**, kedalaman 28→**40 dp**; tint ×1.5 (di atas); bayangan 16→24 dp (di atas).
+- TIDAK disentuh: `core/icons/*` (Bagian 2), `ui/theme/Theme.kt` (Bagian 1 — tidak ada nilai tema yang memblokir kaca), logika drawer/loadApps (Bagian 4), struktur layout (Bagian 5), `GlassCapabilities` (ambang low-RAM tidak diubah), versionCode/versionName (10102/1.1.2), PRD, compileSdk/Kotlin/Backdrop (tetap 36 / 2.2.20 / alpha03, tanpa dependensi baru).
+
+### Batasan yang diketahui (jujur)
+- Refraksi TETAP tidak ada di mode SOLID (Redmi 9C, low-RAM): keterbatasan perangkat yang disengaja, bukan bug — yang ditegaskan di sana hanya identitas kaca gelap + lime (edge, sheen, bayangan, tint). Bila user mengetes di Redmi 9C, ia TIDAK akan melihat refraksi; cek refraksi HANYA bermakna di Pixel.
+- Semua nilai baru BELUM dicek visual di HP: lens yang lebih kuat + blur refraksi 8 dp + fallback 0.22 bisa membuat kaca terlalu "hidup" (wallpaper ramai ikut terbaca kuat) atau sebaliknya masih kurang; chromaticAberration bisa terasa seperti pinggiran warna yang salah di wallpaper tertentu; highlight lime 0.60 bisa terasa seperti outline neon bila falloff 0.5 terlalu merata. Smoke test visual di bawah yang memutuskan — nilai di atas adalah titik awal terukur dari resep katalog Kyant, bukan hasil akhir.
+- `vibrancy()` menaikkan saturasi backdrop ×1.5 di mode REFRACTION dan BLUR — di wallpaper yang sudah sangat jenuh, warna di balik kaca bisa terasa berlebihan; cek di smoke test.
+
+### Smoke test Bagian 3/5 (jalankan di kedua HP setelah instal build ini)
+- [ ] Pixel 9 Pro XL (REFRACTION): dock — pinggir wallpaper (garis gunung/pohon) TERLIHAT MEMBENGKOK di dekat rim dock, bukan sekadar blur; ada pinggiran warna tipis (dispersi) di rim; highlight lime terbaca di sekeliling tepi, bukan cuma di sudut.
+- [ ] Pixel: bilah pencarian drawer — teks "Cari aplikasi" tetap tajam dan terbaca; rim kaca membengkokkan wallpaper di sekelilingnya.
+- [ ] Pixel: sheet folder — rim bawah/samping membengkokkan wallpaper jelas; bayangan di bawah sheet terasa lebih dalam dari v1.1.2.
+- [ ] Pixel: wallpaper terang — teks di atas dock/search/sheet tetap terbaca (fallback 0.55 + bayangan teks); wallpaper gelap — kaca tidak terlalu gelap/mati.
+- [ ] Pixel: wallpaper sangat jenuh — warna di balik kaca tidak terasa berlebihan karena vibrancy.
+- [ ] Redmi 9C (SOLID): dock/search/sheet/folder — TIDAK ada refraksi (seperti yang dijanjikan), TAPI tepi lime jelas tegas, kilau lime di atas permukaan jelas terlihat, bayangan jatuh memberi kedalaman — tidak lagi terlihat seperti blur polos; semua teks terbaca.
+- [ ] Redmi 9C: menu long-press — border lime lebih tegas dari v1.1.2.
+- [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget, Settings — semua seperti v1.1.2, hanya kaca yang berubah.
+
 ## Hotfix v1.1.2 (2026-12-01, mode otonom)
 
 Feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): panel raksasa hilang dan drawer sudah menampilkan semua aplikasi, TAPI 6 masalah baru: (1) load agak berat, (2) ikon bermasalah — tampil sebagai kotak putih di atas plate kaca gelap, label drawer terpotong, (3) UI/UX Settings jelek, (4) menu log datanya tidak lengkap, cuma scroll doang, tidak guna, (5) frustrasi pace/kualitas, (6) widget tidak support. Hotfix dikerjakan per bagian (1/4 performa, 2/4 ikon + label, 3/4 Settings UI/UX, 4/4 widget, + redo log), tiap bagian commit + push + CI sendiri. Version bump 10102/1.1.2 dilakukan di commit Release (lihat "Rilis v1.1.2" di bawah).

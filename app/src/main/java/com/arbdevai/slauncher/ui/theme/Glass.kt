@@ -35,6 +35,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.Shadow
@@ -89,40 +90,58 @@ private const val LIGHT_WALLPAPER_SCRIM_ALPHA = 0.22f
  * 0.10→0.12 mengikuti harfiah "Highlight 12%" dari referensi, dan
  * sejak v1.1.3 juga berwarna lime.
  *
+ * v1.1.3 Bagian 3/5 (kaca real): highlight DIPERKUAT karena diagnosis
+ * membuktikan rim lama hampir tak terlihat — baca sumber library
+ * (`HighlightModifier.kt` alpha03): rim digambar sebagai stroke
+ * `strokeWidth = ceil(width) * 2` dengan `Highlight.alpha` sebagai
+ * alpha layer dan `style.color` sebagai warna cat, jadi rim lama
+ * efektif hanya ~0.9 × 0.45 ≈ 0.4 (additif) dan blur 1 dp melunakkan
+ * stroke 2 dp itu; gaya `Default` pula DIREKSIONAL (sudut 45°, falloff
+ * 1) — tepi panjang horizontal dock/search yang tegak lurus cahaya
+ * justru paling redup, tepat di tempat mata mencari rim. Maka: lebar
+ * 1→1.5 dp, blur 1→0.5 dp (rim lebih tajam), alpha layer 0.9→1.0,
+ * warna lime 0.45→0.60, falloff 1→0.5 (variasi sudut lebih landai,
+ * rim terbaca di lebih banyak sisi). Gaya tetap `Default` (bukan
+ * `Plain` seragam): cahaya terarah yang membuat kaca terlihat seperti
+ * kaca, bukan outline neon — sesuai tuas kedua dari audit library
+ * (lebarkan rim, pertahankan gaya direksional).
+ *
  * InnerShadow Backdrop sengaja TIDAK dipakai: ia menggelapkan rim dalam
  * permukaan, tepat di tempat ikon/teks duduk, dan highlight + border
  * sudah cukup mendefinisikan tepi.
  */
 private val GlassHighlight = Highlight(
-    width = 1.dp,
-    blurRadius = 1.dp,
-    alpha = 0.9f,
+    width = 1.5.dp,
+    blurRadius = 0.5.dp,
+    alpha = 1f,
     style = HighlightStyle.Default(
-        color = Color(0xFFC6F135).copy(alpha = 0.45f),
+        color = Color(0xFFC6F135).copy(alpha = 0.60f),
         angle = 45f,
-        falloff = 1f
+        falloff = 0.5f
     )
 )
 
 /**
  * Bayangan jatuh lembut ("Shadow soft" di referensi) untuk permukaan
- * kecil/menengah (dock, bilah pencarian, folder): radius 24 dp, offset
- * y 4 dp, hitam 0.12 — lebih besar dan lebih redup dari [Shadow.Default]
+ * kecil/menengah (dock, bilah pencarian, folder): radius 28 dp, offset
+ * y 4 dp, hitam 0.16 — lebih besar dan lebih redup dari [Shadow.Default]
  * Backdrop, jadi bayangan menyebar halus, bukan garis keras di bawah
  * permukaan. Sheet memakai [GlassSheetShadow] yang lebih besar karena
- * paling luas.
+ * paling luas. v1.1.3 Bagian 3/5: radius 24→28, alpha 0.12→0.16 —
+ * bayangan lebih tegas supaya permukaan terangkat dari wallpaper dan
+ * tidak menyatu dengan blur.
  */
 private val GlassSoftShadow = Shadow(
-    radius = 24.dp,
+    radius = 28.dp,
     offset = DpOffset(0.dp, 4.dp),
-    color = Color.Black.copy(alpha = 0.12f)
+    color = Color.Black.copy(alpha = 0.16f)
 )
 
 /** Bayangan jatuh sheet bawah: lebih besar dari permukaan lain karena sheet paling luas. */
 private val GlassSheetShadow = Shadow(
-    radius = 32.dp,
+    radius = 36.dp,
     offset = DpOffset(0.dp, 6.dp),
-    color = Color.Black.copy(alpha = 0.14f)
+    color = Color.Black.copy(alpha = 0.18f)
 )
 
 /**
@@ -141,6 +160,11 @@ private val GlassSheetShadow = Shadow(
  * bukan permukaan gelap polos. Dampak kontras dapat diabaikan:
  * alpha <= 0.08 di atas surfaceContainerHigh tidak mengubah
  * keterbacaan teks; adaptasi luminance Wave 2 tetap berlaku penuh.
+ * v1.1.3 Bagian 3/5: nilai dasar ini DIPAKAI APA ADANYA di mode BLUR,
+ * tapi [GlassSurface] menyesuaikannya per mode — mode REFRACTION
+ * dikali 0.6 (tint di atas refraksi menutupi efek lens, jadi
+ * dikecilkan), mode SOLID dikali 1.5 (tanpa refraksi, tint adalah
+ * satu-satunya rona lime permukaan, jadi ditegaskan).
  */
 private val GlassTintDock = Color(0xFFC6F135).copy(alpha = 0.08f)
 private val GlassTintSearchBar = Color.White.copy(alpha = 0.06f)
@@ -155,12 +179,18 @@ private val GlassTintFolder = Color(0xFFC6F135).copy(alpha = 0.08f)
  * [GlassHighlight] sejauh yang bisa dilakukan border Compose.
  * v1.1.3 Bagian 1/5: putih→lime supaya identitas lime ada bahkan di
  * Redmi 9C mode SOLID (tanpa shader sama sekali).
+ * v1.1.3 Bagian 3/5: ditegaskan (0.28/0.08/0.16 → 0.55/0.14/0.30) —
+ * di mode SOLID tidak ada refraksi maupun highlight shader, jadi edge
+ * light Compose inilah yang harus memberi identitas kaca gelap + lime;
+ * nilai lama terlalu redup sampai tepi nyaris tak terlihat di
+ * screenshot v1.1.2. Kuas ini juga dipakai border menu long-press di
+ * semua mode, jadi menu ikut mendapat tepi yang lebih tegas.
  */
 private fun glassEdgeLightBrush(): Brush = Brush.verticalGradient(
     listOf(
-        Color(0xFFC6F135).copy(alpha = 0.28f),
-        Color(0xFFC6F135).copy(alpha = 0.08f),
-        Color(0xFFC6F135).copy(alpha = 0.16f)
+        Color(0xFFC6F135).copy(alpha = 0.55f),
+        Color(0xFFC6F135).copy(alpha = 0.14f),
+        Color(0xFFC6F135).copy(alpha = 0.30f)
     )
 )
 
@@ -281,6 +311,66 @@ fun WallpaperBackground(modifier: Modifier = Modifier) {
  * menunda rilis v1.1.1. Jadi restyle ini tetap di atas Backdrop
  * alpha03 yang sudah dipakai; Haze ditunda ke evaluasi pasca-rilis.
  * Nilai baru ini JUGA belum dicek visual — smoke test hotfix di kedua HP.
+ *
+ * Retune v1.1.3 Bagian 3/5 (kaca real, bukan glassmorphism — menjawab
+ * keluhan user 2026-12-01 17:26 WIB). DIAGNOSIS dari kode + sumber
+ * library alpha03 (bukan tebakan):
+ * (1) `lens()` MEMANG dipanggil di semua token pada mode REFRACTION
+ * (jalur `rememberLayerBackdrop` di MainActivity → `layerBackdrop` di
+ * `WallpaperBackground` → `drawBackdrop` di sini sudah benar), TAPI
+ * blur 24/16/24/20 dp diterapkan SEBELUM lens dan lens mengambil
+ * backdrop yang sudah di-blur sebagai input (`Lens.kt`: shader
+ * `Refraction` membaca `content` hasil rantai efek). Blur 24 dp
+ * (~60-70 px) sudah melebur detail wallpaper jadi massa halus jauh
+ * sebelum lens sempat membengkokkannya — artikel/library mencatat
+ * blur 8 dp saja sudah "smears into one mass". Urutan blur→lens
+ * BUKAN bugnya (itu urutan kanonis katalog Kyant: vibrancy, blur,
+ * lens) — BESARNYA blur yang membunuh refraksi. Koreksi atas catatan
+ * Wave 3 yang menyalahkan urutan.
+ * (2) Rasio lens terlalu jinak: amount = height/2 (0.5), sementara
+ * resep katalog Kyant memakai amount >= height — tab bar 64 dp:
+ * vibrancy, blur 8, lens(24, 24); kapsul 48 dp: vibrancy, blur 2,
+ * lens(12, 24). Geseran maksimum 8-16 dp di atas backdrop yang sudah
+ * lebur = tidak terlihat.
+ * (3) Tidak ada `vibrancy()` — resep katalog selalu menyertakannya
+ * (saturasi 1.5), jadi warna hasil refraksi tampak mati; dan tidak
+ * ada `chromaticAberration` — tidak ada pinggiran dispersi warna
+ * yang menjadi ciri kaca asli.
+ * (4) Kerudung di atas refraksi: warna fallback gelap
+ * surfaceContainerHigh α0.35 (0.68 di wallpaper terang) digambar DI
+ * ATAS hasil drawBackdrop lewat `.background(fallbackColor)`, lalu
+ * tint α0.06-0.08 di atasnya lagi — refraksi yang sudah lemah
+ * tertutup selapis gelap.
+ * (5) Highlight `Default` DIREKSIONAL: tepi panjang horizontal
+ * dock/search yang tegak lurus sudut cahaya 45° justru paling redup
+ * (lihat [GlassHighlight]); ditambah border datar `outline` α0.50
+ * yang digambar di atas segalanya, meratakan rim specular jadi garis
+ * abu. Screenshot v1.1.2 membuktikan semuanya: dock/search tampak
+ * seperti panel gelap datar, rim nyaris tak ada.
+ * (6) Di Redmi 9C refraksi memang TIDAK PERNAH aktif: RAM 4 GB →
+ * `isLowRamDevice` true → mode SOLID (sengaja, ambang tidak diubah)
+ * — jadi keluhan user kemungkinan besar dilihat di mode SOLID, dan
+ * di sana edge light lime 0.28 + sheen 0.12 + bayangan 16 dp memang
+ * terlalu redup untuk dibedakan dari blur polos.
+ * PERBAIKAN (nilai lama → baru per token, lihat [GlassDock] dkk.):
+ * blur mode REFRACTION dipisah dari blur mode BLUR — refraksi 8 dp
+ * untuk semua token (BLUR tetap 24/16/24/20 karena di sana blur
+ * ADALAH efeknya); lens diperkuat ke rasio ~0.8-0.86 dengan height
+ * tetap DI BAWAH inradius (minDimension/2) supaya refraksi atas dan
+ * bawah tidak bertemu di sumbu tengah dan menimbulkan garis gelap;
+ * `vibrancy()` ditambah di mode REFRACTION dan BLUR;
+ * `chromaticAberration = true` di semua token mode REFRACTION;
+ * fallback α mode REFRACTION 0.35→0.22 (terang 0.68→0.55), tint
+ * ×0.6 di REFRACTION dan ×1.5 di SOLID; border datar diredupkan di
+ * mode REFRACTION (0.50→0.25, terang 0.62→0.35) supaya rim shader
+ * yang bicara; highlight diperkuat (lihat [GlassHighlight]); bayangan
+ * dipertegas (lihat [GlassSoftShadow]/[GlassSheetShadow]); SOLID:
+ * edge light, sheen (0.12→0.22, 28→40 dp), dan bayangan jatuh
+ * (16→24 dp) ditegaskan. Keterbacaan dijaga: konten (ikon/teks)
+ * digambar DI ATAS kaca dan tidak ikut dibiaskan; fallback terang
+ * 0.55 + bayangan teks yang sudah ada tetap menahan teks di atas
+ * wallpaper terang. SEMUA nilai baru ini BELUM dicek visual di HP —
+ * smoke test Bagian 3/5 di STATE.md yang memutuskan.
  */
 @Composable
 fun GlassSurface(
@@ -289,6 +379,7 @@ fun GlassSurface(
     refractionHeight: Dp,
     refractionAmount: Dp,
     blurRadius: Dp,
+    refractionBlurRadius: Dp = blurRadius,
     shadow: Shadow = Shadow.Default,
     tint: Color = Color.Transparent,
     content: @Composable BoxScope.() -> Unit
@@ -303,24 +394,53 @@ fun GlassSurface(
     val wallpaperLuminance = LocalWallpaperLuminance.current
     val isLightWallpaper = wallpaperLuminance != null &&
         wallpaperLuminance > LIGHT_WALLPAPER_LUMINANCE
+    // v1.1.3 Bagian 3/5: kerudung fallback dibedakan per mode — mode
+    // REFRACTION dibuat lebih bening (gelap 0.35→0.22, terang
+    // 0.68→0.55) supaya backdrop hasil refraksi terlihat, bukan
+    // tertutup selapis gelap; mode BLUR dan SOLID tidak berubah
+    // (BLUR butuh kerudung untuk keterbacaan tanpa lens, SOLID sudah
+    // hampir opak).
     val fallbackAlpha = when {
         mode == GlassMode.SOLID -> 0.92f
+        mode == GlassMode.REFRACTION && isLightWallpaper -> 0.55f
+        mode == GlassMode.REFRACTION -> 0.22f
         isLightWallpaper -> 0.68f
         else -> 0.35f
     }
     val fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = fallbackAlpha)
-    val borderAlpha = if (isLightWallpaper) 0.62f else 0.50f
+    // v1.1.3 Bagian 3/5: border datar diredupkan di mode REFRACTION
+    // (0.50→0.25, terang 0.62→0.35) — rim specular dari shader
+    // [GlassHighlight] yang harus mendefinisikan tepi, bukan garis abu
+    // seragam di atasnya. Mode BLUR/SOLID tidak berubah.
+    val borderAlpha = when {
+        mode == GlassMode.REFRACTION && isLightWallpaper -> 0.35f
+        mode == GlassMode.REFRACTION -> 0.25f
+        isLightWallpaper -> 0.62f
+        else -> 0.50f
+    }
     val borderColor = MaterialTheme.colorScheme.outline.copy(alpha = borderAlpha)
+    // v1.1.3 Bagian 3/5: tint efektif per mode — REFRACTION dikali
+    // 0.6 (tint di atas refraksi menutupi lens), SOLID dikali 1.5
+    // (tanpa refraksi, tint adalah rona lime utama permukaan), BLUR
+    // apa adanya. Tint transparan (alpha 0) tetap transparan.
+    val effectiveTint = when (mode) {
+        GlassMode.REFRACTION -> tint.copy(alpha = (tint.alpha * 0.6f).coerceIn(0f, 1f))
+        GlassMode.SOLID -> tint.copy(alpha = (tint.alpha * 1.5f).coerceIn(0f, 1f))
+        else -> tint
+    }
 
     // Mode solid, atau backdrop belum tersedia: tanpa shader, pakai
     // overlay Compose (border gradien + sheen + bayangan jatuh).
     val useFallbackSurface = mode == GlassMode.SOLID || backdrop == null
     val density = LocalDensity.current
+    // v1.1.3 Bagian 3/5: sheen SOLID ditegaskan (lime 0.12→0.22,
+    // kedalaman 28→40 dp) — tanpa shader, kilau atas inilah yang
+    // memberi kesan kaca di Redmi 9C; nilai lama terlalu redup.
     val solidSheenBrush = remember(density) {
         Brush.verticalGradient(
-            colors = listOf(Color(0xFFC6F135).copy(alpha = 0.12f), Color.Transparent),
+            colors = listOf(Color(0xFFC6F135).copy(alpha = 0.22f), Color.Transparent),
             startY = 0f,
-            endY = with(density) { 28.dp.toPx() }
+            endY = with(density) { 40.dp.toPx() }
         )
     }
 
@@ -329,8 +449,19 @@ fun GlassSurface(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                blur(blurRadius.toPx())
-                lens(refractionHeight.toPx(), refractionAmount.toPx())
+                // Urutan kanonis katalog Kyant: vibrancy, blur, lens.
+                // Blur di sini memakai refractionBlurRadius (8 dp),
+                // BUKAN blurRadius mode BLUR (16-24 dp) — blur berat
+                // sebelum lens melebur detail yang hendak dibiaskan.
+                // chromaticAberration memberi pinggiran dispersi
+                // warna di rim, salah satu ciri kaca asli yang tampak.
+                vibrancy()
+                blur(refractionBlurRadius.toPx())
+                lens(
+                    refractionHeight.toPx(),
+                    refractionAmount.toPx(),
+                    chromaticAberration = true
+                )
             },
             highlight = { GlassHighlight },
             shadow = { shadow }
@@ -339,12 +470,22 @@ fun GlassSurface(
         mode == GlassMode.BLUR && backdrop != null -> modifier.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
-            effects = { blur(blurRadius.toPx()) },
+            effects = {
+                // v1.1.3 Bagian 3/5: vibrancy juga di sini (saturasi
+                // 1.5) supaya blur tidak tampak mati; blur tetap
+                // blurRadius penuh karena di mode ini blur ADALAH
+                // efeknya (tidak ada lens).
+                vibrancy()
+                blur(blurRadius.toPx())
+            },
             highlight = { GlassHighlight },
             shadow = { shadow }
         )
 
-        else -> modifier.shadow(16.dp, shape)
+        // v1.1.3 Bagian 3/5: bayangan jatuh SOLID 16→24 dp — tanpa
+        // shader, bayangan yang lebih dalam memberi kedalaman dan
+        // memisahkan permukaan dari wallpaper.
+        else -> modifier.shadow(24.dp, shape)
     }
 
     Box(
@@ -358,7 +499,7 @@ fun GlassSurface(
                 }
             ),
     ) {
-        if (tint != Color.Transparent) {
+        if (effectiveTint != Color.Transparent) {
             // Tint warna tipis DI ATAS warna fallback netral (dan di
             // atas backdrop hasil refraksi) tapi DI BAWAH konten:
             // memberi rona kaca tanpa menimpa ikon/teks. matchParentSize
@@ -368,7 +509,7 @@ fun GlassSurface(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(tint, shape)
+                    .background(effectiveTint, shape)
             )
         }
         if (useFallbackSurface) {
@@ -401,6 +542,10 @@ fun GlassSurface(
  * Hotfix v1.1.1 (referensi): blur 24, lens 24/12, radius 24,
  * tint langit 0.08, bayangan lembut.
  * v1.1.3 Bagian 1/5: tint langit→lime #C6F135 α 0.08.
+ * v1.1.3 Bagian 3/5 (kaca real): lens 24/12→28/24 (rasio 0.5→0.86,
+ * height 28 < inradius ~32 untuk dock ~64 dp — refraksi atas/bawah
+ * tidak bertemu di sumbu tengah), blur refraksi 24→8 (blur BLUR
+ * tetap 24), vibrancy + chromaticAberration via [GlassSurface].
  */
 @Composable
 fun GlassDock(
@@ -410,9 +555,10 @@ fun GlassDock(
     GlassSurface(
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
-        refractionHeight = 24.dp,
-        refractionAmount = 12.dp,
+        refractionHeight = 28.dp,
+        refractionAmount = 24.dp,
         blurRadius = 24.dp,
+        refractionBlurRadius = 8.dp,
         shadow = GlassSoftShadow,
         tint = GlassTintDock,
         content = content
@@ -425,6 +571,10 @@ fun GlassDock(
  * Hotfix v1.1.1 (referensi): blur 16 (paling ringan supaya teks
  * pencarian tetap tajam), lens 16/8, radius 20, tint bening 0.06,
  * bayangan lembut.
+ * v1.1.3 Bagian 3/5 (kaca real): lens 16/8→24/20 (rasio 0.5→0.83,
+ * height 24 < inradius ~28 untuk bilah ~56 dp), blur refraksi 16→8
+ * (blur BLUR tetap 16 — teks pencarian tetap paling tajam),
+ * vibrancy + chromaticAberration via [GlassSurface].
  */
 @Composable
 fun GlassSearchBar(
@@ -434,9 +584,10 @@ fun GlassSearchBar(
     GlassSurface(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
-        refractionHeight = 16.dp,
-        refractionAmount = 8.dp,
+        refractionHeight = 24.dp,
+        refractionAmount = 20.dp,
         blurRadius = 16.dp,
+        refractionBlurRadius = 8.dp,
         shadow = GlassSoftShadow,
         tint = GlassTintSearchBar,
         content = content
@@ -449,6 +600,10 @@ fun GlassSearchBar(
  * Hotfix v1.1.1 (referensi): blur 24, lens 32/16, radius atas 24,
  * tint langit 0.06, bayangan sheet tetap 32 dp.
  * v1.1.3 Bagian 1/5: tint langit→lime #C6F135 α 0.06.
+ * v1.1.3 Bagian 3/5 (kaca real): lens 32/16→40/32 (rasio 0.5→0.8;
+ * sheet paling luas jadi rim paling dalam), blur refraksi 24→8
+ * (blur BLUR tetap 24), vibrancy + chromaticAberration via
+ * [GlassSurface].
  */
 @Composable
 fun GlassSheet(
@@ -458,9 +613,10 @@ fun GlassSheet(
     GlassSurface(
         modifier = modifier,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        refractionHeight = 32.dp,
-        refractionAmount = 16.dp,
+        refractionHeight = 40.dp,
+        refractionAmount = 32.dp,
         blurRadius = 24.dp,
+        refractionBlurRadius = 8.dp,
         shadow = GlassSheetShadow,
         tint = GlassTintSheet,
         content = content
@@ -474,6 +630,10 @@ fun GlassSheet(
  * Hotfix v1.1.1 (referensi): blur 20, lens 24/12, radius 20,
  * tint teal 0.08, bayangan lembut.
  * v1.1.3 Bagian 1/5: tint teal→lime #C6F135 α 0.08.
+ * v1.1.3 Bagian 3/5 (kaca real): lens 24/12→24/20 (rasio 0.5→0.83;
+ * height tetap 24 < inradius 28 untuk folder 56 dp), blur refraksi
+ * 20→8 (blur BLUR tetap 20), vibrancy + chromaticAberration via
+ * [GlassSurface].
  */
 @Composable
 fun GlassFolder(
@@ -484,8 +644,9 @@ fun GlassFolder(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
         refractionHeight = 24.dp,
-        refractionAmount = 12.dp,
+        refractionAmount = 20.dp,
         blurRadius = 20.dp,
+        refractionBlurRadius = 8.dp,
         shadow = GlassSoftShadow,
         tint = GlassTintFolder,
         content = content
