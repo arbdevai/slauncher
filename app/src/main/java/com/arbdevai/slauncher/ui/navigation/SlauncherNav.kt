@@ -44,7 +44,8 @@ fun SlauncherNav(
             HomeScreen(
                 viewModel = hiltViewModel(),
                 onOpenDrawer = { navController.navigate("drawer") },
-                onOpenSearch = { navController.navigate("search") }
+                onOpenSearch = { navController.navigate("search") },
+                onOpenSettings = { navController.navigate("settings") }
             )
         }
         composable(

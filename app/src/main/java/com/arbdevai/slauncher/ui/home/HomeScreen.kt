@@ -1,5 +1,8 @@
 package com.arbdevai.slauncher.ui.home
 
+import android.app.Activity
+import android.app.Application
+import android.appwidget.AppWidgetProviderInfo
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -26,6 +29,8 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -45,6 +50,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -55,14 +63,20 @@ import com.arbdevai.slauncher.core.icons.SquircleShape
 import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.feature.widgets.WidgetArea
+import com.arbdevai.slauncher.feature.widgets.WidgetHostEntryPoint
+import com.arbdevai.slauncher.feature.widgets.WidgetProviderPickerDialog
+import com.arbdevai.slauncher.feature.widgets.rememberWidgetAddLauncher
 import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
 import com.arbdevai.slauncher.ui.components.SkeletonBox
 import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
 import com.arbdevai.slauncher.ui.folder.FolderGridItem
 import com.arbdevai.slauncher.ui.folder.FolderSheet
+import com.arbdevai.slauncher.ui.settings.SettingsViewModel
 import com.arbdevai.slauncher.ui.theme.GlassDock
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.launch
 
 /**
  * Layar utama launcher (Wave 2): area widget, grid favorit + folder,
@@ -80,25 +94,63 @@ import com.arbdevai.slauncher.ui.theme.WallpaperBackground
  * terkini bila gesture Recent diaktifkan di Settings dan service
  * aksesibilitasnya aktif — lihat RecentsGestureTracker. Ketuk dua kali
  * di area kosong Home mengunci layar bila admin perangkat aktif, bila
- * belum aktif membuka pencarian sebagai fallback.
+ * belum aktif membuka pencarian sebagai fallback. Tekan lama di area
+ * kosong Home membuka menu Opsi Home (Wallpaper / Widget / Pengaturan
+ * Home, v1.1.5 Bagian 3/3) — jalur alternatif ke Settings yang tidak
+ * lewat drawer.
  */
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
+    settingsViewModel: SettingsViewModel = hiltViewModel(),
     onOpenDrawer: () -> Unit,
-    onOpenSearch: () -> Unit
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val activity = context as? Activity
     val density = LocalDensity.current
     var menuApp by remember { mutableStateOf<AppInfo?>(null) }
     var addToFolderApp by remember { mutableStateOf<AppInfo?>(null) }
     var openFolderId by remember { mutableStateOf<Long?>(null) }
+    // Menu long-press area kosong (v1.1.5 Bagian 3/3) + dialog yang
+    // dibukanya: pemilih wallpaper dan pemilih provider widget.
+    var showEmptySpaceMenu by remember { mutableStateOf(false) }
+    var showWallpaperPicker by remember { mutableStateOf(false) }
+    var widgetPickerProviders by remember { mutableStateOf<List<AppWidgetProviderInfo>?>(null) }
+    // Koordinat Home + dock untuk membedakan long-press di atas dock
+    // (bukan area kosong) dari long-press di area kosong Home.
+    var homeCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var dockCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val widgetSnackbarHostState = remember { SnackbarHostState() }
+    // Entry point widget yang sama dengan WidgetArea: launcher tambah
+    // widget dari menu memakai WidgetHostManager + placement store
+    // yang sama, jadi widget yang ditambah tampil di area yang sama.
+    val (widgetHostManager, widgetPlacementStore) = remember(context.applicationContext) {
+        val entryPoint = EntryPointAccessors.fromApplication(
+            context.applicationContext as Application,
+            WidgetHostEntryPoint::class.java
+        )
+        entryPoint.widgetHostManager() to entryPoint.placementStore()
+    }
 
     val swipeThresholdPx = with(density) { SWIPE_THRESHOLD_DP.toPx() }
     val recentsArmPx = with(density) { RECENTS_ARM_DISTANCE_DP.toPx() }
     val gridState = rememberLazyGridState()
     val coroutineScope = rememberCoroutineScope()
+    val showWidgetMessage: (String) -> Unit = { message ->
+        coroutineScope.launch { widgetSnackbarHostState.showSnackbar(message) }
+    }
+    // Launcher tambah widget dari menu long-press: pemilih provider
+    // dalam aplikasi yang SAMA dengan pill "Tambah widget" di
+    // WidgetArea (WidgetAddLauncher + WidgetProviderPickerDialog).
+    val widgetAddLauncher = rememberWidgetAddLauncher(
+        widgetHostManager,
+        widgetPlacementStore,
+        onShowPicker = { providers -> widgetPickerProviders = providers },
+        onError = showWidgetMessage
+    )
     val recentsTracker = remember(coroutineScope, recentsArmPx) {
         RecentsGestureTracker(
             scope = coroutineScope,
@@ -145,6 +197,7 @@ fun HomeScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onGloballyPositioned { homeCoordinates = it }
             .pointerInput(viewModel) {
                 detectTapGestures(
                     onDoubleTap = {
@@ -154,6 +207,49 @@ fun HomeScreen(
                             onOpenSearch()
                         } else {
                             TouchLogger.log("double-tap", "lock-screen")
+                        }
+                    },
+                    // v1.1.5 Bagian 3/3: long-press area kosong -> menu
+                    // Opsi Home. Dipasang di detectTapGestures YANG
+                    // SAMA dengan double-tap (bukan pointerInput
+                    // kedua), supaya satu detector yang memutuskan
+                    // tap ganda vs tekan lama dan tidak ada dua
+                    // detector yang berebut event yang sama.
+                    //
+                    // Hanya area kosong yang sampai ke sini:
+                    // - Ikon/folder di grid dan dock memakai
+                    //   combinedClickable, yang mengonsumsi sentuhan
+                    //   di awal — long-press di atas item dibatalkan
+                    //   detector ini dan membuka menu item, bukan
+                    //   menu area kosong (mekanisme yang sama dengan
+                    //   double-tap yang tidak memicu kunci layar di
+                    //   atas item).
+                    // - Widget menelan sentuhannya sendiri
+                    //   (AppWidgetHostView), tombol "Tambah widget"
+                    //   dan tombol drawer adalah clickable.
+                    // - Dock dikecualikan eksplisit lewat batas
+                    //   koordinatnya di bawah: celah di antara ikon
+                    //   dock bukan area kosong Home.
+                    // Sapuan dan tahan-untuk-Recent tidak terganggu:
+                    // long-press tanpa gerak tidak meng-arm
+                    // RecentsGestureTracker (butuh overscroll) dan
+                    // tidak menghasilkan sisa scroll.
+                    onLongPress = { offset ->
+                        val rootPosition = homeCoordinates?.localToRoot(offset)
+                        val inDock = rootPosition != null &&
+                            dockCoordinates?.boundsInRoot()
+                                ?.contains(rootPosition) == true
+                        if (inDock) {
+                            TouchLogger.log(
+                                "long-press-kosong",
+                                "di atas dock, diabaikan"
+                            )
+                        } else {
+                            TouchLogger.log(
+                                "long-press-kosong",
+                                "menu area kosong"
+                            )
+                            showEmptySpaceMenu = true
                         }
                     }
                 )
@@ -376,9 +472,18 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .onGloballyPositioned { dockCoordinates = it }
             )
             }
         }
+
+        // Umpan balik kegagalan tambah widget dari menu long-press
+        // (mis. tidak ada provider terpasang): pill/widget area punya
+        // SnackbarHost sendiri, menu ini memakai yang ini.
+        SnackbarHost(
+            hostState = widgetSnackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 
     // Satu menu konteks untuk seluruh Home (grid + dock), di-render
@@ -450,6 +555,54 @@ fun HomeScreen(
             onDismiss = { addToFolderApp = null },
             onPickFolder = { folderId -> viewModel.addToFolder(folderId, pendingApp) },
             onCreateFolder = { name -> viewModel.createFolder(name, pendingApp) }
+        )
+    }
+
+    // Menu long-press area kosong (v1.1.5 Bagian 3/3) + dialog yang
+    // dibukanya. "Widget" memakai pemilih provider dalam aplikasi
+    // yang sama dengan pill "Tambah widget" di WidgetArea.
+    if (showEmptySpaceMenu) {
+        HomeEmptySpaceMenu(
+            onDismiss = { showEmptySpaceMenu = false },
+            onPickWallpaper = {
+                showEmptySpaceMenu = false
+                showWallpaperPicker = true
+            },
+            onPickWidget = {
+                showEmptySpaceMenu = false
+                if (activity != null) {
+                    widgetAddLauncher.addWidget(activity)
+                } else {
+                    showWidgetMessage("Tidak dapat membuka penambah widget")
+                }
+            },
+            onOpenSettings = {
+                showEmptySpaceMenu = false
+                onOpenSettings()
+            }
+        )
+    }
+
+    if (showWallpaperPicker) {
+        WallpaperPickerDialog(
+            settingsViewModel = settingsViewModel,
+            onDismiss = { showWallpaperPicker = false }
+        )
+    }
+
+    val providersToShow = widgetPickerProviders
+    if (providersToShow != null) {
+        WidgetProviderPickerDialog(
+            providers = providersToShow,
+            onDismiss = { widgetPickerProviders = null },
+            onSelect = { info ->
+                widgetPickerProviders = null
+                if (activity != null) {
+                    widgetAddLauncher.addProvider(activity, info)
+                } else {
+                    showWidgetMessage("Tidak dapat membuka penambah widget")
+                }
+            }
         )
     }
 }

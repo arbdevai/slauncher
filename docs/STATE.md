@@ -11,7 +11,7 @@
 - **v1.1.2 — hotfix per bagian (mode otonom, 2026-12-01):** feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): load berat, ikon kotak putih, label terpotong, Settings jelek, log tak lengkap, widget tak support. Dikerjakan per bagian (lihat "Hotfix v1.1.2" di bawah): 1/4 performa (ed268c3f, CI 46615688786), 2/4 ikon + label (4907ac9f, CI 46617207358), 3/4 Settings UI/UX (b5b50548 + 106df22b, CI 46618110956 + 46618776447), 4/4 widget (85dbc6d9 + ad98acd9, CI 46619921723 + 46620867676), redo log (eec83dc5 + 80b8a4d4, CI 46621716664 + 46622703871). R8 TETAP MATI di v1.1.2. RILIS v1.1.2 TERBIT 2026-12-01: commit `Release v1.1.2` d56b4cb8, CI hijau run 46623315461, GitHub Release live dengan 5 APK.
 - **v1.1.3 — arah desain baru (mode otonom, 2026-12-01):** palet OLED hitam + volt lime #C6F135 dikunci user ("ya gw mau ini", 17:35 WIB) sebagai house style arbdevai; menjawab 4 keluhan v1.1.2 (ikon masih kotak, kaca cuma glassmorphism, delay buka drawer, UI/UX kuno). Dikerjakan per bagian (lihat "v1.1.3" di bawah): 1/5 palet (33aaf7e8, CI 46628904362), 2/5 ikon bertema (e82c1565, CI 46630992270), 3/5 kaca real (d8da45ab, CI 46633188067), 4/5 delay drawer (a2e80ebb, CI 46635703196), 5/5 UI/UX fresh (1a161f74, CI 46638047361). R8 TETAP MATI di v1.1.3. RILIS v1.1.3 TERBIT 2026-12-01: commit `Release v1.1.3` 0dd0dc14, CI hijau run 46639138514, GitHub Release live dengan 5 APK.
 - **v1.1.4 — cabut Liquid Glass, permukaan solid (mode otonom, 2026-12-01):** keputusan user 2026-12-01 19:48 WIB — hapus SEMUA efek blur + liquid glass, ganti permukaan solid (OLED hitam + volt lime); animasi drawer vertikal (buka bawah→atas, tutup atas→bawah). Dikerjakan per bagian (lihat "v1.1.4" di bawah): 1/3 hapus blur + liquid glass (commit 93252bad, CI hijau run 46650862974), 2/3 samakan semua permukaan ke solid (commit 246f3185, CI hijau run 46652956029), 3/3 animasi drawer vertikal — SUDAH mendarat lebih dulu di remote head e3de2a11 (commit e3de2a11, CI hijau run 46650332233). Rilis v1.1.4: lihat "Rilis v1.1.4" di bawah. R8 TETAP MATI di v1.1.4.
-- **v1.1.5 — hotfix (mode otonom, 2026-12-02):** feedback user 02:43 WIB — drawer force close + masih ada gradien di dock/background aplikasi. Bagian 1/2 drawer force close SELESAI (commit 30cc3f44, CI hijau run 46730932737); Bagian 2/2 hapus sisa gradien ke solid SELESAI (commit 0ff82a80, CI hijau run 46734296449; docs susulan commit menyusul). R8 TETAP MATI di v1.1.5.
+- **v1.1.5 — hotfix (mode otonom, 2026-12-02):** feedback user 02:43 WIB — drawer force close + masih ada gradien di dock/background aplikasi. Bagian 1/2 drawer force close SELESAI (commit 30cc3f44, CI hijau run 46730932737); Bagian 2/2 hapus sisa gradien ke solid SELESAI (commit 0ff82a80, CI hijau run 46734296449; docs susulan commit menyusul). Bagian 3/3 menu long-press area kosong Home (permintaan user 02:58 WIB) SELESAI — commit + CI menyusul di bawah (lihat "v1.1.5 — Bagian 3/3"). R8 TETAP MATI di v1.1.5.
 - **Versi Terakhir:** v1.1.4 (versionCode: 10104)
 - **Status CI Terakhir:** Run 46639138514 (commit 0dd0dc14, Release v1.1.3) SUCCESS — semua step hijau termasuk "Publish tagged release".
 - **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 964499312e7816667175df6f023390372ff6d26a).
@@ -615,6 +615,49 @@ Tidak ada gradien visual yang disisakan. Grep pasca-perbaikan: 0 pemakaian `Brus
 - Border solid lime 0.55 merata di semua tepi terasa lebih mencolok daripada gradien lama yang redup di tengah — itu trade-off yang diminta (solid, bukan gradien). Bila user merasa terlalu mencolok, opsi: turunkan alpha border seragam (mis. 0.30–0.40), BUKAN kembali ke gradien.
 - Wallpaper "Abu" solid #828282 punya luminance ~0,51, tepat di atas ambang terang 0,5 — sama seperti rata-rata gradien lamanya; bila scrim terasa muncul di batas, itu perilaku lama juga, bukan regresi bagian ini.
 - Verifikasi visual murni di HP (tidak ada emulator di VM): hilangnya gradien hanya bisa dipastikan lewat screenshot di kedua HP.
+
+## v1.1.5 — Bagian 3/3 Menu long-press area kosong Home (hotfix, SELESAI)
+
+Permintaan user 2026-12-02 02:58 WIB: long-press di AREA KOSONG Home harus membuka menu seperti launcher standar — Wallpaper, Widget, Pengaturan Home — sebagai jalur alternatif ke Settings (dan layar Diagnostik/log) yang TIDAK lewat drawer, karena drawer sempat force close di v1.1.4 dan satu-satunya jalan ke Settings saat itu adalah lewat drawer. R8 TETAP MATI di v1.1.5. `versionCode`/`versionName` tetap 10104/1.1.4 (bump dilakukan di commit Release oleh koordinator). Logika drawer force close Bagian 1/2 dan penghapusan gradien Bagian 2/2 TIDAK disentuh — satu-satunya file yang sama dengan Bagian 1/2 (`HomeScreen.kt`) hanya ditambah long-press + state menu, tanpa mengubah NestedScrollConnection, RecentsGestureTracker, maupun logika drawer.
+
+### Cara kerja long-press (anti-bentrok gesture)
+- `onLongPress` ditambahkan ke `detectTapGestures` YANG SAMA dengan double-tap di Box terluar Home — BUKAN pointerInput kedua — supaya satu detector yang memutuskan tap ganda vs tekan lama dan tidak ada dua detector yang berebut event yang sama.
+- Hanya area kosong yang sampai ke handler: ikon/folder di grid dan dock memakai `combinedClickable` yang mengonsumsi sentuhan di awal (mekanisme yang sama dengan double-tap yang tidak memicu kunci layar di atas item); widget menelan sentuhannya sendiri (`AppWidgetHostView`); tombol "Tambah widget" dan tombol drawer adalah clickable. Long-press di atas item membuka menu item, bukan menu area kosong.
+- Dock dikecualikan eksplisit lewat batas koordinat: `onGloballyPositioned` merekam koordinat Home + dock; bila posisi long-press jatuh di dalam `boundsInRoot()` dock, menu tidak dibuka (celah di antara ikon dock bukan area kosong Home).
+- Gesture lama tidak terganggu: long-press tanpa gerak tidak meng-arm `RecentsGestureTracker` (butuh overscroll 48dp) dan tidak menghasilkan sisa scroll untuk `NestedScrollConnection`; sapuan atas/bawah dan double-tap tetap lewat jalur lama.
+
+### Menu + ketiga pilihan (semua memakai ulang alur yang ada)
+- Sheet: `ui/home/HomeEmptySpaceMenu.kt` — `ModalBottomSheet` + `GlassSheet` solid (permukaan opak + border lime, tanpa gradien/blur), judul "Opsi Home", 3 baris berikon (ikon lime primary): Wallpaper, Widget, Pengaturan Home.
+- **Wallpaper** → `WallpaperPickerDialog` (file yang sama): `AlertDialog` berisi `WallpaperPickerContent` — isi pemilih yang SAMA dengan kartu Wallpaper di Settings (sistem / 4 bawaan solid / gambar sendiri lewat SAF `GetContent` + `SettingsViewModel.saveCustomWallpaper`). Pemilih diekstrak dari `SettingsScreen.kt` ke `ui/settings/WallpaperPickerContent.kt` (dipakai Settings + dialog); `ThemeOptionRow` + `SettingsDescription` pindah ke file itu sebagai `internal` (dipakai kedua tempat, satu package). Pilihan di dialog langsung mengubah wallpaper Home lewat DataStore yang sama — tanpa pemilih kedua, tanpa navigasi ke Settings.
+- **Widget** → pemilih provider DALAM APLIKASI yang sama dengan pill "Tambah widget" di `WidgetArea` (`WidgetAddLauncher` + `WidgetProviderPickerDialog`, `getInstalledProviders`). `HomeScreen` membuat launcher sendiri lewat `WidgetHostEntryPoint` yang sama (manager + placement store yang sama), jadi widget yang ditambah tampil di area yang sama. Kegagalan (tidak ada provider / bind ditolak) menampilkan Snackbar lewat `SnackbarHost` baru di Home (pill punya SnackbarHost sendiri).
+- **Pengaturan Home** → route `settings` yang sudah ada: `HomeScreen` mendapat param baru `onOpenSettings`, dihubungkan di `SlauncherNav.kt` ke `navController.navigate("settings")`.
+
+### File kunci Bagian 3/3
+- BARU `ui/home/HomeEmptySpaceMenu.kt` (sheet menu + dialog wallpaper)
+- BARU `ui/settings/WallpaperPickerContent.kt` (pemilih wallpaper bersama + `ThemeOptionRow`/`SettingsDescription` pindah ke sini)
+- `ui/home/HomeScreen.kt` (onLongPress di detectTapGestures + state menu/launcher + SnackbarHost + batas dock)
+- `ui/settings/SettingsScreen.kt` (kartu Wallpaper memakai `WallpaperPickerContent`; blok inline + helper yang pindah dihapus; import yang tak terpakai dibersihkan)
+- `ui/navigation/SlauncherNav.kt` (HomeScreen mendapat `onOpenSettings`)
+- TIDAK disentuh: logika drawer force close Bagian 1/2, penghapusan gradien Bagian 2/2, `WidgetArea.kt` (alur widget tidak diubah), `FolderSheet.kt`, versionCode/versionName, dependensi, Manifest.
+
+### Verifikasi
+- Validator `verify_kotlin_syntax.py`: 0 hard error (62 file Kotlin, 10 XML).
+- Commit: (diisi setelah push) — CI: (diisi setelah pantau run).
+
+### Smoke test Bagian 3/3 (jalankan di kedua HP setelah instal build ini)
+- [ ] Long-press di area kosong Home (celah grid, area di bawah grid, empty state "Belum ada favorit"): sheet "Opsi Home" muncul dengan 3 pilihan (Wallpaper, Widget, Pengaturan Home).
+- [ ] Long-press di atas ikon aplikasi / folder / widget / tombol dock / tombol "Tambah widget": sheet TIDAK muncul; yang muncul menu item (ikon/folder) atau tidak ada (widget/tombol).
+- [ ] Long-press di atas dock (termasuk celah antar ikon dock): sheet TIDAK muncul.
+- [ ] Wallpaper: pilih Sistem / salah satu bawaan / Gambar sendiri — wallpaper Home langsung berubah, sama seperti memilih dari Settings; tutup dialog — pilihan tersimpan (buka lagi, radio yang sama terpilih).
+- [ ] Widget: pilih satu provider dari dialog — widget tampil di area widget Home; bila tidak ada provider terpasang, Snackbar "Tidak ada widget yang bisa ditambahkan" muncul (bukan diam).
+- [ ] Pengaturan Home: membuka Settings; dari sana Diagnostik/log bisa dibuka tanpa lewat drawer.
+- [ ] Regresi gesture: double-tap area kosong tetap kunci layar (atau buka search bila admin belum aktif); geser atas di ujung bawah grid tetap buka drawer; geser bawah tetap buka search; geser atas + tahan tetap buka Recent (bila aktif); scroll grid biasa tidak memicu menu; long-press item tetap buka menu item.
+- [ ] Regresi: drawer force close (Bagian 1/2) tetap sembuh; tidak ada gradien baru (sheet + dialog solid, border lime).
+
+### Sisa risiko
+- Pemisahan long-press item vs area kosong bergantung pada konsumsi sentuhan `combinedClickable` (mekanisme yang sama dengan double-tap yang sudah terbukti di HP sejak v1.1.0) — bila di HP ternyata long-press item ikut membuka sheet area kosong, perlu gate tambahan berbasis posisi item; belum ada cara memverifikasi ini tanpa HP (tidak ada emulator di VM).
+- `SettingsViewModel` kini dipakai dua instance (Home + Settings, beda back-stack entry) — keduanya membaca DataStore yang sama, jadi tidak ada konflik state; instance Home hanya dipakai untuk wallpaper.
+- Menu tidak muncul saat long-press di area widget yang kosong (celah di sekitar widget) — itu area kosong Home yang sah; bila user menganggap area widget bukan area kosong, perlu pengecualian koordinat seperti dock.
 
 ## v1.1.3 — Bagian 1/5 Palet OLED hitam + volt lime (SELESAI)
 

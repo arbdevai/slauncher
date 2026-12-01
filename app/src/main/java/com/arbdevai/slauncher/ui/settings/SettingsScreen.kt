@@ -2,8 +2,6 @@ package com.arbdevai.slauncher.ui.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -43,15 +40,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_BUILTIN
-import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_CUSTOM
-import com.arbdevai.slauncher.data.settings.WALLPAPER_SOURCE_SYSTEM
 import com.arbdevai.slauncher.feature.updater.UpdateState
 import com.arbdevai.slauncher.feature.updater.UpdateViewModel
 import java.time.LocalDate
@@ -191,73 +184,16 @@ fun SettingsScreen(
                 }
                 SettingsCard {
                     SettingsCardSubtitle("Wallpaper")
-                    ThemeOptionRow(
-                        label = "Sistem",
-                        selected = settings.wallpaperSource == WALLPAPER_SOURCE_SYSTEM,
-                        onClick = { viewModel.setWallpaperSource(WALLPAPER_SOURCE_SYSTEM) }
+                    // Isi pemilih dipakai ulang dari dialog wallpaper menu
+                    // long-press Home (lihat WallpaperPickerContent).
+                    WallpaperPickerContent(
+                        settings = settings,
+                        builtinWallpapers = viewModel.builtinWallpapers,
+                        wallpaperMessage = wallpaperStatus,
+                        onSetWallpaperSource = { viewModel.setWallpaperSource(it) },
+                        onSetWallpaperBuiltin = { viewModel.setWallpaperBuiltin(it) },
+                        onPickCustomWallpaper = { wallpaperLauncher.launch("image/*") }
                     )
-                    SettingsDescription(
-                        "Wallpaper bawaan (digenerate di aplikasi, tanpa unduhan)"
-                    )
-                    for (wallpaper in viewModel.builtinWallpapers) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = settings.wallpaperSource ==
-                                    WALLPAPER_SOURCE_BUILTIN &&
-                                    settings.wallpaperBuiltinId == wallpaper.id,
-                                onClick = { viewModel.setWallpaperBuiltin(wallpaper.id) }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .background(
-                                        Color(wallpaper.color),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = wallpaper.label,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = settings.wallpaperSource == WALLPAPER_SOURCE_CUSTOM,
-                            onClick = { wallpaperLauncher.launch("image/*") }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Gambar sendiri",
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Pilih gambar dari galeri atau file. Disimpan di aplikasi.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        TextButton(onClick = { wallpaperLauncher.launch("image/*") }) {
-                            Text("Pilih gambar")
-                        }
-                    }
-                    val wallpaperMessage = wallpaperStatus
-                    if (wallpaperMessage != null) {
-                        SettingsDescription(wallpaperMessage)
-                    }
                 }
             }
 
@@ -668,42 +604,10 @@ private fun SettingsDivider() {
     )
 }
 
-/** Teks deskripsi: bodySmall, warna onSurfaceVariant. */
-@Composable
-private fun SettingsDescription(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-    )
-}
-
 /** Format ukuran byte menjadi "12,3 MB" (satu desimal, lokal Indonesia). */
 private fun formatMegabytes(bytes: Long): String {
     if (bytes <= 0L) return "ukuran tidak diketahui"
     return String.format(Locale("id"), "%.1f MB", bytes / 1_048_576.0)
-}
-
-@Composable
-private fun ThemeOptionRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
 }
 
 @Composable
