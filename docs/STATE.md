@@ -8,9 +8,9 @@
 - **Status Wave 3 (v1.1.0):** ikon kaca + tuning Liquid Glass selesai (lihat "Wave 3" di bawah). Validator `verify_kotlin_syntax.py` 0 hard error (56 file Kotlin, 10 XML). Slot kosong mini-grid folder (FolderGridItem) ikut diselaraskan ke plate kaca via `GlassIconPlaceholder` baru (die ekstrak dari AppIcon). Push commit 8463c97e, CI hijau run 46603473758.
 - **Kesenjangan yang diketahui:** tidak ada kesenjangan terbuka untuk v1.0.0. Updater in-app yang sebelumnya tercatat di sini sudah diimplementasikan (lihat "In-App Updater").
 - **v1.1.1 — hotfix (mode otonom, 2026-12-01):** feedback user dari screenshot smoke test v1.1.0 (15:43 WIB): drawer kosong, panel Home raksasa, judul tak terbaca, tidak ada menu log yang bisa di-copy. Diagnosis + perbaikan (lihat "Hotfix v1.1.1" di bawah) + layar Diagnostik/Log baru + gaya referensi Liquid Glass ("Liquid Glass Foundations": blur 24, highlight 12%, radius 16/10/20/24). Haze Glass GUGUR (minCompileSdk 37 vs compileSdk 36) — jalur tune Backdrop. R8 TETAP MATI di v1.1.1. RILIS v1.1.1 TERBIT 2026-12-01: commit `Release v1.1.1` e73be449, CI hijau run 46612767618, GitHub Release live dengan 5 APK.
-- **v1.1.2 — hotfix per bagian (mode otonom, 2026-12-01):** feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): load berat, ikon kotak putih, label terpotong, Settings jelek, log tak lengkap, widget tak support. Dikerjakan per bagian (lihat "Hotfix v1.1.2" di bawah): 1/4 performa (ed268c3f, CI 46615688786), 2/4 ikon + label (4907ac9f, CI 46617207358), 3/4 Settings UI/UX (b5b50548 + 106df22b, CI 46618110956 + 46618776447), 4/4 widget (85dbc6d9 + ad98acd9, CI 46619921723 + 46620867676), redo log (eec83dc5 + 80b8a4d4, CI 46621716664 + 46622703871). R8 TETAP MATI di v1.1.2. RILIS v1.1.2 TERBIT 2026-12-01: commit `Release v1.1.2` (SHA + CI diisi commit docs susulan), GitHub Release live dengan 5 APK.
+- **v1.1.2 — hotfix per bagian (mode otonom, 2026-12-01):** feedback user dari screenshot smoke test v1.1.1 (16:13 WIB): load berat, ikon kotak putih, label terpotong, Settings jelek, log tak lengkap, widget tak support. Dikerjakan per bagian (lihat "Hotfix v1.1.2" di bawah): 1/4 performa (ed268c3f, CI 46615688786), 2/4 ikon + label (4907ac9f, CI 46617207358), 3/4 Settings UI/UX (b5b50548 + 106df22b, CI 46618110956 + 46618776447), 4/4 widget (85dbc6d9 + ad98acd9, CI 46619921723 + 46620867676), redo log (eec83dc5 + 80b8a4d4, CI 46621716664 + 46622703871). R8 TETAP MATI di v1.1.2. RILIS v1.1.2 TERBIT 2026-12-01: commit `Release v1.1.2` d56b4cb8, CI hijau run 46623315461, GitHub Release live dengan 5 APK.
 - **Versi Terakhir:** v1.1.2 (versionCode: 10102)
-- **Status CI Terakhir:** Run 46612767618 (commit e73be449, Release v1.1.1) SUCCESS — semua step hijau termasuk "Publish tagged release".
+- **Status CI Terakhir:** Run 46623315461 (commit d56b4cb8, Release v1.1.2) SUCCESS — semua step hijau termasuk "Publish tagged release".
 - **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 964499312e7816667175df6f023390372ff6d26a).
 - **Keystore/Secrets:** Release keystore di keystore/slauncher-release.keystore (gitignored), kredensial di ~/.slauncher-release-signing.env (600, jangan hilang). 4 secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) sudah di-set via PAT + sealed-box. keytool dari Temurin JRE 17 tarball via curl+proxy (/tmp/jre17) karena apt-get di VM ini hang (apt tidak pakai proxy).
 
@@ -406,6 +406,15 @@ Jalankan di Pixel 9 Pro XL (refraksi) dan Redmi 9C (mode solid) setelah instal A
 - Hotfix: commit 481df838, CI hijau run 46611930943.
 - Commit `Release v1.1.1` e73be449d00764a6f7e66ab4554268cb8acbad84, CI hijau run 46612767618 — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release".
 - Release: https://github.com/arbdevai/slauncher/releases/tag/v1.1.1 — 5 APK: Slauncher-arm64-v8a-v1.1.1.apk, Slauncher-armeabi-v7a-v1.1.1.apk, Slauncher-universal-v1.1.1.apk, Slauncher-x86-v1.1.1.apk, Slauncher-x86_64-v1.1.1.apk (masing-masing ~46.61 MB; universal ~46.63 MB).
+
+## Rilis v1.1.2 (2026-12-01)
+- Bagian 1/4 performa: commit ed268c3f, CI hijau run 46615688786.
+- Bagian 2/4 ikon + label: commit 4907ac9f, CI hijau run 46617207358.
+- Bagian 3/4 Settings UI/UX: commit b5b50548, CI hijau run 46618110956; commit docs susulan 106df22b, CI hijau run 46618776447.
+- Bagian 4/4 widget: commit 85dbc6d9, CI hijau run 46619921723; commit docs susulan ad98acd9, CI hijau run 46620867676.
+- Poin Log (redo): commit eec83dc5, CI hijau run 46621716664; commit docs susulan 80b8a4d4, CI hijau run 46622703871.
+- Commit `Release v1.1.2` d56b4cb8670856509fd2a07d67a087acf80f1541 (version bump 10102/1.1.2 + PRD bagian 10 + STATE.md), CI hijau run 46623315461 — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release".
+- Release: https://github.com/arbdevai/slauncher/releases/tag/v1.1.2 — 5 APK: Slauncher-arm64-v8a-v1.1.2.apk (46.67 MB), Slauncher-armeabi-v7a-v1.1.2.apk (46.66 MB), Slauncher-universal-v1.1.2.apk (46.69 MB), Slauncher-x86-v1.1.2.apk (46.67 MB), Slauncher-x86_64-v1.1.2.apk (46.67 MB).
 
 ## Hotfix v1.1.2 (2026-12-01, mode otonom)
 
