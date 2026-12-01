@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.hilt.android)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -14,7 +16,7 @@ android {
         applicationId = "com.arbdevai.slauncher"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
+        versionCode = 10000
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -114,6 +116,19 @@ dependencies {
     // Utilities
     implementation(libs.zxing.core)
     implementation(libs.androidx.work.runtime.ktx)
+
+    // Dependency injection (Hilt)
+    implementation(libs.hilt.android)
+    implementation(libs.hilt.navigation.compose)
+    ksp(libs.hilt.compiler)
+
+    // Persistence (Room)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+
+    // Liquid Glass engine (Kyant0 Backdrop, dipakai penuh di Fase 2)
+    implementation(libs.backdrop)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.compose.ui.tooling)

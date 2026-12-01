@@ -1,10 +1,11 @@
 # Project State & Session Memory — Slauncher
 
 ## Status Saat Ini
-- **Fase Aktif:** Fase 0 — Scaffold selesai, Fase 1 belum dimulai
+- **Fase Aktif:** Fase 0 — Scaffold selesai + push pertama selesai, CI pertama sedang jalan, Fase 1 belum dimulai
 - **Versi Terakhir:** v1.0.0 (versionCode: 1) — scaffold saja, belum ada fitur launcher
-- **Status CI Terakhir:** Belum pernah di-push / belum ada run CI
-- **Repo GitHub:** Belum dibuat. Lokal di ~/workspace/repos/arbdevai/slauncher, belum git init. Push pertama butuh persetujuan user sekali (aturan Muse).
+- **Status CI Terakhir:** Run 46574939923 (Build Android APK, push 2575272ca7b3) SUCCESS ~11:24 WIB, durasi ~5 menit, semua step sukses termasuk Decode release keystore + Build signed release APK. Artifact `app-release-2575272ca7b35d0f3525dba295d43c17f903e46d` ter-upload di halaman run. Release-notes + Publish steps skipped (bukan commit Release vX.Y.Z — benar).
+- **Repo GitHub:** https://github.com/arbdevai/slauncher (public, main, head 2575272ca7b35d0f3525dba295d43c17f903e46d, 25 files). Push via PAT git-data helper ~/workspace/custom-connectors/custom.github-pat/bin/github_pat_slauncher.py (MCP create_repository 403 "Resource not accessible by integration"; PAT POST /user/repos berhasil; repo kosong tidak bisa terima blob via git-data API — commit awal README dibuat via MCP create_or_update_file dulu, commit 4f41d9a6).
+- **Keystore/Secrets:** Release keystore di keystore/slauncher-release.keystore (gitignored), kredensial di ~/.slauncher-release-signing.env (600, jangan hilang). 4 secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) sudah di-set via PAT + sealed-box. keytool dari Temurin JRE 17 tarball via curl+proxy (/tmp/jre17) karena apt-get di VM ini hang (apt tidak pakai proxy).
 
 ## Keputusan Terkunci (2026-12-01)
 - Nama Slauncher, package com.arbdevai.slauncher, minSdk 30 / targetSdk 36 / compileSdk 36, buildTools 36.0.0, APK universal.
