@@ -3,21 +3,29 @@ package com.arbdevai.slauncher.ui.components
 import android.app.Application
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.arbdevai.slauncher.core.glass.GlassCapabilities
 import com.arbdevai.slauncher.core.icons.IconEngineEntryPoint
+import com.arbdevai.slauncher.core.icons.IconEngineImpl
 import com.arbdevai.slauncher.core.icons.SquircleShape
 import dagger.hilt.android.EntryPointAccessors
 import android.content.ComponentName
@@ -29,8 +37,12 @@ import android.content.ComponentName
  * render, dan generasi cache ikon (naik saat icon pack diganti),
  * sehingga pergantian pack langsung me-render ulang semua ikon.
  * Selama loading atau bila pemuatan gagal, yang tampil adalah plate
- * squircle solid netral (placeholder, bukan spinner) dengan ukuran
- * yang sama, sehingga layout tidak bergeser.
+ * kaca yang sama dengan hasil render [IconEngineImpl] (isi
+ * semi-transparan + sheen atas + border terang, bukan spinner dan
+ * bukan lagi kotak solid) dengan ukuran yang sama, sehingga layout
+ * tidak bergeser dan tidak ada kedipan solid saat ikon selesai dimuat.
+ * Aturan opasitas placeholder sama dengan bitmap (frosted di perangkat
+ * low-RAM, kaca di perangkat lain) agar keduanya identik di semua HP.
  *
  * Bitmap sudah berasal dari cache disk IconEngine sendiri, jadi composable
  * ini sengaja tidak memakai Coil.
@@ -77,10 +89,63 @@ fun AppIcon(
             modifier = modifier.size(size)
         )
     } else {
+        GlassIconPlaceholder(size = size, modifier = modifier)
+    }
+}
+
+/**
+ * Placeholder plate kaca — dipakai saat bitmap ikon belum termuat dan
+ * untuk slot kosong (mis. mini-grid folder). Nilai sama dengan plate
+ * bitmap di [IconEngineImpl] (satu sumber kebenaran lewat konstanta
+ * di sana) agar placeholder dan ikon hasil render terlihat identik.
+ */
+@Composable
+fun GlassIconPlaceholder(
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val frostedPlate = remember(context.applicationContext) {
+        GlassCapabilities.isLowRamDevice(context.applicationContext)
+    }
+    val plateAlpha = if (frostedPlate) {
+        IconEngineImpl.PLATE_ALPHA_FROSTED
+    } else {
+        IconEngineImpl.PLATE_ALPHA_GLASS
+    }
+    val borderAlpha = if (frostedPlate) {
+        IconEngineImpl.PLATE_BORDER_ALPHA_FROSTED
+    } else {
+        IconEngineImpl.PLATE_BORDER_ALPHA_GLASS
+    }
+    val sheenAlpha = if (frostedPlate) {
+        IconEngineImpl.PLATE_SHEEN_ALPHA_FROSTED
+    } else {
+        IconEngineImpl.PLATE_SHEEN_ALPHA_GLASS
+    }
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(
+                Color(IconEngineImpl.PLATE_FILL_COLOR).copy(alpha = plateAlpha),
+                SquircleShape()
+            )
+            .border(1.dp, Color.White.copy(alpha = borderAlpha), SquircleShape())
+    ) {
         Box(
-            modifier = modifier
-                .size(size)
-                .background(Color(0xFF1E1E1E), SquircleShape())
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.5f)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = sheenAlpha),
+                            Color.Transparent
+                        )
+                    ),
+                    SquircleShape()
+                )
         )
     }
 }

@@ -5,12 +5,16 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.LruCache
 import androidx.compose.ui.geometry.Size
+import com.arbdevai.slauncher.core.glass.GlassCapabilities
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,10 +35,28 @@ import javax.inject.Singleton
  * 1. Cek cache disk.
  * 2. Ambil drawable mentah: icon pack aktif dulu, bila tidak ada ikon
  *    untuk komponen ini, jatuh ke `PackageManager.getActivityIcon`.
- * 3. Render ke bitmap: plate squircle solid netral memenuhi penuh,
- *    isi drawable di tengah dengan ukuran 70% dari sisi plate.
- *    AdaptiveIcon di-render lapis background lalu foreground.
+ * 3. Render ke bitmap: plate squircle KACA translusen netral (isi
+ *    semi-transparan + sheen atas + border terang), isi drawable di
+ *    tengah dengan ukuran 70% dari sisi plate. AdaptiveIcon di-render
+ *    lapis background lalu foreground.
  * 4. Simpan hasil ke cache, kembalikan bitmap.
+ *
+ * Batasan bitmap vs refraksi live: ikon di-render sekali menjadi bitmap
+ * PNG lalu di-cache, jadi plate TIDAK bisa membiaskan wallpaper secara
+ * live seperti permukaan kaca [GlassSurface] (yang memakai shader AGSL
+ * atas lapisan backdrop yang direkam real-time). Yang bisa dilakukan di
+ * bitmap adalah translusensi: piksel plate semi-transparan membiarkan
+ * wallpaper di belakang ikon terlihat menembus saat bitmap digambar di
+ * atasnya, ditambah sheen dan border yang memberi kesan kaca. Refraksi
+ * geometris per ikon butuh shader per item di Compose (biaya render
+ * per baris grid/drawer) dan sengaja tidak dilakukan.
+ *
+ * Opasitas plate mengikuti perangkat, bukan mode kaca: bitmap di-render
+ * sekali dan di-cache, sementara mode kaca bisa berubah saat runtime
+ * (pengaturan kaca, hemat daya) tanpa me-render ulang semua ikon.
+ * Perangkat low-RAM (Redmi 9C) memakai plate frosted yang lebih opak
+ * agar ikon tetap terbaca tanpa refraksi; perangkat lain memakai plate
+ * kaca yang lebih transparan.
  *
  * Semua render berjalan di [Dispatchers.Default]; IO cache di
  * [Dispatchers.IO]. Bila seluruh sumber ikon gagal, hasil akhirnya
@@ -50,6 +72,14 @@ class IconEngineImpl @Inject constructor(
 
     private val packageManager: PackageManager
         get() = context.packageManager
+
+    /**
+     * True bila perangkat low-RAM: plate memakai varian frosted yang
+     * lebih opak. Dihitung sekali saat singleton dibuat (murah:
+     * satu `getMemoryInfo`); ambang low-RAM sama dengan yang dipakai
+     * [GlassCapabilities] untuk mode kaca SOLID.
+     */
+    private val frostedPlate: Boolean = GlassCapabilities.isLowRamDevice(context)
 
     @Volatile
     private var activeIconPack: String? = null
@@ -148,7 +178,7 @@ class IconEngineImpl @Inject constructor(
 
     /**
      * Me-render [drawable] ke bitmap persegi [sizePx] x [sizePx]:
-     * plate squircle solid [PLATE_COLOR] memenuhi penuh, isi drawable
+     * plate squircle kaca translusen memenuhi penuh, isi drawable
      * di tengah dengan ukuran 70% dari sisi plate.
      */
     private fun renderIcon(drawable: Drawable, sizePx: Int): Bitmap {
@@ -206,18 +236,79 @@ class IconEngineImpl @Inject constructor(
         return bitmap
     }
 
+    /**
+     * Menggambar plate kaca ke [canvas]: isi squircle semi-transparan,
+     * sheen putih di separuh atas (gradien -> transparan, di-clip ke
+     * plate), lalu border terang tipis di sekeliling plate. Bitmap
+     * ARGB_8888 + PNG mempertahankan alpha, jadi saat bitmap digambar
+     * di atas wallpaper, wallpaper terlihat menembus plate.
+     */
     private fun drawPlate(canvas: Canvas, sizePx: Int) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = PLATE_COLOR
+        val path = SquircleShape.createAndroidSquirclePath(sizePx.toFloat())
+        val plateAlpha = if (frostedPlate) PLATE_ALPHA_FROSTED else PLATE_ALPHA_GLASS
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = PLATE_FILL_COLOR
+            alpha = (plateAlpha * 255f).toInt().coerceIn(0, 255)
             style = Paint.Style.FILL
         }
-        val path = SquircleShape.createAndroidSquirclePath(sizePx.toFloat())
-        canvas.drawPath(path, paint)
+        canvas.drawPath(path, fillPaint)
+
+        val sheenAlpha = if (frostedPlate) PLATE_SHEEN_ALPHA_FROSTED else PLATE_SHEEN_ALPHA_GLASS
+        val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, sizePx * PLATE_SHEEN_HEIGHT_FRACTION,
+                intArrayOf(
+                    Color.argb((sheenAlpha * 255f).toInt().coerceIn(0, 255), 255, 255, 255),
+                    Color.TRANSPARENT
+                ),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.save()
+        canvas.clipPath(path)
+        canvas.drawRect(
+            0f, 0f,
+            sizePx.toFloat(), sizePx * PLATE_SHEEN_HEIGHT_FRACTION,
+            sheenPaint
+        )
+        canvas.restore()
+
+        val borderAlpha = if (frostedPlate) PLATE_BORDER_ALPHA_FROSTED else PLATE_BORDER_ALPHA_GLASS
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            alpha = (borderAlpha * 255f).toInt().coerceIn(0, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = (sizePx * PLATE_BORDER_WIDTH_FRACTION).coerceAtLeast(1f)
+        }
+        canvas.drawPath(path, borderPaint)
     }
 
     companion object {
-        /** Warna plate netral true neutral, sama dengan placeholder di UI. */
-        val PLATE_COLOR: Int = 0xFF1E1E1E.toInt()
+        /** Warna dasar plate netral true neutral, sama dengan placeholder di UI. */
+        val PLATE_FILL_COLOR: Int = 0xFF1E1E1E.toInt()
+
+        /**
+         * Opasitas isi plate. Kaca (perangkat biasa): wallpaper di
+         * belakang ikon jelas terlihat menembus; frosted (low-RAM):
+         * lebih opak agar ikon tetap terbaca tanpa refraksi.
+         */
+        const val PLATE_ALPHA_GLASS: Float = 0.55f
+        const val PLATE_ALPHA_FROSTED: Float = 0.88f
+
+        /** Opasitas border putih tipis di sekeliling plate. */
+        const val PLATE_BORDER_ALPHA_GLASS: Float = 0.30f
+        const val PLATE_BORDER_ALPHA_FROSTED: Float = 0.38f
+
+        /** Opasitas puncak sheen putih di tepi atas plate. */
+        const val PLATE_SHEEN_ALPHA_GLASS: Float = 0.20f
+        const val PLATE_SHEEN_ALPHA_FROSTED: Float = 0.14f
+
+        /** Tinggi sheen sebagai fraksi sisi plate (separuh atas). */
+        private const val PLATE_SHEEN_HEIGHT_FRACTION: Float = 0.5f
+
+        /** Lebar border sebagai fraksi sisi plate (min 1 px). */
+        private const val PLATE_BORDER_WIDTH_FRACTION: Float = 0.012f
 
         /** Isi ikon sebagai fraksi sisi plate (PRD: 68-70%). */
         const val CONTENT_FRACTION: Float = 0.70f

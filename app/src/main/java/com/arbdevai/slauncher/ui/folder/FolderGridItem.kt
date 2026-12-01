@@ -1,7 +1,6 @@
 package com.arbdevai.slauncher.ui.folder
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,14 +19,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.arbdevai.slauncher.core.icons.SquircleShape
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.repository.FolderWithApps
 import com.arbdevai.slauncher.ui.components.AppIcon
+import com.arbdevai.slauncher.ui.components.GlassIconPlaceholder
 import com.arbdevai.slauncher.ui.theme.GlassFolder
 
 /**
@@ -94,15 +92,11 @@ fun FolderGridItem(
     }
 }
 
-/** Satu ikon kecil di mini-grid folder; slot kosong memakai plate netral. */
+/** Satu ikon kecil di mini-grid folder; slot kosong memakai plate kaca yang sama. */
 @Composable
 private fun FolderMiniIcon(app: AppInfo?) {
     if (app == null) {
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .background(Color(0xFF1E1E1E), SquircleShape())
-        )
+        GlassIconPlaceholder(size = 22.dp)
     } else {
         AppIcon(
             packageName = app.packageName,

@@ -46,9 +46,17 @@ class IconCache @Inject constructor(
 
     /**
      * Kunci cache untuk satu ikon hasil render: SHA-256 hex dari
-     * `"$packageName|$versionCode|$iconPack|$sizePx"`. Icon pack null
-     * diwakili string kosong sehingga pergantian pack menghasilkan
-     * kunci yang berbeda.
+     * `"v<versi>|$packageName|$versionCode|$iconPack|$sizePx"`.
+     * Icon pack null diwakili string kosong sehingga pergantian pack
+     * menghasilkan kunci yang berbeda.
+     *
+     * Versi kunci ([CACHE_KEY_VERSION]) naik setiap kali tampilan render
+     * ikon berubah (v2 = plate kaca translusen Wave 3, menggantikan plate
+     * solid v1): bitmap lama di disk tidak pernah kena-hit lagi karena
+     * kuncinya berbeda, dan terhapus sendiri oleh [trimToSize] sebagai
+     * file tertua saat total cache melewati batas. Tidak ada migrasi dan
+     * tidak ada clear penuh — ikon di-render ulang secara malas, satu per
+     * satu, saat tampil di layar setelah update.
      */
     fun cacheKey(
         packageName: String,
@@ -56,7 +64,7 @@ class IconCache @Inject constructor(
         iconPack: String?,
         sizePx: Int
     ): String {
-        val raw = "$packageName|$versionCode|${iconPack.orEmpty()}|$sizePx"
+        val raw = "$CACHE_KEY_VERSION|$packageName|$versionCode|${iconPack.orEmpty()}|$sizePx"
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
         return digest.joinToString(separator = "") { byte -> "%02x".format(byte) }
     }
@@ -128,6 +136,15 @@ class IconCache @Inject constructor(
         private const val CACHE_DIR_NAME = "icon_cache"
         private const val FILE_EXTENSION = "png"
         const val DEFAULT_MAX_BYTES: Long = 64L * 1024L * 1024L
+
+        /**
+         * Versi skema render ikon, bagian dari kunci cache. Naikkan
+         * setiap kali tampilan plate berubah agar bitmap lama tidak
+         * pernah dipakai lagi. Riwayat: v1 = plate solid penuh
+         * (Fase 1–Wave 2); v2 = plate kaca translusen + border +
+         * highlight tepi (Wave 3).
+         */
+        private const val CACHE_KEY_VERSION = 2
 
         /** Jeda minimum antar pemindaian penuh direktori cache. */
         private const val TRIM_THROTTLE_MS = 30_000L
