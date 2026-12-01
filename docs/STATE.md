@@ -523,6 +523,44 @@ Verifikasi kode menemukan animasi drawer sudah vertikal sejak Wave 2 v1.1.0 (mas
 - Commit `Release v1.1.4` ede6b1078fd11e6ffd27a67419e761c88b605a74 (version bump 10104/1.1.4 + PRD bagian 12 + STATE.md), CI hijau run 46654642783 — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release".
 - Release (terverifikasi langsung via halaman Release): https://github.com/arbdevai/slauncher/releases/tag/v1.1.4 — 5 APK: Slauncher-arm64-v8a-v1.1.4.apk (45.63 MB), Slauncher-armeabi-v7a-v1.1.4.apk (45.63 MB), Slauncher-universal-v1.1.4.apk (45.65 MB), Slauncher-x86-v1.1.4.apk (45.63 MB), Slauncher-x86_64-v1.1.4.apk (45.63 MB).
 
+## v1.1.5 — Bagian 1/2 Drawer force close (hotfix, SELESAI — CI menyusul)
+
+Laporan user 2026-12-02 02:43 WIB: membuka drawer ("Semua aplikasi") di v1.1.4 langsung FORCE CLOSE; di v1.1.3 drawer normal. R8 TETAP MATI di v1.1.5. `versionCode`/`versionName` tetap 10104/1.1.4 (bump dilakukan di commit Release oleh koordinator).
+
+### Diagnosis (bukti kode + diff v1.1.3..v1.1.4, bukan tebakan)
+- Diff lengkap `compare/v1.1.3...v1.1.4` (7 commit): satu-satunya perubahan fungsional di jalur drawer adalah penulisan ulang `Glass.kt` (solid), plate ikon alpha 1.0 + border 0.90 + cache v6 (`IconCache`), hapus `height(IntrinsicSize.Min)` di `DrawerScreen`/`HomeScreen`, arah `exitTransition` drawer di `SlauncherNav`, hapus `CompositionLocal` kaca di `MainActivity`, hapus field `glassEnabled`/`powerSaver`, cabut dependensi Backdrop. Tidak satu pun dari perubahan itu yang bisa melempar saat komposisi drawer: tidak ada `!!`, tidak ada indexing, tidak ada pemakaian `Local` yang sudah dihapus (grep `LocalGlassMode|LocalGlassBackdrop|LocalWallpaperLuminance|GlassMode` di `app/src` hanya kena KDoc riwayat), `DrawerViewModel` TIDAK berubah (`withTimeoutOrNull` 10 detik + `first { isNotEmpty() }` aman — timeout menghasilkan empty state, bukan crash), `GlassSurface` baru (`shadow` + `background` opak + `border` + tint `matchParentSize`) tidak punya jalur lempar.
+- AKAR MASALAH (bug laten, ada sejak Fase 4 — bukan baris baru v1.1.4): `LauncherAppsRepository.loadApps()` TIDAK pernah mendedup daftar aplikasi per paket. `LauncherApps.getActivityList()` mengembalikan satu entri per LAUNCHER ACTIVITY, bukan per aplikasi — paket dengan dua activity launcher menghasilkan dua `AppInfo` dengan `packageName` yang sama. Sementara itu semua lazy list memakai `packageName` sebagai key (`DrawerScreen.kt:231`, `SearchScreen.kt:177`, `FolderSheet.kt` 2 tempat, `HomeScreen.kt` `"app:${packageName}"`). Kunci duplikat di lazy list = `IllegalArgumentException` dari Compose saat komposisi pertama grid → force close seketika saat drawer dibuka. Home lolos karena hanya menampilkan favorit (sedikit, dipilih user); drawer menampilkan SEMUA aplikasi sehingga paket ganda mana pun langsung memicu crash. Kenapa baru dilaporkan di v1.1.4 padahal kodenya sama di v1.1.3: daftar aplikasi di HP berubah (aplikasi terinstal/diupdate dengan activity launcher kedua) — tanpa jejak stack trace dari HP, paket pemicu persisnya tidak bisa dipastikan dari kode (lihat "Sisa risiko"). Perbaikan di bawah menghilangkan seluruh kelas crash ini apa pun paket pemicunya.
+- Kandidat lain yang DIPERIKSA dan GUGUR: cache ikon v6 (kunci lama tidak kena-hit, file lama terhapus `trimToSize` — tidak ada jalur crash; render ulang massal pasca-update hanya beban CPU, bukan crash deterministik); `GlassSurface`/`matchParentSize` (pemakaian sesuai dokumen Box); animasi nav (hanya arah slide); `AppIcon.produceState` (sudah try/catch `Exception`, tapi TIDAK menangkap `Error` — lihat perbaikan); tidak ada pencatat uncaught exception sama sekali (grep `setDefaultUncaughtExceptionHandler` NOL) sehingga crash v1.1.4 tidak meninggalkan jejak di Diagnostik.
+
+### Perbaikan
+- `data/repository/LauncherAppsRepository.kt` (`loadApps`): `.distinctBy { applicationInfo.packageName }` sesudah filter — satu entri per paket (aktivitas pertama dipertahankan). Ini perbaikan akar: model launcher adalah satu entri per aplikasi.
+- Kunci lazy list diperkeras dari `packageName` ke `componentName.flattenToString()` (unik per activity) di `ui/drawer/DrawerScreen.kt`, `ui/search/SearchScreen.kt`, `ui/folder/FolderSheet.kt` (isi folder + daftar eligible), `ui/home/HomeScreen.kt` (`"app:${componentName}"`) — pertahanan lapis kedua bila duplikat lolos lagi dari repository.
+- `ui/components/AppIcon.kt`: `catch (e: Exception)` → `catch (e: Throwable)` di `produceState` — `OutOfMemoryError` saat render bitmap ikon di perangkat low-RAM kini jatuh ke placeholder solid, bukan membunuh launcher.
+- Pencatat crash tak tertangkap BARU (`feature/diagnostics/AppLogger.kt` + `SlauncherApp.kt`): `AppLogger.installCrashHandler()` dipasang di `SlauncherApp.onCreate` sesudah `init`. Saat crash: jejak lengkap ditulis SINKRON ke `filesDir/logs/crash-<wallTime>.txt` (maks 5 file terbaru) + satu entri ERROR ringkas (`[crash]`) masuk buffer + logcat + file log-0.txt secara sinkron, lalu crash DITERUSKAN ke default handler sebelumnya (aplikasi tetap crash normal, tidak ditelan). Bila crash terjadi lagi, penyebab pastinya bisa dibaca di layar Diagnostik (cari sumber "crash") tanpa logcat.
+
+### File kunci Bagian 1/2
+- `data/repository/LauncherAppsRepository.kt` (distinctBy per paket)
+- `ui/drawer/DrawerScreen.kt`, `ui/search/SearchScreen.kt`, `ui/folder/FolderSheet.kt`, `ui/home/HomeScreen.kt` (kunci componentName)
+- `ui/components/AppIcon.kt` (catch Throwable)
+- `feature/diagnostics/AppLogger.kt` (installCrashHandler + logCrash sinkron + prune 5 file)
+- `SlauncherApp.kt` (pasang handler di onCreate)
+- TIDAK disentuh: `ui/theme/Glass.kt`, `ui/navigation/SlauncherNav.kt`, `core/icons/*`, versionCode/versionName (tetap 10104/1.1.4), dependensi, Manifest.
+
+### Verifikasi
+- Validator `verify_kotlin_syntax.py`: 0 hard error (60 file Kotlin, 10 XML).
+- Commit: (diisi push susulan) — CI hijau run (diisi push susulan).
+
+### Smoke test Bagian 1/2 (jalankan di kedua HP setelah instal build ini)
+- [ ] Drawer: buka dari Home (tombol grid / geser ke atas) — TIDAK force close; grid alfabetis penuh tampil; scroll panjang mulus.
+- [ ] Drawer tetap menampilkan semua aplikasi (tidak ada aplikasi yang hilang karena dedup — dedup hanya membuang activity launcher kedua dari paket yang sama).
+- [ ] Search, folder (isi + tambah aplikasi), Home favorit: buka semua — tidak ada force close.
+- [ ] Diagnostik: buka layar Diagnostik — entri `[crash]` dari v1.1.4 TIDAK ada (crash lama tidak tercatat karena handler baru dipasang di v1.1.5); bila drawer masih crash, entri `[crash]` + nama file `logs/crash-*.txt` HARUS muncul di sini — kirim isi entri itu untuk diagnosis lanjut.
+- [ ] Regresi: favorit, folder, gesture, wallpaper, updater, widget, backup/restore — semua seperti v1.1.4.
+
+### Sisa risiko
+- Paket pemicu duplikat persisnya belum bisa dipastikan tanpa HP/log (bug laten sejak Fase 4; daftar aplikasi HP berubah antara v1.1.3 dan v1.1.4). Bila drawer masih crash setelah bagian ini, jejaknya kini TERCATAT (handler crash baru) — baca entri `[crash]` di Diagnostik sebelum menebak lagi.
+- `warmUpIcons` + render massal cache-dingin pasca-update tetap membebani CPU di HP low-RAM (bukan crash deterministik); bila drawer terasa berat di buka pertama setelah update, itu pemanasan, bukan regresi.
+
 ## v1.1.3 — Bagian 1/5 Palet OLED hitam + volt lime (SELESAI)
 
 Arah desain DIKUNCI user 2026-12-01 17:35 WIB: palet DrxTool — OLED hitam + volt lime **#C6F135** sebagai house style arbdevai. Arah ini MENGGANTIKAN token kaca netral lama (tint langit #9FC4FF / teal #8FE3D4, primary abu netral) dan mengesampingkan aturan skill "true-neutral colors" untuk aksen. Dikerjakan per bagian (1/5 palet, 2/5 ikon, 3/5 kaca, 4/5 drawer, 5/5 layout), tiap bagian commit + push + CI sendiri. Version bump 10103/1.1.3 dilakukan di commit Release oleh koordinator (bukan di bagian ini).

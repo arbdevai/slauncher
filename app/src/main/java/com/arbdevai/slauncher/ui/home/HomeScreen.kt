@@ -333,7 +333,7 @@ fun HomeScreen(
                         uiState.gridItems,
                         key = { item ->
                             when (item) {
-                                is HomeGridItem.AppItem -> "app:${item.app.packageName}"
+                                is HomeGridItem.AppItem -> "app:${item.app.componentName.flattenToString()}"
                                 is HomeGridItem.FolderItem -> "folder:${item.folder.id}"
                             }
                         },

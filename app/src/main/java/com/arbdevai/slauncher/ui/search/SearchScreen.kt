@@ -174,7 +174,9 @@ fun SearchScreen(
                 ) {
                     items(
                         uiState.results,
-                        key = { it.packageName },
+                        // Kunci = componentName (unik per activity),
+                        // bukan packageName — lihat DrawerScreen.
+                        key = { it.componentName.flattenToString() },
                         contentType = { "app" }
                     ) { app ->
                         val isFirst = uiState.results.firstOrNull() == app

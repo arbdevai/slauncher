@@ -205,9 +205,20 @@ class LauncherAppsRepository @Inject constructor(
             // tidak ada — visibilitasnya sama dengan getActivityList)
             // jatuh ke getPackageInfo per aplikasi sebagai cadangan.
             val versionCodes = loadVersionCodes()
+            // Satu entri per paket: getActivityList mengembalikan satu
+            // entri per LAUNCHER ACTIVITY, bukan per aplikasi — paket
+            // dengan dua activity launcher (mis. dua entri launcher
+            // terpisah) menghasilkan dua AppInfo dengan packageName
+            // yang sama, dan grid drawer/search/folder yang memakai
+            // packageName sebagai key lazy list langsung crash
+            // (IllegalArgumentException: duplicate key) saat drawer
+            // pertama dikomposisi. Aktivitas pertama dipertahankan;
+            // yang kedua tidak pernah bisa diluncurkan dari drawer
+            // (kunci + target luncur sama per paket).
             val loaded = activities
                 .filter { it.applicationInfo.packageName != SELF_PACKAGE }
                 .filter { it.applicationInfo.packageName != ownPackage }
+                .distinctBy { it.applicationInfo.packageName }
                 .mapNotNull { activity ->
                     runCatching {
                         val applicationInfo = activity.applicationInfo

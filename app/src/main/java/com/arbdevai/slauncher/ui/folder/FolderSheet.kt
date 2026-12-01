@@ -136,7 +136,9 @@ fun FolderSheet(
                     ) {
                         items(
                             memberApps,
-                            key = { app -> app.packageName },
+                            // Kunci = componentName (unik per activity),
+                            // bukan packageName — lihat DrawerScreen.
+                            key = { app -> app.componentName.flattenToString() },
                             contentType = { "app" }
                         ) { app ->
                             AppGridItem(
@@ -249,7 +251,9 @@ fun FolderSheet(
                     ) {
                         items(
                             eligibleApps,
-                            key = { app -> app.packageName },
+                            // Kunci = componentName (unik per activity),
+                            // bukan packageName — lihat DrawerScreen.
+                            key = { app -> app.componentName.flattenToString() },
                             contentType = { "app" }
                         ) { app ->
                             Row(

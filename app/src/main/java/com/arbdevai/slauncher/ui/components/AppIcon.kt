@@ -78,7 +78,13 @@ fun AppIcon(
         value = try {
             iconEngine.loadIcon(packageName, componentName, versionCode, sizePx)
                 .asImageBitmap()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Tangkap Throwable, bukan hanya Exception: kehabisan
+            // memori (OutOfMemoryError) saat render bitmap ikon di
+            // perangkat low-RAM tidak boleh membunuh launcher —
+            // placeholder solid tampil sebagai gantinya. Render
+            // ulang dicoba lagi saat item masuk layar berikutnya
+            // (produceState berjalan ulang bila kunci berubah).
             null
         }
     }

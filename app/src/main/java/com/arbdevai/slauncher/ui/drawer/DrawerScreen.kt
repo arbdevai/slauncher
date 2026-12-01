@@ -228,7 +228,15 @@ fun DrawerScreen(
                     ) {
                         items(
                             uiState.apps,
-                            key = { app -> app.packageName },
+                            // Kunci = componentName, bukan packageName:
+                            // satu paket bisa punya dua activity
+                            // launcher (lihat distinctBy di
+                            // LauncherAppsRepository) dan kunci
+                            // packageName akan duplikat -> crash saat
+                            // komposisi grid. ComponentName unik per
+                            // activity, jadi kunci tidak pernah duplikat
+                            // walau daftar berisi dua entri satu paket.
+                            key = { app -> app.componentName.flattenToString() },
                             contentType = { "app" }
                         ) { app ->
                             AppGridItem(

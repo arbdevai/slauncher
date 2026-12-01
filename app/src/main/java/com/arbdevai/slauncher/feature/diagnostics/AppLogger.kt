@@ -58,6 +58,9 @@ object AppLogger {
     /** Jumlah file log yang disimpan (aktif + lama). */
     const val MAX_LOG_FILES = 3
 
+    /** Jumlah file jejak crash terbaru yang disimpan. */
+    private const val MAX_CRASH_FILES = 5
+
     /** Nama direktori log di dalam filesDir. */
     const val LOG_DIR_NAME = "logs"
 
@@ -127,6 +130,145 @@ object AppLogger {
                 // Log lama tidak terbaca: aplikasi tetap jalan dengan
                 // buffer kosong; kegagalan tidak boleh mengganggu start.
             }
+        }
+    }
+
+    /**
+     * Pencatat crash tak tertangkap (v1.1.5 Bagian 1/2): sebelum
+     * ini tidak ada `Thread.setDefaultUncaughtExceptionHandler`,
+     * jadi force close (mis. drawer v1.1.4) tidak meninggalkan
+     * jejak apa pun di layar Diagnostik — penyebabnya hanya bisa
+     * ditebak dari kode. Handler ini dipasang sekali dari
+     * `SlauncherApp.onCreate` (sesudah [init]).
+     *
+     * Yang dilakukan saat crash:
+     * 1. Jejak lengkap (stack trace + "Caused by") ditulis
+     *    SINKRON ke file `filesDir/logs/crash-<wallTime>.txt`
+     *    (tulis sinkron, bukan lewat executor: proses mati
+     *    seketika setelah handler kembali, tulisan antrean
+     *    executor belum tentu sempat ter-flush). Maksimal 5 file
+     *    crash terbaru disimpan; yang lebih lama dihapus.
+     * 2. Satu entri ERROR ringkas masuk buffer + logcat + file
+     *    log-0.txt (juga sinkron) supaya crash terlihat di layar
+     *    Diagnostik beserta nama file jejaknya.
+     * 3. Crash DITERUSKAN ke default handler sebelumnya — aplikasi
+     *    tetap crash secara normal (dialog "terus berhenti" +
+     *    proses mati), handler ini tidak pernah menelan crash.
+     * Handler tidak pernah melempar sendiri (penjaga re-entry +
+     * try/catch di semua langkah); bila pencatatan gagal total,
+     * crash tetap diteruskan.
+     */
+    private val crashHandlerInstalled = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val crashLoggingInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun installCrashHandler(context: Context) {
+        if (!crashHandlerInstalled.compareAndSet(false, true)) return
+        if (logDir == null) {
+            logDir = File(context.filesDir, LOG_DIR_NAME)
+        }
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                logCrash(thread, throwable)
+            } catch (_: Exception) {
+                // Pencatatan crash gagal: jangan halangi crash normal.
+            } catch (_: Throwable) {
+                // Sama — bahkan Error di jalur pencatatan tidak boleh
+                // menelan crash asli.
+            }
+            if (previousHandler != null) {
+                previousHandler.uncaughtException(thread, throwable)
+            } else {
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }
+        }
+    }
+
+    /** Mencatat satu crash: file jejak sinkron + entri ERROR ringkas. */
+    private fun logCrash(thread: Thread, throwable: Throwable) {
+        if (!crashLoggingInProgress.compareAndSet(false, true)) return
+        try {
+            val traceWriter = java.io.StringWriter()
+            throwable.printStackTrace(java.io.PrintWriter(traceWriter))
+            val trace = traceWriter.toString()
+            val timestampMs = System.currentTimeMillis()
+            val dir = logDir
+            var crashFileName: String? = null
+            if (dir != null) {
+                try {
+                    dir.mkdirs()
+                    crashFileName = "crash-$timestampMs.txt"
+                    File(dir, crashFileName).writeText(
+                        "Crash di thread ${thread.name} " +
+                            "(${Date(timestampMs)}):\n$trace",
+                        Charsets.UTF_8
+                    )
+                    pruneCrashFiles(dir)
+                } catch (_: Exception) {
+                    crashFileName = null
+                }
+            }
+            val summary = "Crash (${thread.name}): " +
+                "${throwable::class.java.name}" +
+                (throwable.message?.let { ": $it" } ?: "") +
+                if (crashFileName != null) {
+                    " — jejak lengkap: $LOG_DIR_NAME/$crashFileName"
+                } else {
+                    " — jejak lengkap gagal ditulis"
+                }
+            val entry = AppLogEntry(
+                wallTimeMs = timestampMs,
+                uptimeMs = SystemClock.uptimeMillis(),
+                source = "crash",
+                message = summary,
+                level = LogLevel.ERROR
+            )
+            synchronized(lock) {
+                buffer.addLast(entry)
+                while (buffer.size > MAX_ENTRIES) {
+                    buffer.removeFirst()
+                }
+            }
+            Log.e(TAG, formatEntry(entry, SimpleDateFormat("HH:mm:ss.SSS", Locale("id"))))
+            appendToFileSync(entry)
+        } finally {
+            crashLoggingInProgress.set(false)
+        }
+    }
+
+    /** Menyimpan maksimal 5 file crash terbaru; yang lebih lama dihapus. */
+    private fun pruneCrashFiles(dir: File) {
+        try {
+            val crashFiles = dir.listFiles { file ->
+                file.name.startsWith("crash-") && file.name.endsWith(".txt")
+            }?.sortedBy { it.name }.orEmpty()
+            if (crashFiles.size > MAX_CRASH_FILES) {
+                crashFiles.dropLast(MAX_CRASH_FILES).forEach { it.delete() }
+            }
+        } catch (_: Exception) {
+            // Pembersihan gagal: file lama menumpuk sedikit, bukan
+            // masalah — tidak boleh mengganggu pencatatan crash.
+        }
+    }
+
+    /**
+     * Penulisan satu entri ke file log-0.txt secara sinkron di thread
+     * pemanggil (dipakai jalur crash: proses mati seketika, antrean
+     * executor belum tentu sempat ter-flush). Meniru [appendToFile]
+     * termasuk rotasi; balapan dengan executor async paling buruk
+     * hanya mengacak urutan dua baris, bukan kehilangan isi.
+     */
+    private fun appendToFileSync(entry: AppLogEntry) {
+        val dir = logDir ?: return
+        try {
+            dir.mkdirs()
+            val current = File(dir, logFileName(0))
+            if (current.exists() && current.length() >= MAX_FILE_BYTES) {
+                rotate(dir)
+            }
+            current.appendText(serializeEntry(entry) + "\n", Charsets.UTF_8)
+        } catch (_: Exception) {
+            // Entri tetap ada di buffer memori + logcat.
         }
     }
 
