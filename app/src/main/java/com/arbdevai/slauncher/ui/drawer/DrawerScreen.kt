@@ -42,8 +42,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -56,7 +54,6 @@ import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
 import com.arbdevai.slauncher.ui.components.SkeletonBox
-import com.arbdevai.slauncher.ui.components.longPressMenuOffset
 import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
 import com.arbdevai.slauncher.ui.theme.SlauncherSearchBar
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
@@ -102,10 +99,12 @@ fun DrawerScreen(
     val context = LocalContext.current
     var menuApp by remember { mutableStateOf<AppInfo?>(null) }
     var addToFolderApp by remember { mutableStateOf<AppInfo?>(null) }
-    // v1.2.1 Bagian 3/4: posisi tekan (koordinat window) + koordinat
-    // Box root untuk jangkar menu long-press — lihat AppLongPressMenu.
+    // v1.2.1 Bagian 3/4: posisi tekan (koordinat window) untuk jangkar
+    // menu long-press — lihat AppLongPressMenu. v1.3.1 Bagian 3/8:
+    // titik tekan diteruskan langsung sebagai pressPoint (Popup +
+    // position provider eksplisit); koordinat induk
+    // (menuParentCoordinates) tidak lagi dibutuhkan.
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
-    var menuParentCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     // Koneksi tutup drawer: hanya drag ke bawah saat daftar di
     // paling atas yang menutup (onPostScroll, ambang 72dp); fling
     // tidak pernah menutup — lihat DrawerCloseScrollConnection.
@@ -121,7 +120,6 @@ fun DrawerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .onGloballyPositioned { menuParentCoordinates = it }
             // Pengamat pointer pasif untuk koneksi tutup drawer: HANYA
             // mengamati, tidak pernah mengonsumsi event, jadi scroll
             // grid, tap, dan long-press tidak terganggu. Memberi tahu
@@ -366,9 +364,11 @@ fun DrawerScreen(
     // grid: sebelumnya satu DropdownMenu dibuat per baris (ratusan
     // komposisi menu saat scroll) walau hanya satu yang pernah terbuka.
     // v1.2.1 Bagian 3/4: menu dijangkarkan ke ikon yang ditekan lewat
-    // offset (sebelumnya tanpa offset sehingga jatuh ke tepi kiri
+    // titik tekan (sebelumnya tanpa offset sehingga jatuh ke tepi kiri
     // layar); jangkar dibersihkan saat menu ditutup supaya long-press
-    // berikutnya tidak memakai posisi lama.
+    // berikutnya tidak memakai posisi lama. v1.3.1 Bagian 3/8: titik
+    // tekan diteruskan langsung sebagai pressPoint (Popup + position
+    // provider eksplisit).
     val currentMenuApp = menuApp
     if (currentMenuApp != null) {
         val isFavoriteApp =
@@ -380,8 +380,7 @@ fun DrawerScreen(
                 menuApp = null
                 menuAnchor = null
             },
-            offset = longPressMenuOffset(menuAnchor, menuParentCoordinates),
-            onLaunch = { viewModel.launch(context, currentMenuApp) },
+            pressPoint = menuAnchor,
             onAppInfo = { viewModel.openAppInfo(context, currentMenuApp) },
             onUninstall = { viewModel.uninstall(context, currentMenuApp) },
             onAddToFavorite = if (!isFavoriteApp) {

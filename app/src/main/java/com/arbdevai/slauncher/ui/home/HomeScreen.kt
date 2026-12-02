@@ -63,7 +63,6 @@ import com.arbdevai.slauncher.feature.widgets.rememberWidgetAddLauncher
 import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
 import com.arbdevai.slauncher.ui.components.SkeletonBox
-import com.arbdevai.slauncher.ui.components.longPressMenuOffset
 import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
 import com.arbdevai.slauncher.ui.folder.FolderGridItem
 import com.arbdevai.slauncher.ui.folder.FolderSheet
@@ -123,10 +122,10 @@ fun HomeScreen(
     val density = LocalDensity.current
     var menuApp by remember { mutableStateOf<AppInfo?>(null) }
     // v1.2.1 Bagian 3/4: posisi tekan (koordinat window) untuk jangkar
-    // menu long-press — lihat AppLongPressMenu. Induk menu adalah
-    // konten NavHost (titik asal window), jadi `homeCoordinates` (Box
-    // root fillMaxSize di titik asal yang sama) dipakai sebagai
-    // koordinat induk.
+    // menu long-press — lihat AppLongPressMenu. v1.3.1 Bagian 3/8: menu
+    // memakai Popup + position provider eksplisit dari titik tekan
+    // ini, jadi tidak ada lagi konversi ke koordinat induk
+    // (longPressMenuOffset dihapus).
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
     var addToFolderApp by remember { mutableStateOf<AppInfo?>(null) }
     var openFolderId by remember { mutableStateOf<Long?>(null) }
@@ -543,8 +542,10 @@ fun HomeScreen(
     // menu grid menawarkan "Tambah ke dock"; bila aplikasi sudah di
     // dock, menu yang sama menampilkan aksi hapus.
     // v1.2.1 Bagian 3/4: menu dijangkarkan ke ikon yang ditekan
-    // (favorit maupun dock) lewat offset; jangkar dibersihkan saat
-    // menu ditutup.
+    // (favorit maupun dock) lewat titik tekan; jangkar dibersihkan
+    // saat menu ditutup. v1.3.1 Bagian 3/8: titik tekan diteruskan
+    // langsung sebagai pressPoint (Popup + position provider
+    // eksplisit — tidak ada lagi offset DpOffset).
     val currentMenuApp = menuApp
     if (currentMenuApp != null) {
         val isDockApp = currentMenuApp in uiState.dockApps
@@ -556,8 +557,7 @@ fun HomeScreen(
                 menuApp = null
                 menuAnchor = null
             },
-            offset = longPressMenuOffset(menuAnchor, homeCoordinates),
-            onLaunch = { viewModel.launch(context, currentMenuApp) },
+            pressPoint = menuAnchor,
             onAppInfo = { viewModel.openAppInfo(context, currentMenuApp) },
             onUninstall = { viewModel.uninstall(context, currentMenuApp) },
             onAddToDock = if (!isDockApp) {

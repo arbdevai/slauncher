@@ -36,15 +36,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.repository.FolderWithApps
 import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppIcon
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
-import com.arbdevai.slauncher.ui.components.longPressMenuOffset
 import com.arbdevai.slauncher.ui.theme.SlauncherSheet
 
 /**
@@ -72,13 +69,13 @@ fun FolderSheet(
     var showDelete by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
     var menuApp by remember { mutableStateOf<AppInfo?>(null) }
-    // v1.2.1 Bagian 3/4: posisi tekan (koordinat window) + koordinat
-    // konten sheet untuk jangkar menu long-press — lihat
-    // AppLongPressMenu. Induk menu di sini BUKAN root layar (sheet
-    // adalah popup sendiri), jadi konversi window -> lokal induk
-    // wajib, tidak bisa memakai koordinat window apa adanya.
+    // v1.2.1 Bagian 3/4: posisi tekan (koordinat window) untuk jangkar
+    // menu long-press — lihat AppLongPressMenu. v1.3.1 Bagian 3/8:
+    // titik tekan diteruskan langsung sebagai pressPoint (Popup +
+    // position provider eksplisit); konversi window -> lokal induk
+    // (sheetContentCoordinates) tidak lagi dibutuhkan karena Popup
+    // diposisikan dalam koordinat window.
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
-    var sheetContentCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var renameText by remember(folder.id, folder.name) {
         mutableStateOf(folder.name)
     }
@@ -99,7 +96,6 @@ fun FolderSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(20.dp)
-                    .onGloballyPositioned { sheetContentCoordinates = it }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -166,7 +162,10 @@ fun FolderSheet(
                     // Satu menu konteks untuk seluruh grid isi folder,
                     // di-render sekali di luar grid (sebelumnya satu
                     // DropdownMenu per item). v1.2.1 Bagian 3/4:
-                    // dijangkarkan ke ikon yang ditekan.
+                    // dijangkarkan ke ikon yang ditekan. v1.3.1
+                    // Bagian 3/8: titik tekan diteruskan langsung
+                    // sebagai pressPoint (Popup + position provider
+                    // eksplisit).
                     val sheetMenuApp = menuApp
                     if (sheetMenuApp != null) {
                         AppLongPressMenu(
@@ -176,11 +175,7 @@ fun FolderSheet(
                                 menuApp = null
                                 menuAnchor = null
                             },
-                            offset = longPressMenuOffset(
-                                menuAnchor,
-                                sheetContentCoordinates
-                            ),
-                            onLaunch = { onLaunchApp(sheetMenuApp) },
+                            pressPoint = menuAnchor,
                             onAppInfo = { onAppInfo(sheetMenuApp) },
                             onUninstall = { onUninstall(sheetMenuApp) },
                             onRemoveFromFolder = { onRemoveApp(sheetMenuApp) }
