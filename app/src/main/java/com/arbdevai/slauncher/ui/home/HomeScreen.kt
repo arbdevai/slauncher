@@ -772,7 +772,6 @@ private fun HomeSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
 private fun Modifier.forwardVerticalDragToNestedScroll(
     connection: HomeGestureScrollConnection
 ): Modifier = pointerInput(connection) {
-    val scope = this
     val velocityTracker = VelocityTracker()
     awaitPointerEventScope {
         while (true) {
@@ -806,12 +805,15 @@ private fun Modifier.forwardVerticalDragToNestedScroll(
                     if (event.changes.none { it.pressed }) {
                         val velocityY = velocityTracker.calculateVelocity().y
                         if (velocityY != 0f) {
-                            scope.launch {
-                                connection.onPostFling(
-                                    Velocity.Zero,
-                                    Velocity(0f, velocityY)
-                                )
-                            }
+                            // Panggil langsung: pengamat ini sudah
+                            // berjalan dalam konteks suspend
+                            // (pointerInput + awaitPointerEventScope),
+                            // dan onPostFling tidak menunda apa pun —
+                            // tidak butuh launch + CoroutineScope.
+                            connection.onPostFling(
+                                Velocity.Zero,
+                                Velocity(0f, velocityY)
+                            )
                         }
                         velocityTracker.resetTracking()
                     }
