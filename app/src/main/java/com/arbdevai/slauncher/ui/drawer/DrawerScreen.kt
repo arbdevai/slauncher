@@ -57,9 +57,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arbdevai.slauncher.core.icons.SquircleShape
 import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.model.AppInfo
+import com.arbdevai.slauncher.ui.components.AppDragDropOverlay
+import com.arbdevai.slauncher.ui.components.AppDropTarget
 import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
 import com.arbdevai.slauncher.ui.components.SkeletonBox
+import com.arbdevai.slauncher.ui.components.rememberAppDragDropState
 import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
 import com.arbdevai.slauncher.ui.theme.SlauncherSearchBar
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
@@ -93,6 +96,16 @@ import kotlinx.coroutines.delay
  * (onPreFling, ambang 1000 px/dtk) dari posisi mana pun — drag pelan
  * di atas tetap tidak menutup, dan perilakunya melanggar keputusan
  * 05:56 — jadi dihapus total di bagian terkoreksi ini.
+ *
+ * Long-press + seret (v1.3.1 Bagian 7/8): tekan lama ikon lalu seret
+ * >= 72dp menampilkan dua target drop di atas layar ("Hapus
+ * instalasi" + "Info aplikasi") dengan ghost ikon mengikuti jari;
+ * lepas di atas target menjalankan aksinya, lepas di tempat lain
+ * membatalkan. Tekan lama lalu lepas tanpa bergerak tetap membuka
+ * popup long-press (tampil saat jari diangkat). Drag ke ATAS tidak
+ * menutup drawer: long-press membatalkan detector scroll grid (jadi
+ * tidak ada overscroll untuk DrawerCloseScrollConnection) dan gerakan
+ * drag dikonsumsi pengamat AppGridItem.
  */
 @Composable
 fun DrawerScreen(
@@ -106,6 +119,10 @@ fun DrawerScreen(
     val context = LocalContext.current
     var menuApp by remember { mutableStateOf<AppInfo?>(null) }
     var addToFolderApp by remember { mutableStateOf<AppInfo?>(null) }
+    // v1.3.1 Bagian 7/8: status drag long-press (target Hapus/Info +
+    // ghost). Satu status untuk seluruh drawer — hanya satu ikon yang
+    // bisa diseret dalam satu waktu.
+    val dragState = rememberAppDragDropState()
     // v1.2.1 Bagian 3/4: posisi tekan (koordinat window) untuk jangkar
     // menu long-press — lihat AppLongPressMenu. v1.3.1 Bagian 3/8:
     // titik tekan diteruskan langsung sebagai pressPoint (Popup +
@@ -398,6 +415,35 @@ fun DrawerScreen(
                                     onLongClick = { anchor ->
                                         menuApp = app
                                         menuAnchor = anchor
+                                    },
+                                    // v1.3.1 Bagian 7/8: long-press +
+                                    // seret -> target drop Hapus/Info.
+                                    // handleEvent mengembalikan target
+                                    // hanya bila drag dilepas di
+                                    // atasnya; aksi memakai jalur
+                                    // yang sama dengan item popup
+                                    // (uninstall = ACTION_DELETE
+                                    // sistem, info = halaman Settings).
+                                    onDragEvent = { event ->
+                                        val dropped = dragState.handleEvent(
+                                            app,
+                                            event
+                                        )
+                                        when (dropped) {
+                                            AppDropTarget.Uninstall -> {
+                                                viewModel.uninstall(
+                                                    context,
+                                                    app
+                                                )
+                                            }
+                                            AppDropTarget.AppInfo -> {
+                                                viewModel.openAppInfo(
+                                                    context,
+                                                    app
+                                                )
+                                            }
+                                            null -> {}
+                                        }
                                     }
                                 )
                             }
@@ -414,6 +460,19 @@ fun DrawerScreen(
                     }
                 }
             }
+        }
+
+        // v1.3.1 Bagian 7/8: overlay mode drag (target Hapus/Info +
+        // ghost) — dirender TERAKHIR di root Box supaya di atas grid,
+        // hanya selama ada aplikasi yang diseret.
+        val dragApp = dragState.draggedApp
+        if (dragApp != null) {
+            AppDragDropOverlay(
+                app = dragApp,
+                dragPosition = dragState.dragPosition,
+                hoveredTarget = dragState.hoveredTarget,
+                onTargetBounds = dragState::onTargetBounds
+            )
         }
     }
 

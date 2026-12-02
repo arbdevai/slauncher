@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,9 +25,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +59,35 @@ import com.arbdevai.slauncher.data.model.AppInfo
  * yang nyaris tak terlihat di latar gelap, jadi tap terasa tanpa
  * respons. Item ini dipakai Home (favorit/dock) dan drawer bersama
  * — satu perubahan, dua tempat terasa.
+ *
+ * v1.3.1 Bagian 7/8: long-press + seret ke atas memunculkan target
+ * drop Hapus + Info (lihat [AppDragDropState]). `combinedClickable`
+ * SENGAJA dipertahankan apa adanya (tap, long-press, umpan balik
+ * tekan, interaksi scroll grid tidak berubah) — yang berubah hanya
+ * NASIB long-press bila [onDragEvent] diisi (drawer + Home):
+ * long-press tidak lagi langsung memanggil [onLongClick], melainkan
+ * "mempersenjatai" item; pengamat pointer lalu memutuskan saat jari
+ * terangkat atau bergerak (lihat [DragArmState]):
+ * - gerak jari >= [DRAG_START_THRESHOLD_DP] (72dp) setelah long-press
+ *   -> mode drag: [AppDragEvent.DragStarted]/[AppDragEvent.DragMoved]/
+ *   [AppDragEvent.DragEnded]/[AppDragEvent.DragCancelled]; popup
+ *   tidak pernah tampil; saat drag, gerakan dikonsumsi pengamat
+ *   (pass Initial) supaya grid tidak ikut bergeser.
+ * - lepas TANPA melewati ambang -> [onLongClick] dipanggil saat jari
+ *   diangkat (popup tampil saat lepas, bukan saat ditekan — lihat
+ *   STATE.md Bagian 7/8; keputusan popup-vs-drag baru bisa dibuat
+ *   saat lepas, jadi popup tidak bisa tampil lebih dulu tanpa
+ *   berkedip saat drag dimulai).
+ * Bila [onDragEvent] null (FolderSheet — drag tidak berlaku di dalam
+ * sheet), long-press langsung memanggil [onLongClick] seperti
+ * sebelumnya, tanpa perubahan perilaku apa pun.
+ *
+ * Ambang 72dp = ambang sapuan yang sudah dipakai drawer
+ * (DRAWER_CLOSE_SWIPE_DP) dan Home (SWIPE_THRESHOLD_DP): ambang
+ * "gesture disengaja" di codebase ini. Ambang 120dp WidgetPickerSheet
+ * adalah ambang keluar-sheet (semantik berbeda), tidak dipakai di
+ * sini. Jarak diukur dari posisi tekan (jari praktis diam antara
+ * tekan dan long-press, jadi posisi tekan ~= posisi saat long-press).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -63,10 +96,28 @@ fun AppGridItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
     onLongClick: (Offset) -> Unit = {},
+    onDragEvent: ((AppDragEvent) -> Unit)? = null,
     showLabel: Boolean = true
 ) {
     var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var pressLocal by remember { mutableStateOf(Offset.Zero) }
+    // Status arm/drag dibagi antara combinedClickable.onLongClick
+    // (yang tahu long-press terpicu) dan pengamat pointer (yang tahu
+    // jari bergerak/terangkat): satu holder yang di-remember, di luar
+    // korutin pengamat (callback onLongClick tidak bisa menulis
+    // variabel lokal di dalam pointerInput). Keduanya jalan di main
+    // thread, jadi tidak ada isu konkurensi; tidak perlu snapshot
+    // state karena tidak ada yang mengobservasi nilai ini lewat
+    // komposisi (layar diberi tahu lewat callback onDragEvent /
+    // onLongClick).
+    val dragArmState = remember { DragArmState() }
+    // Callback terbaru untuk korutin pengamat (pointerInput keyed
+    // pada ambang — tidak restart saat callback berubah).
+    val latestOnLongClick by rememberUpdatedState(onLongClick)
+    val latestOnDragEvent by rememberUpdatedState(onDragEvent)
+    val latestApp by rememberUpdatedState(app)
+    val density = LocalDensity.current
+    val dragThresholdPx = with(density) { DRAG_START_THRESHOLD_DP.toPx() }
     // Umpan balik tekan (v1.3.1 Bagian 4/8): InteractionSource yang
     // sama dipakai combinedClickable, jadi collectIsPressedAsState
     // melihat tekan yang sama persis dengan klik/long-press.
@@ -80,12 +131,119 @@ fun AppGridItem(
     Column(
         modifier = modifier
             .onGloballyPositioned { itemCoordinates = it }
-            .pointerInput(Unit) {
+            .pointerInput(dragThresholdPx) {
                 awaitPointerEventScope {
+                    var downId: PointerId? = null
+                    var downRoot = Offset.Zero
+                    var lastRoot = Offset.Zero
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        event.changes.firstOrNull { it.pressed }?.let { change ->
-                            pressLocal = change.position
+                        when (event.type) {
+                            PointerEventType.Press -> {
+                                // Sentuhan baru: reset status arm/drag
+                                // gesture sebelumnya; catat pointer
+                                // yang ditekan (abaikan jari kedua).
+                                dragArmState.anchor = null
+                                dragArmState.dragging = false
+                                val down = event.changes.firstOrNull {
+                                    it.changedToDown()
+                                }
+                                if (down != null) {
+                                    downId = down.id
+                                    pressLocal = down.position
+                                    downRoot = itemCoordinates
+                                        ?.localToRoot(down.position)
+                                        ?: Offset.Zero
+                                    lastRoot = downRoot
+                                }
+                            }
+                            PointerEventType.Move -> {
+                                val change = event.changes.firstOrNull {
+                                    it.id == downId && it.pressed
+                                }
+                                if (change != null) {
+                                    pressLocal = change.position
+                                    val rootPos = itemCoordinates
+                                        ?.localToRoot(change.position)
+                                        ?: Offset.Zero
+                                    lastRoot = rootPos
+                                    if (dragArmState.anchor != null &&
+                                        !dragArmState.dragging
+                                    ) {
+                                        // Long-press sudah terpicu
+                                        // (arm), jari mulai bergerak:
+                                        // lewati ambang -> mode drag.
+                                        if ((rootPos - downRoot)
+                                                .getDistance() >= dragThresholdPx
+                                        ) {
+                                            dragArmState.dragging = true
+                                            latestOnDragEvent?.invoke(
+                                                AppDragEvent.DragStarted(
+                                                    latestApp,
+                                                    rootPos
+                                                )
+                                            )
+                                        }
+                                    } else if (dragArmState.dragging) {
+                                        // Selama drag, gerakan
+                                        // dikonsumsi di sini (pass
+                                        // Initial, sebelum grid di
+                                        // pass Main) supaya grid
+                                        // tidak ikut bergeser di
+                                        // bawah jari; long-press
+                                        // sudah membatalkan detector
+                                        // scroll grid, ini sabuk
+                                        // pengaman keduanya.
+                                        change.consume()
+                                        latestOnDragEvent?.invoke(
+                                            AppDragEvent.DragMoved(rootPos)
+                                        )
+                                    }
+                                }
+                            }
+                            PointerEventType.Release -> {
+                                if (event.changes.none { it.pressed }) {
+                                    // Semua jari terangkat: akhiri
+                                    // gesture ini. Posisi lepas =
+                                    // posisi change yang terangkat
+                                    // (fallback posisi gerak terakhir).
+                                    val upChange = event.changes
+                                        .firstOrNull { it.id == downId }
+                                    val endPos = upChange?.let {
+                                        itemCoordinates
+                                            ?.localToRoot(it.position)
+                                    } ?: lastRoot
+                                    val anchor = dragArmState.anchor
+                                    val wasDragging = dragArmState.dragging
+                                    dragArmState.anchor = null
+                                    dragArmState.dragging = false
+                                    downId = null
+                                    if (wasDragging) {
+                                        latestOnDragEvent?.invoke(
+                                            AppDragEvent.DragEnded(endPos)
+                                        )
+                                    } else if (anchor != null) {
+                                        // Long-press lalu lepas tanpa
+                                        // bergerak: popup (lihat KDoc).
+                                        latestOnLongClick(anchor)
+                                    }
+                                }
+                            }
+                            PointerEventType.Cancel -> {
+                                // Gesture dibatalkan sistem (mis.
+                                // aplikasi ke background): tidak ada
+                                // popup, tidak ada aksi drop.
+                                val wasDragging = dragArmState.dragging
+                                dragArmState.anchor = null
+                                dragArmState.dragging = false
+                                downId = null
+                                if (wasDragging) {
+                                    latestOnDragEvent?.invoke(
+                                        AppDragEvent.DragCancelled
+                                    )
+                                }
+                            }
+                            else -> {}
                         }
                     }
                 }
@@ -105,7 +263,18 @@ fun AppGridItem(
                     TouchLogger.log("tap-item", "long-press")
                     val anchor = itemCoordinates?.localToRoot(pressLocal)
                         ?: Offset.Zero
-                    onLongClick(anchor)
+                    if (onDragEvent != null) {
+                        // Drag diaktifkan (drawer/Home): hanya
+                        // persenjatai; keputusan popup-vs-drag
+                        // dibuat pengamat pointer saat jari terangkat
+                        // atau bergerak (lihat KDoc di atas).
+                        dragArmState.anchor = anchor
+                        dragArmState.dragging = false
+                    } else {
+                        // FolderSheet: tanpa drag, popup langsung
+                        // seperti sebelumnya.
+                        onLongClick(anchor)
+                    }
                 }
             )
             // Skala tekan diterapkan di Column (ikon + label ikut
@@ -168,6 +337,19 @@ fun AppGridItem(
 }
 
 /**
+ * Status arm/drag satu item (v1.3.1 Bagian 7/8): [anchor] diisi saat
+ * long-press terpicu (posisi tekan, koordinat root) dan dibersihkan
+ * saat gesture berakhir; [dragging] true setelah jari melewati ambang
+ * drag. Holder biasa (bukan snapshot state) — dibaca/ditulis langsung
+ * oleh korutin pengamat dan callback onLongClick, keduanya di main
+ * thread; tidak ada komposisi yang mengobservasinya.
+ */
+private class DragArmState {
+    var anchor: Offset? = null
+    var dragging: Boolean = false
+}
+
+/**
  * Bayangan teks lokal untuk label ikon (12sp): label duduk langsung
  * di atas wallpaper, bayangan tipis menjamin kontras di wallpaper
  * terang.
@@ -181,3 +363,10 @@ private val AppLabelShadow = Shadow(
 /** Umpan balik tekan (v1.3.1 Bagian 4/8): skala saat ditekan + durasi tween. */
 private const val PRESS_SCALE = 0.92f
 private const val PRESS_TWEEN_MS = 100
+
+/**
+ * Ambang gerak long-press -> mode drag (v1.3.1 Bagian 7/8): 72dp,
+ * sama dengan ambang sapuan drawer (DRAWER_CLOSE_SWIPE_DP) dan Home
+ * (SWIPE_THRESHOLD_DP) — ambang "gesture disengaja" di codebase ini.
+ */
+private val DRAG_START_THRESHOLD_DP = 72.dp

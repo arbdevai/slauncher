@@ -3,6 +3,7 @@ package com.arbdevai.slauncher.ui.home
 import android.app.Activity
 import android.app.Application
 import android.appwidget.AppWidgetProviderInfo
+import android.content.Context
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -60,9 +61,14 @@ import com.arbdevai.slauncher.feature.widgets.WidgetArea
 import com.arbdevai.slauncher.feature.widgets.WidgetHostEntryPoint
 import com.arbdevai.slauncher.feature.widgets.WidgetProviderPickerSheet
 import com.arbdevai.slauncher.feature.widgets.rememberWidgetAddLauncher
+import com.arbdevai.slauncher.ui.components.AppDragDropOverlay
+import com.arbdevai.slauncher.ui.components.AppDragDropState
+import com.arbdevai.slauncher.ui.components.AppDragEvent
+import com.arbdevai.slauncher.ui.components.AppDropTarget
 import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
 import com.arbdevai.slauncher.ui.components.SkeletonBox
+import com.arbdevai.slauncher.ui.components.rememberAppDragDropState
 import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
 import com.arbdevai.slauncher.ui.folder.FolderGridItem
 import com.arbdevai.slauncher.ui.folder.FolderSheet
@@ -100,6 +106,16 @@ import kotlinx.coroutines.launch
  * kosong Home membuka menu Opsi Home (Wallpaper / Widget / Pengaturan
  * Home, v1.1.5 Bagian 3/3) — jalur alternatif ke Settings yang tidak
  * lewat drawer.
+ *
+ * Long-press + seret (v1.3.1 Bagian 7/8): tekan lama ikon favorit atau
+ * dock lalu seret >= 72dp menampilkan dua target drop di atas layar
+ * ("Hapus instalasi" + "Info aplikasi") dengan ghost ikon mengikuti
+ * jari; lepas di atas target menjalankan aksinya, lepas di tempat
+ * lain membatalkan. Tekan lama lalu lepas tanpa bergerak tetap membuka
+ * popup long-press (tampil saat jari diangkat). Drag ke atas dari
+ * ikon TIDAK membuka drawer: long-press membatalkan detector scroll
+ * grid (jadi tidak ada overscroll untuk HomeGestureScrollConnection)
+ * dan gerakan drag dikonsumsi pengamat AppGridItem.
  */
 @Composable
 fun HomeScreen(
@@ -121,6 +137,10 @@ fun HomeScreen(
     val activity = context as? Activity
     val density = LocalDensity.current
     var menuApp by remember { mutableStateOf<AppInfo?>(null) }
+    // v1.3.1 Bagian 7/8: status drag long-press (target Hapus/Info +
+    // ghost). Satu status untuk favorit + dock — hanya satu ikon yang
+    // bisa diseret dalam satu waktu.
+    val dragState = rememberAppDragDropState()
     // v1.2.1 Bagian 3/4: posisi tekan (koordinat window) untuk jangkar
     // menu long-press — lihat AppLongPressMenu. v1.3.1 Bagian 3/8: menu
     // memakai Popup + position provider eksplisit dari titik tekan
@@ -480,6 +500,19 @@ fun HomeScreen(
                                     onLongClick = { anchor ->
                                         menuApp = app
                                         menuAnchor = anchor
+                                    },
+                                    // v1.3.1 Bagian 7/8: long-press +
+                                    // seret -> target drop Hapus/Info
+                                    // (aksi memakai jalur yang sama
+                                    // dengan item popup).
+                                    onDragEvent = { event ->
+                                        handleDragEvent(
+                                            dragState,
+                                            viewModel,
+                                            context,
+                                            app,
+                                            event
+                                        )
                                     }
                                 )
                             }
@@ -513,6 +546,17 @@ fun HomeScreen(
                         menuApp = app
                         menuAnchor = anchor
                     },
+                    // v1.3.1 Bagian 7/8: drag long-press dari dock
+                    // memakai status + aksi yang sama dengan favorit.
+                    onAppDragEvent = { app, event ->
+                        handleDragEvent(
+                            dragState,
+                            viewModel,
+                            context,
+                            app,
+                            event
+                        )
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
@@ -534,6 +578,20 @@ fun HomeScreen(
             hostState = widgetSnackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+
+        // v1.3.1 Bagian 7/8: overlay mode drag (target Hapus/Info +
+        // ghost) — dirender TERAKHIR di root Box supaya di atas grid,
+        // kartu, widget, dan dock; hanya selama ada aplikasi yang
+        // diseret.
+        val dragApp = dragState.draggedApp
+        if (dragApp != null) {
+            AppDragDropOverlay(
+                app = dragApp,
+                dragPosition = dragState.dragPosition,
+                hoveredTarget = dragState.hoveredTarget,
+                onTargetBounds = dragState::onTargetBounds
+            )
+        }
     }
 
     // Satu menu konteks untuk seluruh Home (grid + dock), di-render
@@ -670,6 +728,7 @@ private fun DockBar(
     dockApps: List<AppInfo>,
     onAppClick: (AppInfo) -> Unit,
     onAppLongClick: (AppInfo, Offset) -> Unit,
+    onAppDragEvent: (AppInfo, AppDragEvent) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     SlauncherDock(modifier = modifier) {
@@ -685,6 +744,8 @@ private fun DockBar(
                         app = app,
                         onClick = { onAppClick(app) },
                         onLongClick = { anchor -> onAppLongClick(app, anchor) },
+                        // v1.3.1 Bagian 7/8: drag long-press dari dock.
+                        onDragEvent = { event -> onAppDragEvent(app, event) },
                         showLabel = false
                     )
                 }
@@ -698,6 +759,28 @@ private fun DockBar(
             // lewat gesture geser ke atas (HomeGestureScrollConnection
             // di atas, yang tetap memakai onOpenDrawer HomeScreen).
         }
+    }
+}
+
+/**
+ * Satu jalur penyelesaian drop (v1.3.1 Bagian 7/8) untuk favorit +
+ * dock Home: [AppDragDropState.handleEvent] mengembalikan target
+ * hanya bila drag dilepas di atasnya; aksi memakai jalur yang sama
+ * dengan item popup (uninstall = ACTION_DELETE sistem dengan
+ * konfirmasi sistem, info = halaman Settings aplikasi).
+ */
+private fun handleDragEvent(
+    dragState: AppDragDropState,
+    viewModel: HomeViewModel,
+    context: Context,
+    app: AppInfo,
+    event: AppDragEvent
+) {
+    val dropped = dragState.handleEvent(app, event)
+    when (dropped) {
+        AppDropTarget.Uninstall -> viewModel.uninstall(context, app)
+        AppDropTarget.AppInfo -> viewModel.openAppInfo(context, app)
+        null -> {}
     }
 }
 
