@@ -51,7 +51,9 @@ import com.arbdevai.slauncher.data.devicestatus.DeviceStatusLevel
  * [DeviceStatusFormat], satu-satunya sumber kebenaran (jangan bikin
  * format sendiri).
  *
- * Indikator status: OK = titik lime + "All systems OK" (primary);
+ * Indikator status: saat OK tidak ada indikator di kanan header
+ * (v1.3.1 Bagian 6/8: titik lime + "All systems OK" dihapus atas
+ * keputusan user 2026-12-02 12:59 WIB — "template AI banget");
  * WARNING = titik + [DeviceStatus.warningMessage] dengan warna
  * peringatan tema (`error`) — bukan lime. Nilai tiap baris yang
  * menyala peringatannya (baterai lemah / penyimpanan hampir penuh)
@@ -79,8 +81,6 @@ fun DeviceStatusCard(
     val deviceStatus by viewModel.deviceStatus.collectAsStateWithLifecycle()
     val colorScheme = MaterialTheme.colorScheme
     val isWarning = deviceStatus.level == DeviceStatusLevel.WARNING
-    val statusColor = if (isWarning) colorScheme.error else colorScheme.primary
-    val statusText = deviceStatus.warningMessage ?: "All systems OK"
 
     Box(
         modifier = modifier
@@ -111,18 +111,26 @@ fun DeviceStatusCard(
                     color = colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(color = statusColor, shape = CircleShape)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = statusColor,
-                    textAlign = TextAlign.End
-                )
+                // Hanya WARNING yang menampilkan indikator kanan
+                // (titik + pesan peringatan, warna error tema).
+                // Saat OK area kanan header kosong — tidak ada titik,
+                // teks, atau spacer sisa (v1.3.1 Bagian 6/8).
+                if (isWarning) {
+                    deviceStatus.warningMessage?.let { warning ->
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .background(color = colorScheme.error, shape = CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = warning,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colorScheme.error,
+                            textAlign = TextAlign.End
+                        )
+                    }
+                }
             }
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 16.dp),

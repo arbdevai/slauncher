@@ -47,7 +47,9 @@ enum class DeviceStatusLevel {
 
 /**
  * Satu snapshot status perangkat untuk kartu Device Status di Home
- * (mockup Volt v1.3.0: baterai, penyimpanan, memori + "All systems OK").
+ * (mockup Volt v1.3.0: baterai, penyimpanan, memori; indikator
+ * "All systems OK" saat OK dihapus dari UI di v1.3.1 Bagian 6/8 —
+ * data layer tidak berubah, hanya presentasinya).
  *
  * Angka di mockup (36% / 62GB / 128GB / 3,2GB) HANYA contoh — semua
  * nilai di sini dibaca langsung dari perangkat, tidak ada yang
