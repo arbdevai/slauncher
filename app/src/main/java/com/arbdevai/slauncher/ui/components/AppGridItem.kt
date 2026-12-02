@@ -143,10 +143,15 @@ fun AppGridItem(
                                 // Sentuhan baru: reset status arm/drag
                                 // gesture sebelumnya; catat pointer
                                 // yang ditekan (abaikan jari kedua).
+                                // changedToDown() TIDAK ADA di
+                                // PointerInputChange (Compose BOM
+                                // 2025.09.00 — CI run 46834732290):
+                                // tekan baru = pressed true +
+                                // previousPressed false.
                                 dragArmState.anchor = null
                                 dragArmState.dragging = false
                                 val down = event.changes.firstOrNull {
-                                    it.changedToDown()
+                                    it.pressed && !it.previousPressed
                                 }
                                 if (down != null) {
                                     downId = down.id
@@ -207,8 +212,19 @@ fun AppGridItem(
                                     // gesture ini. Posisi lepas =
                                     // posisi change yang terangkat
                                     // (fallback posisi gerak terakhir).
+                                    // PointerEventType.Cancel TIDAK
+                                    // ADA di Compose BOM 2025.09.00
+                                    // (CI run 46834732290) — batal
+                                    // sistem tiba sebagai Release
+                                    // dengan change yang dikonsumsi
+                                    // detector lain, jadi itu yang
+                                    // dipakai membedakan lepas vs
+                                    // batal (tidak ada popup, tidak
+                                    // ada aksi drop).
                                     val upChange = event.changes
                                         .firstOrNull { it.id == downId }
+                                    val wasCancelled =
+                                        upChange?.isConsumed == true
                                     val endPos = upChange?.let {
                                         itemCoordinates
                                             ?.localToRoot(it.position)
@@ -220,27 +236,21 @@ fun AppGridItem(
                                     downId = null
                                     if (wasDragging) {
                                         latestOnDragEvent?.invoke(
-                                            AppDragEvent.DragEnded(endPos)
+                                            if (wasCancelled) {
+                                                AppDragEvent.DragCancelled
+                                            } else {
+                                                AppDragEvent.DragEnded(
+                                                    endPos
+                                                )
+                                            }
                                         )
-                                    } else if (anchor != null) {
+                                    } else if (anchor != null &&
+                                        !wasCancelled
+                                    ) {
                                         // Long-press lalu lepas tanpa
                                         // bergerak: popup (lihat KDoc).
                                         latestOnLongClick(anchor)
                                     }
-                                }
-                            }
-                            PointerEventType.Cancel -> {
-                                // Gesture dibatalkan sistem (mis.
-                                // aplikasi ke background): tidak ada
-                                // popup, tidak ada aksi drop.
-                                val wasDragging = dragArmState.dragging
-                                dragArmState.anchor = null
-                                dragArmState.dragging = false
-                                downId = null
-                                if (wasDragging) {
-                                    latestOnDragEvent?.invoke(
-                                        AppDragEvent.DragCancelled
-                                    )
                                 }
                             }
                             else -> {}
