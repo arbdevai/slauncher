@@ -85,7 +85,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  * konfigurasi bila ada -> simpan placement di akhir daftar).
  * Seret: tekan lama kartu lalu seret KE ATAS keluar dari area
  * sheet (offset vertikal kumulatif melewati ambang
- * [DRAG_EXIT_THRESHOLD_DP]) -> sheet ditutup dan widget
+ * [DRAG_EXIT_THRESHOLD]) -> sheet ditutup dan widget
  * ditempatkan lewat `addProvider` yang sama; bila jari dilepas
  * saat masih di dalam sheet, seret dibatalkan (kartu kembali,
  * tidak ada yang ditempatkan). Selama diseret, kartu mengikuti
@@ -332,7 +332,7 @@ private fun WidgetPreviewCard(
     onSelect: (AppWidgetProviderInfo) -> Unit
 ) {
     val density = LocalDensity.current
-    val dragExitThresholdPx = with(density) { DRAG_EXIT_THRESHOLD_DP.toPx() }
+    val dragExitThresholdPx = with(density) { DRAG_EXIT_THRESHOLD.toPx() }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     Column(
         modifier = Modifier
@@ -531,4 +531,4 @@ private fun resolveWidgetPreviewDrawable(
 }
 
 /** Ambang seret ke atas keluar sheet untuk menempatkan widget. */
-private const val DRAG_EXIT_THRESHOLD_DP = 120f
+private val DRAG_EXIT_THRESHOLD = 120.dp
