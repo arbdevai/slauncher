@@ -1,5 +1,7 @@
 package com.arbdevai.slauncher.ui.navigation
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -25,6 +27,14 @@ import com.arbdevai.slauncher.ui.settings.SettingsScreen
  * saat ditutup — baik saat kembali ke Home (pop) maupun saat
  * navigasi maju ke search/settings. Route lain (search, settings)
  * hanya fade, supaya arah geraknya tidak bertabrakan dengan drawer.
+ *
+ * v1.3.1 Bagian 4/8: spek animasi dibuat EKSPLISIT (sebelumnya
+ * implisit/default — `slideInVertically { height -> height } +
+ * fadeIn()` tanpa animationSpec, dan fade route lain tanpa durasi).
+ * Drawer: slide 300ms FastOutSlowInEasing + fade 200ms, masuk
+ * maupun keluar (pop). Route lain: fade 200ms. Arah dan wiring
+ * tidak berubah; animasi di sini fungsional (transisi navigasi),
+ * bukan dekoratif — tanpa blur/glass, tanpa bounce/overshoot.
  */
 @Composable
 fun SlauncherNav(
@@ -35,10 +45,10 @@ fun SlauncherNav(
         navController = navController,
         startDestination = "home",
         modifier = modifier,
-        enterTransition = { fadeIn() },
-        exitTransition = { fadeOut() },
-        popEnterTransition = { fadeIn() },
-        popExitTransition = { fadeOut() }
+        enterTransition = { fadeIn(animationSpec = tween(ROUTE_FADE_MS)) },
+        exitTransition = { fadeOut(animationSpec = tween(ROUTE_FADE_MS)) },
+        popEnterTransition = { fadeIn(animationSpec = tween(ROUTE_FADE_MS)) },
+        popExitTransition = { fadeOut(animationSpec = tween(ROUTE_FADE_MS)) }
     ) {
         composable("home") {
             HomeScreen(
@@ -51,16 +61,40 @@ fun SlauncherNav(
         composable(
             route = "drawer",
             enterTransition = {
-                slideInVertically { height -> height } + fadeIn()
+                slideInVertically(
+                    animationSpec = tween(
+                        DRAWER_SLIDE_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ) { height -> height } +
+                    fadeIn(animationSpec = tween(DRAWER_FADE_MS))
             },
             exitTransition = {
-                slideOutVertically { height -> height } + fadeOut()
+                slideOutVertically(
+                    animationSpec = tween(
+                        DRAWER_SLIDE_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ) { height -> height } +
+                    fadeOut(animationSpec = tween(DRAWER_FADE_MS))
             },
             popEnterTransition = {
-                slideInVertically { height -> height } + fadeIn()
+                slideInVertically(
+                    animationSpec = tween(
+                        DRAWER_SLIDE_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ) { height -> height } +
+                    fadeIn(animationSpec = tween(DRAWER_FADE_MS))
             },
             popExitTransition = {
-                slideOutVertically { height -> height } + fadeOut()
+                slideOutVertically(
+                    animationSpec = tween(
+                        DRAWER_SLIDE_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                ) { height -> height } +
+                    fadeOut(animationSpec = tween(DRAWER_FADE_MS))
             }
         ) {
             DrawerScreen(
@@ -93,3 +127,10 @@ fun SlauncherNav(
         }
     }
 }
+
+/** Durasi transisi drawer (v1.3.1 Bagian 4/8): slide 300ms + fade 200ms. */
+private const val DRAWER_SLIDE_MS = 300
+private const val DRAWER_FADE_MS = 200
+
+/** Durasi fade route non-drawer (home/search/settings/diagnostics). */
+private const val ROUTE_FADE_MS = 200

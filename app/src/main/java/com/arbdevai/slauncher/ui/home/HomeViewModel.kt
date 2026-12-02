@@ -83,6 +83,17 @@ class HomeViewModel @Inject constructor(
     /** Sekali saja: pencatatan waktu Home pertama tampil (lihat collect di bawah). */
     private val homeShownLogged = AtomicBoolean(false)
 
+    /**
+     * Waktu mulai Home (v1.3.1 Bagian 4/8): uptime saat ViewModel
+     * dibangun — HomeViewModel dibuat saat HomeScreen pertama
+     * dikomposisi, jadi ini patokan waktu muat Home yang
+     * sesungguhnya. BUKAN umur proses: `SystemClock.uptimeMillis()
+     * - Process.getStartUptimeMillis()` mengukur sejak proses
+     * lahir (bisa 112 detik bila aplikasi sudah lama hidup di
+     * background), bukan sejak Home mulai dimuat.
+     */
+    private val homeInitUptimeMs = SystemClock.uptimeMillis()
+
     init {
         viewModelScope.launch {
             appRepository.refresh()
@@ -131,18 +142,30 @@ class HomeViewModel @Inject constructor(
                 )
             }.collect { state ->
                 _uiState.value = state
-                // Pengukuran cold start (hotfix v1.1.2): sekali saja,
-                // saat Home pertama kali punya daftar aplikasi —
-                // angka tampil di layar Diagnostik (sumber "performa").
+                // Pengukuran cold start (hotfix v1.1.2, diperbaiki
+                // v1.3.1 Bagian 4/8): sekali saja, saat Home pertama
+                // kali punya daftar aplikasi — angka tampil di layar
+                // Diagnostik (sumber "performa"). X = waktu sejak
+                // Home dimulai (waktu muat Home yang sesungguhnya);
+                // Y = umur proses, hanya konteks — sebelumnya HANYA
+                // Y yang dicatat dengan label "sejak proses mulai",
+                // sehingga log user menampilkan 112283 ms (112 detik
+                // umur proses) yang terlihat seperti Home lambat,
+                // padahal drawer membuka 64 aplikasi dalam 187–282
+                // ms dan loadApps v1.2.0 tercatat 900 ms.
                 if (!state.loading && state.allApps.isNotEmpty() &&
                     homeShownLogged.compareAndSet(false, true)
                 ) {
-                    val elapsedMs = SystemClock.uptimeMillis() -
+                    val nowMs = SystemClock.uptimeMillis()
+                    val homeElapsedMs = nowMs - homeInitUptimeMs
+                    val processAgeMs = nowMs -
                         Process.getStartUptimeMillis()
                     AppLogger.log(
                         "performa",
                         "home: ${state.allApps.size} aplikasi, " +
-                            "grid tampil ${elapsedMs} ms sejak proses mulai"
+                            "grid tampil ${homeElapsedMs} ms sejak " +
+                            "Home dimulai (umur proses " +
+                            "${processAgeMs} ms)"
                     )
                 }
             }

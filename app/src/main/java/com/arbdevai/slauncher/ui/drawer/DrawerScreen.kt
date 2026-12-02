@@ -1,5 +1,10 @@
 package com.arbdevai.slauncher.ui.drawer
 
+import androidx.compose.animation.animateEnterExit
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -28,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +64,7 @@ import com.arbdevai.slauncher.ui.components.SkeletonBox
 import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
 import com.arbdevai.slauncher.ui.theme.SlauncherSearchBar
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
+import kotlinx.coroutines.delay
 
 /**
  * App drawer (Wave 2, dibangun ulang v1.2.0 Bagian 4/6): grid 5 kolom
@@ -116,6 +124,29 @@ fun DrawerScreen(
             onCloseDrawer = onCloseDrawer
         )
     }
+    // v1.3.1 Bagian 4/8 — item grid masuk bertahap (stagger) saat
+    // drawer dibuka: fadeIn + slide kecil 10dp, delay berjenjang
+    // min(index, 12) * 15ms (maks ~180ms), durasi 250ms,
+    // FastOutSlowInEasing, tanpa bounce/overshoot.
+    //
+    // Penjaga entranceStagger: animateEnterExit di lazy grid juga
+    // memutar animasi masuk tiap item yang baru masuk komposisi —
+    // termasuk saat scroll (item keluar layar dibuang lalu masuk
+    // lagi). Tanpa penjaga, scroll cepat akan menampilkan item
+    // yang memudar masuk satu per satu — persis pop/blank yang
+    // dihilangkan v1.2.1 Bagian 4/4 (intip sinkron AppIcon).
+    // Karena itu stagger hanya aktif di jendela masuk awal
+    // (delay maks 180ms + durasi 250ms + margin = 600ms); item
+    // yang masuk komposisi setelahnya tampil langsung tanpa
+    // animasi. DrawerScreen dikomposisi ulang tiap drawer dibuka
+    // (navigasi baru), jadi stagger tetap terputar di tiap
+    // pembukaan drawer.
+    var entranceStagger by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(ENTRANCE_WINDOW_MS)
+        entranceStagger = false
+    }
+    val staggerOffsetPx = with(density) { STAGGER_SLIDE_DP.toPx().toInt() }
 
     Box(
         modifier = Modifier
@@ -327,7 +358,7 @@ fun DrawerScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(
+                        itemsIndexed(
                             uiState.apps,
                             // Kunci = componentName, bukan packageName:
                             // satu paket bisa punya dua activity
@@ -337,11 +368,39 @@ fun DrawerScreen(
                             // komposisi grid. ComponentName unik per
                             // activity, jadi kunci tidak pernah duplikat
                             // walau daftar berisi dua entri satu paket.
-                            key = { app -> app.componentName.flattenToString() },
-                            contentType = { "app" }
-                        ) { app ->
+                            key = { _, app -> app.componentName.flattenToString() },
+                            contentType = { _, _ -> "app" }
+                        ) { index, app ->
+                            // v1.3.1 Bagian 4/8: stagger masuk item —
+                            // delay berjenjang per indeks (dibatasi 12
+                            // supaya total tambahan maks ~180ms).
+                            // Modifier hanya dipakai selama jendela
+                            // masuk awal (lihat entranceStagger).
+                            val staggerDelayMs =
+                                minOf(index, STAGGER_MAX_INDEX) *
+                                    STAGGER_DELAY_PER_ITEM_MS
                             AppGridItem(
                                 app = app,
+                                modifier = if (entranceStagger) {
+                                    Modifier.animateEnterExit(
+                                        enter = fadeIn(
+                                            animationSpec = tween(
+                                                DRAWER_ITEM_ENTER_MS,
+                                                delayMillis = staggerDelayMs,
+                                                easing = FastOutSlowInEasing
+                                            )
+                                        ) + slideInVertically(
+                                            animationSpec = tween(
+                                                DRAWER_ITEM_ENTER_MS,
+                                                delayMillis = staggerDelayMs,
+                                                easing = FastOutSlowInEasing
+                                            )
+                                        ) { staggerOffsetPx },
+                                        label = "drawerItemEnter"
+                                    )
+                                } else {
+                                    Modifier
+                                },
                                 onClick = {
                                     // Repository sudah mengembalikan
                                     // daftar terurut alfabetis
@@ -442,6 +501,21 @@ private fun DrawerSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
 }
 
 private const val DRAWER_COLUMNS = 5
+
+/**
+ * Stagger masuk item grid drawer (v1.3.1 Bagian 4/8): tiap item
+ * fadeIn + slide 10dp selama 250ms, delay berjenjang 15ms per
+ * indeks (dibatasi indeks 12 — total tambahan maks ~180ms),
+ * easing FastOutSlowInEasing. Jendela masuk awal 600ms = delay
+ * maks 180ms + durasi 250ms + margin; setelah itu stagger mati
+ * supaya scroll tidak memutar ulang animasi masuk (lihat
+ * entranceStagger di DrawerScreen).
+ */
+private const val DRAWER_ITEM_ENTER_MS = 250
+private const val STAGGER_DELAY_PER_ITEM_MS = 15
+private const val STAGGER_MAX_INDEX = 12
+private const val ENTRANCE_WINDOW_MS = 600L
+private val STAGGER_SLIDE_DP = 10.dp
 
 /**
  * Koneksi nested-scroll tutup drawer (v1.2.1 Bagian 1/4, dikoreksi).
