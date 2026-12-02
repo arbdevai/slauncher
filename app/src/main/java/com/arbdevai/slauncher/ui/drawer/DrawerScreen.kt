@@ -3,6 +3,7 @@ package com.arbdevai.slauncher.ui.drawer
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -39,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -71,6 +74,8 @@ import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * App drawer (Wave 2, dibangun ulang v1.2.0 Bagian 4/6): grid 5 kolom
@@ -128,26 +133,30 @@ import kotlinx.coroutines.flow.drop
  * diabaikan selama closing berjalan, supaya pop yang tertunda tidak
  * mem-pop route yang salah.
  *
- * Gerbang grid (v1.4.2 Bagian 2/4): slide manual di atas tetap
- * berbagi jendela 300ms dengan komposisi grid 64 aplikasi di main
- * thread — dugaan terkuat hilangnya animasi adalah transisi yang
- * kelaparan frame karena komposisi itu. Karena itu grid berat TIDAK
- * dikomposisi selama slide buka: state `gridReady` mulai false dan
- * jadi true setelah delay yang sama dengan durasi slide
- * (DRAWER_SLIDE_MS); selama gerbang tertutup DAN data sudah
- * tersedia, tampil skeleton yang sama (bukan area kosong). Yang
- * ditunda hanya KOMPOSISI — data tidak ditunda (seed sinkron
- * v1.4.1 tetap jalan, filter query tetap jalan di ViewModel).
- * Kasus: cold start — data datang ~900ms, sesudah slide 300ms,
- * jadi gerbang tidak menambah keterlambatan apa pun (gridReady
- * sudah true saat data tiba); buka ulang — data sudah hangat, grid
- * muncul tepat saat slide selesai; query diketik selama slide —
- * filter jalan di ViewModel, grid tampil terfilter saat gerbang
- * terbuka; tutup drawer dalam 300ms pertama — LaunchedEffect
- * gerbang dibatalkan saat dispose, grid tidak pernah dikomposisi,
- * tidak ada kerja sia-sia. Cabang loading (cold start) dan empty
- * state TIDAK digerbangi — loading sudah skeleton seperti semula,
- * empty state murah (ikon + teks) dan tampil langsung.
+ * Gerbang grid (v1.4.2 Bagian 2/4, v1.4.3: gridReady kini terikat
+ * selesainya animasi slide, bukan delay tetap): slide manual di atas
+ * tetap berbagi jendela 300ms dengan komposisi grid 64 aplikasi di
+ * main thread — dugaan terkuat hilangnya animasi adalah transisi
+ * yang kelaparan frame karena komposisi itu. Karena itu grid berat
+ * TIDAK dikomposisi selama slide buka: state `gridReady` mulai
+ * false dan jadi true saat `slideProgress` mencapai 1f (dulu delay
+ * tetap DRAWER_SLIDE_MS; v1.4.3 mengikat ke nilai animasi yang
+ * sebenarnya, dengan fallback timeout 600ms bila animasi macet —
+ * lihat LaunchedEffect gridReady). Selama gerbang tertutup DAN data
+ * sudah tersedia, tampil skeleton STATIS (v1.4.3: tanpa animasi
+ * denyut, lihat SkeletonComponents) bukan area kosong. Yang ditunda
+ * hanya KOMPOSISI — data tidak ditunda (seed sinkron v1.4.1 tetap
+ * jalan, filter query tetap jalan di ViewModel). Kasus: cold start
+ * — data datang ~900ms, sesudah slide 300ms, jadi gerbang tidak
+ * menambah keterlambatan apa pun (gridReady sudah true saat data
+ * tiba); buka ulang — data sudah hangat, grid muncul tepat saat
+ * slide selesai; query diketik selama slide — filter jalan di
+ * ViewModel, grid tampil terfilter saat gerbang terbuka; tutup
+ * drawer dalam 300ms pertama — LaunchedEffect gerbang dibatalkan
+ * saat dispose, grid tidak pernah dikomposisi, tidak ada kerja
+ * sia-sia. Cabang loading (cold start) dan empty state TIDAK
+ * digerbangi — loading sudah skeleton seperti semula, empty state
+ * murah (ikon + teks) dan tampil langsung.
  *
  * Instrumentasi slide (v1.4.2 Bagian 3/4): slide manual + gerbang
  * grid menghilangkan dugaan penyebab hilangnya animasi, tapi belum
@@ -165,6 +174,7 @@ import kotlinx.coroutines.flow.drop
  * onDispose menghentikan pengukuran yang sedang berjalan supaya
  * navigasi maju di tengah slide tidak membiarkan callback jalan.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DrawerScreen(
     viewModel: DrawerViewModel = hiltViewModel(),
@@ -247,36 +257,48 @@ fun DrawerScreen(
         animationSpec = tween(DRAWER_FADE_MS),
         label = "drawerFadeAlpha"
     )
-    // v1.4.2 Bagian 2/4 — gerbang komposisi grid (lihat KDoc file):
-    // grid berat TIDAK dikomposisi selama slide buka 300ms supaya
-    // slide kebagian frame di Helio G35. gridReady mulai false,
-    // jadi true setelah delay yang sama dengan durasi slide
-    // (DRAWER_SLIDE_MS) — delay deterministik, bukan ikatan ke nilai
-    // animasi per frame. Bila drawer ditutup sebelum delay habis,
+    // v1.4.2 Bagian 2/4 (v1.4.3: diikat ke animasi, bukan delay) —
+    // gerbang komposisi grid (lihat KDoc file): grid berat TIDAK
+    // dikomposisi selama slide buka supaya slide kebagian frame di
+    // Helio G35. gridReady mulai false, jadi true saat slideProgress
+    // mencapai 1f (selesainya animasi slide yang sebenarnya — bila
+    // frame melambat, animasi molor dan gerbang ikut molor, bukan
+    // membuka grid di tengah slide yang belum selesai). Fallback
+    // timeout 600ms (2x durasi slide) menjaga grid tetap tampil
+    // bila animasi macet; penjaga `if (!closing)`: bila tutup
+    // diminta di tengah animasi buka, slide berbalik arah dan tidak
+    // pernah mencapai 1f — gerbang tidak perlu dibuka karena layar
+    // sedang ditutup. Bila drawer ditutup sebelum slide selesai,
     // LaunchedEffect ini dibatalkan saat dispose: grid tidak pernah
     // dikomposisi, tidak ada kerja sia-sia. LaunchedEffect terpisah
     // dari LaunchedEffect(Unit) di atas (yang mengumpulkan
-    // DrawerCloseRequest) supaya delay ini tidak menunda langganan
-    // back sistem — back dalam 300ms pertama harus tetap menutup.
+    // DrawerCloseRequest) supaya penantian ini tidak menunda
+    // langganan back sistem — back dalam 300ms pertama harus tetap
+    // menutup.
     var gridReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(DRAWER_SLIDE_MS.toLong())
-        gridReady = true
+        withTimeoutOrNull(DRAWER_SLIDE_WAIT_MS) {
+            snapshotFlow { slideProgress to closing }.first { (progress, isClosing) -> progress >= 1f || isClosing }
+        }
+        if (!closing) gridReady = true
     }
-    // v1.4.2 Bagian 3/4 — hentikan pengukuran slide "buka" saat
-    // slide selesai. Effect SENDIRI (bukan digabung ke LaunchedEffect
-    // gridReady di atas): gerbang grid dan pengukuran slide adalah
-    // dua concern dengan masa hidup berbeda — gerbang menunda
-    // komposisi, pengukuran mengukur animasi; menggabungkannya
-    // membuat berhentinya pengukuran bergantung pada gerbang.
-    // Penjaga `if (!closing)`: bila tutup diminta di tengah animasi
-    // buka, requestClose() sudah menghentikan "buka" dan memulai
-    // "tutup" — effect ini tidak boleh menghentikan pengukuran
-    // "tutup" yang sedang berjalan. stop() sendiri no-op bila
-    // tracker tidak aktif, jadi ketiga jalur stop (effect ini,
-    // requestClose, onDispose) aman berdampingan.
+    // v1.4.2 Bagian 3/4 (v1.4.3: diikat ke animasi, bukan delay) —
+    // hentikan pengukuran slide "buka" saat slide selesai. Effect
+    // SENDIRI (bukan digabung ke LaunchedEffect gridReady di atas):
+    // gerbang grid dan pengukuran slide adalah dua concern dengan
+    // masa hidup berbeda — gerbang menunda komposisi, pengukuran
+    // mengukur animasi; menggabungkannya membuat berhentinya
+    // pengukuran bergantung pada gerbang. Penjaga `if (!closing)`:
+    // bila tutup diminta di tengah animasi buka, requestClose()
+    // sudah menghentikan "buka" dan memulai "tutup" — effect ini
+    // tidak boleh menghentikan pengukuran "tutup" yang sedang
+    // berjalan. stop() sendiri no-op bila tracker tidak aktif, jadi
+    // ketiga jalur stop (effect ini, requestClose, onDispose) aman
+    // berdampingan.
     LaunchedEffect(Unit) {
-        delay(DRAWER_SLIDE_MS.toLong())
+        withTimeoutOrNull(DRAWER_SLIDE_WAIT_MS) {
+            snapshotFlow { slideProgress to closing }.first { (progress, isClosing) -> progress >= 1f || isClosing }
+        }
         if (!closing) slideFrameTracker.stop()
     }
     // v1.4.2 Bagian 1/4 — navigasi maju (drawer -> settings) tidak
@@ -350,7 +372,23 @@ fun DrawerScreen(
     // dan menulis ringkasannya ke log Diagnostik saat drawer
     // ditutup (onDispose). Grid memakai LazyGridState sendiri
     // supaya tracker bisa membaca `isScrollInProgress`.
-    val gridState = rememberLazyGridState()
+    // v1.4.3 — prefetch grid (LazyLayoutCacheWindow, Foundation
+    // 1.9 — SUDAH di BOM 2025.09.00, tanpa bump BOM): jendela
+    // cache ahead 300dp (~3 baris, ~15 item) + behind 100dp (~1
+    // baris) supaya item di bawah viewport sudah terkomposisi saat
+    // scroll sampai ke sana, dan scroll balik tidak mengulang
+    // komposisi baris yang baru dilewati. Di 1.9 jendela ini
+    // dipasang lewat rememberLazyGridState (parameter langsung di
+    // LazyVerticalGrid baru ada di 1.13) dan bertanda
+    // @ExperimentalFoundationApi — lihat @OptIn di DrawerScreen.
+    // Catatan: prefetch 1.9 belum pausable (baru default di 1.10),
+    // jadi jendela sengaja tidak lebar — komposisi prefetch yang
+    // terlalu besar bisa meniup satu frame sendiri; dengan
+    // ringanan item v1.4.3 (#2a: ikon hangat tanpa korutin) biaya
+    // per item prefetch sudah kecil.
+    val gridState = rememberLazyGridState(
+        cacheWindow = LazyLayoutCacheWindow(ahead = 300.dp, behind = 100.dp)
+    )
     val frameTracker = remember {
         DrawerScrollFrameTracker(
             isScrolling = { gridState.isScrollInProgress }
@@ -569,10 +607,16 @@ fun DrawerScreen(
                     // tampilkan skeleton yang sama (bukan area
                     // kosong): skeleton 300ms selama slide terbaca
                     // sebagai loading yang disengaja dan tertutup
-                    // gerakan slide. Cabang loading (cold start)
-                    // dan empty state di atas TIDAK digerbangi.
+                    // gerakan slide. v1.4.3: skeleton di sini STATIS
+                    // (animated = false) — 30 SkeletonBox beranimasi
+                    // masing-masing menjalankan infiniteTransition
+                    // sendiri selama slide; skeleton statis
+                    // menghilangkan semua kerja itu. Cabang loading
+                    // (cold start) dan empty state di atas TIDAK
+                    // digerbangi.
                     !gridReady -> DrawerSkeletonGrid(
                         columns = DRAWER_COLUMNS,
+                        animated = false,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
@@ -588,16 +632,18 @@ fun DrawerScreen(
                             horizontal = 20.dp,
                             vertical = 12.dp
                         ),
-                        // v1.2.1 Bagian 4/4 — prefetch grid DICABUT:
-                        // LazyVerticalGrid di Compose BOM 2025.09.00
-                        // TIDAK punya parameter beyondViewportItemCount
-                        // (hanya LazyColumn/LazyRow yang punya) — CI
-                        // run 46770839549 gagal compile persis di
-                        // parameter ini. Prefetch lewat grid tidak
-                        // bisa tanpa bump BOM, di luar scope bagian
-                        // ini; yang menghilangkan blank adalah intip
-                        // sinkron AppIcon + pemanasan cache sekali
-                        // per proses yang sudah ada.
+                        // v1.4.3 — prefetch grid: LazyLayoutCacheWindow
+                        // dipasang lewat rememberLazyGridState di atas
+                        // (Foundation 1.9, sudah di BOM 2025.09.00 —
+                        // tanpa bump BOM; beyondViewportItemCount
+                        // memang tidak ada di LazyVerticalGrid BOM
+                        // ini, tapi cache window adalah jalur
+                        // prefetch resmi grid di 1.9). Dulu (v1.2.1):
+                        // prefetch DICABUT karena beyondViewportItemCount
+                        // tidak ada — CI run 46770839549 gagal compile
+                        // persis di parameter itu. Yang menghilangkan
+                        // blank saat itu adalah intip sinkron AppIcon
+                        // + pemanasan cache sekali per proses.
                         // v1.2.0 Bagian 4/6: jarak antar sel 12dp ->
                         // 8dp — sel grid melebar ~54dp -> ~58dp
                         // sehingga label 2 baris 12sp memuat lebih
@@ -752,7 +798,11 @@ fun DrawerScreen(
 
 /** Grid skeleton 5 kolom saat daftar aplikasi masih dimuat. */
 @Composable
-private fun DrawerSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
+private fun DrawerSkeletonGrid(
+    columns: Int,
+    modifier: Modifier = Modifier,
+    animated: Boolean = true
+) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
         modifier = modifier,
@@ -772,10 +822,14 @@ private fun DrawerSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
             ) {
                 SkeletonBox(
                     modifier = Modifier.size(56.dp),
-                    shape = SquircleShape()
+                    shape = SquircleShape(),
+                    animated = animated
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                SkeletonBox(modifier = Modifier.width(48.dp).height(12.dp))
+                SkeletonBox(
+                    modifier = Modifier.width(48.dp).height(12.dp),
+                    animated = animated
+                )
             }
         }
     }
@@ -844,6 +898,15 @@ private const val DRAWER_COLUMNS = 5
  */
 private const val DRAWER_SLIDE_MS = 300
 private const val DRAWER_FADE_MS = 200
+
+/**
+ * Fallback penantian selesainya slide (v1.4.3): gridReady dan stop
+ * tracker "buka" menunggu slideProgress mencapai 1f, tapi bila
+ * animasi macet (tidak pernah mencapai 1f) keduanya tetap jalan
+ * setelah 600ms (2x durasi slide) supaya grid tidak hilang
+ * selamanya dan tracker tidak mengukur tanpa henti.
+ */
+private const val DRAWER_SLIDE_WAIT_MS = 600L
 
 /**
  * Penjaga stagger sekali per proses (v1.4.1 Bagian 2/4).

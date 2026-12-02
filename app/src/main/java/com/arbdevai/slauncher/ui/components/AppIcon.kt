@@ -45,6 +45,13 @@ import android.content.ComponentName
  * lama tetap tampil selama produceState memuat yang baru — perilaku
  * lama dipertahankan, bukan placeholder.
  *
+ * v1.4.3: intip hangat tidak lagi menjadi "nilai awal produceState"
+ * melainkan jalan pintas penuh — bila intip mengembalikan bitmap,
+ * produceState/loadIcon DILEWATI sama sekali (hemat 1 korutin +
+ * 2 lompatan dispatcher per item masuk viewport). Hanya ikon dingin
+ * yang memakai produceState, dengan nilai awal null + placeholder
+ * seperti sebelumnya.
+ *
  * Selama loading atau bila pemuatan gagal, yang tampil adalah kotak
  * polos netral ([IconPlaceholder]) dengan ukuran yang sama, sehingga
  * layout tidak bergeser dan tidak ada kedipan saat ikon selesai
@@ -72,13 +79,15 @@ fun AppIcon(
     }
     val sizePx = (size.value * density).toInt().coerceAtLeast(1)
     val iconGeneration by iconEngine.iconGeneration.collectAsStateWithLifecycle()
-    // v1.2.1 Bagian 4/4: intip sinkron cache memori sebagai nilai awal
-    // — ikon hangat (pemanasan sekali per proses) langsung tampil di
-    // frame pertama komposisi item, tanpa satu frame placeholder pun.
-    // remember berkunci sama dengan produceState supaya intip hanya
-    // dihitung ulang saat kunci berubah; bila kunci berubah (mis.
-    // ganti pack), produceState mempertahankan bitmap lama sampai
-    // producer memuat yang baru, seperti sebelumnya.
+    // v1.2.1 Bagian 4/4 (v1.4.3: jalan pintas penuh, bukan nilai
+    // awal produceState): intip sinkron cache memori — ikon hangat
+    // (pemanasan sekali per proses) langsung tampil di frame pertama
+    // komposisi item, tanpa satu frame placeholder pun dan tanpa
+    // korutin produceState. remember berkunci sama dengan
+    // produceState supaya intip hanya dihitung ulang saat kunci
+    // berubah; bila kunci berubah (mis. ganti pack), intip
+    // mengembalikan null dan produceState di bawah memuat ulang
+    // seperti sebelumnya.
     val warmBitmap = remember(
         iconEngine,
         packageName,
@@ -90,26 +99,40 @@ fun AppIcon(
         iconEngine.getCachedIcon(packageName, componentName, versionCode, sizePx)
             ?.asImageBitmap()
     }
-    val bitmap by produceState<ImageBitmap?>(
-        warmBitmap,
-        packageName,
-        componentName,
-        versionCode,
-        sizePx,
-        iconGeneration
-    ) {
-        value = try {
-            iconEngine.loadIcon(packageName, componentName, versionCode, sizePx)
-                .asImageBitmap()
-        } catch (e: Throwable) {
-            // Tangkap Throwable, bukan hanya Exception: kehabisan
-            // memori (OutOfMemoryError) saat render bitmap ikon di
-            // perangkat low-RAM tidak boleh membunuh launcher —
-            // placeholder polos tampil sebagai gantinya. Render
-            // ulang dicoba lagi saat item masuk layar berikutnya
-            // (produceState berjalan ulang bila kunci berubah).
-            null
+    // v1.4.3: bila ikon hangat, tampilkan langsung TANPA produceState
+    // sama sekali — hemat 1 korutin + 2 lompatan dispatcher per item
+    // yang masuk viewport (dulu produceState tetap diluncurkan walau
+    // nilai awalnya sudah hangat, dan producer-nya tetap melompat ke
+    // Dispatchers.Default walau hit memori). Perilaku "bitmap lama
+    // tetap tampil" dipertahankan: kunci remember/produceState sama
+    // (package/component/version/size/generasi pack), jadi bila kunci
+    // berubah (mis. ganti pack) intip mengembalikan null dan jalur
+    // dingin di bawah memuat ulang seperti sebelumnya.
+    val bitmap: ImageBitmap? = if (warmBitmap != null) {
+        warmBitmap
+    } else {
+        val coldBitmap by produceState<ImageBitmap?>(
+            null,
+            packageName,
+            componentName,
+            versionCode,
+            sizePx,
+            iconGeneration
+        ) {
+            value = try {
+                iconEngine.loadIcon(packageName, componentName, versionCode, sizePx)
+                    .asImageBitmap()
+            } catch (e: Throwable) {
+                // Tangkap Throwable, bukan hanya Exception: kehabisan
+                // memori (OutOfMemoryError) saat render bitmap ikon di
+                // perangkat low-RAM tidak boleh membunuh launcher —
+                // placeholder polos tampil sebagai gantinya. Render
+                // ulang dicoba lagi saat item masuk layar berikutnya
+                // (produceState berjalan ulang bila kunci berubah).
+                null
+            }
         }
+        coldBitmap
     }
     val loadedBitmap = bitmap
     if (loadedBitmap != null) {

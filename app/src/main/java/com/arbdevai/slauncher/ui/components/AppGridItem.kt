@@ -14,10 +14,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -99,8 +97,19 @@ fun AppGridItem(
     onDragEvent: ((AppDragEvent) -> Unit)? = null,
     showLabel: Boolean = true
 ) {
-    var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var pressLocal by remember { mutableStateOf(Offset.Zero) }
+    // v1.4.3: koordinat item + posisi tekan disimpan di holder POLOS
+    // (bukan snapshot state). Dulu `itemCoordinates` adalah
+    // mutableStateOf yang ditulis onGloballyPositioned tiap frame per
+    // item -> rekomposisi item tiap frame saat scroll; `pressLocal`
+    // juga snapshot state yang ditulis tiap event Move. Keduanya
+    // HANYA dibaca di luar komposisi (handler pointer + callback
+    // long-press: localToRoot saat tekan/gerak/lepas/long-press),
+    // jadi field biasa cukup — tulisnya tidak lagi memicu
+    // rekomposisi apa pun. Holder di-remember supaya korutin
+    // pointerInput (keyed pada ambang, tidak restart tiap
+    // rekomposisi) dan onGloballyPositioned membaca/menulis objek
+    // yang sama sepanjang hidup item.
+    val layoutState = remember { ItemLayoutState() }
     // Status arm/drag dibagi antara combinedClickable.onLongClick
     // (yang tahu long-press terpicu) dan pengamat pointer (yang tahu
     // jari bergerak/terangkat): satu holder yang di-remember, di luar
@@ -130,7 +139,7 @@ fun AppGridItem(
     )
     Column(
         modifier = modifier
-            .onGloballyPositioned { itemCoordinates = it }
+            .onGloballyPositioned { layoutState.coordinates = it }
             .pointerInput(dragThresholdPx) {
                 awaitPointerEventScope {
                     var downId: PointerId? = null
@@ -155,8 +164,8 @@ fun AppGridItem(
                                 }
                                 if (down != null) {
                                     downId = down.id
-                                    pressLocal = down.position
-                                    downRoot = itemCoordinates
+                                    layoutState.pressLocal = down.position
+                                    downRoot = layoutState.coordinates
                                         ?.localToRoot(down.position)
                                         ?: Offset.Zero
                                     lastRoot = downRoot
@@ -167,8 +176,8 @@ fun AppGridItem(
                                     it.id == downId && it.pressed
                                 }
                                 if (change != null) {
-                                    pressLocal = change.position
-                                    val rootPos = itemCoordinates
+                                    layoutState.pressLocal = change.position
+                                    val rootPos = layoutState.coordinates
                                         ?.localToRoot(change.position)
                                         ?: Offset.Zero
                                     lastRoot = rootPos
@@ -226,7 +235,7 @@ fun AppGridItem(
                                     val wasCancelled =
                                         upChange?.isConsumed == true
                                     val endPos = upChange?.let {
-                                        itemCoordinates
+                                        layoutState.coordinates
                                             ?.localToRoot(it.position)
                                     } ?: lastRoot
                                     val anchor = dragArmState.anchor
@@ -271,7 +280,7 @@ fun AppGridItem(
                 },
                 onLongClick = {
                     TouchLogger.log("tap-item", "long-press")
-                    val anchor = itemCoordinates?.localToRoot(pressLocal)
+                    val anchor = layoutState.coordinates?.localToRoot(layoutState.pressLocal)
                         ?: Offset.Zero
                     if (onDragEvent != null) {
                         // Drag diaktifkan (drawer/Home): hanya
@@ -347,6 +356,19 @@ fun AppGridItem(
 }
 
 /**
+ * Koordinat layout item + posisi tekan terakhir (v1.4.3): holder
+ * biasa (bukan snapshot state) — dibaca/ditulis langsung oleh
+ * onGloballyPositioned, korutin pengamat pointer, dan callback
+ * onLongClick, semuanya di main thread; tidak ada komposisi yang
+ * mengobservasinya, jadi tulis tiap frame/event tidak memicu
+ * rekomposisi (lihat komentar di AppGridItem).
+ */
+private class ItemLayoutState {
+    var coordinates: LayoutCoordinates? = null
+    var pressLocal: Offset = Offset.Zero
+}
+
+/**
  * Status arm/drag satu item (v1.3.1 Bagian 7/8): [anchor] diisi saat
  * long-press terpicu (posisi tekan, koordinat root) dan dibersihkan
  * saat gesture berakhir; [dragging] true setelah jari melewati ambang
@@ -362,12 +384,14 @@ private class DragArmState {
 /**
  * Bayangan teks lokal untuk label ikon (12sp): label duduk langsung
  * di atas wallpaper, bayangan tipis menjamin kontras di wallpaper
- * terang.
+ * terang. v1.4.3: blur dilunakkan 6f -> 3f (offset + alpha tetap) —
+ * blur besar digambar ulang tiap frame selama scroll; 3f masih
+ * memberi halo baca yang cukup tanpa biaya blur penuh.
  */
 private val AppLabelShadow = Shadow(
     color = Color.Black.copy(alpha = 0.5f),
     offset = Offset(0f, 1f),
-    blurRadius = 6f
+    blurRadius = 3f
 )
 
 /** Umpan balik tekan (v1.3.1 Bagian 4/8): skala saat ditekan + durasi tween. */

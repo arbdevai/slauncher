@@ -55,6 +55,22 @@ class DrawerViewModel @Inject constructor(
     private val _query = MutableStateFlow("")
     private val _loading = MutableStateFlow(appRepository.apps.value.isEmpty())
 
+    // v1.4.3 — filter (tersembunyi + favorit) TIDAK LAGI menahan
+    // emisi combine pertama: dulu combine menunggu hiddenPackages
+    // (Room, baca DB) + settings (DataStore, baca disk) walau apps
+    // sudah hangat dari seed, jadi emisi pertama mendarat 258–522ms
+    // setelah drawer dibuka. Sekarang combine memakai dua StateFlow
+    // di bawah yang langsung punya nilai (di-seed dari cache
+    // proses [DrawerFilterCache]), dan Room/DataStore dikumpulkan
+    // di korutin terpisah yang memperbarui cache + StateFlow itu —
+    // koreksi filter mendarat sebagai emisi combine berikutnya.
+    // Kebenaran akhir tetap terjaga: buka pertama per proses frame
+    // pertama boleh tampil belum terfilter (perilaku v1.4.1 yang
+    // didokumentasikan), buka ulang sudah benar sejak frame pertama
+    // karena cache hangat; filter itu sendiri tidak diubah.
+    private val _hiddenPackages = MutableStateFlow(DrawerFilterCache.hidden)
+    private val _favoritePackages = MutableStateFlow(DrawerFilterCache.favorites)
+
     /** Uptime saat ViewModel dibuat (= saat drawer mulai dibuka). */
     private val drawerOpenedUptimeMs = SystemClock.uptimeMillis()
 
@@ -90,13 +106,31 @@ class DrawerViewModel @Inject constructor(
             _loading.value = false
         }
         viewModelScope.launch {
+            // v1.4.3: Room + DataStore dikumpulkan di sini (bukan di
+            // combine utama) supaya keterlambatan baca disk/DB tidak
+            // menahan tampilnya daftar aplikasi. Tiap emisi
+            // memperbarui cache proses + StateFlow filter, yang
+            // memicu emisi combine berikutnya dengan filter benar.
+            launcherDataRepository.hiddenPackages.collect { hidden ->
+                DrawerFilterCache.hidden = hidden
+                _hiddenPackages.value = hidden
+            }
+        }
+        viewModelScope.launch {
+            settingsRepository.settings.collect { settings ->
+                val favorites = settings.favoriteApps.toSet()
+                DrawerFilterCache.favorites = favorites
+                _favoritePackages.value = favorites
+            }
+        }
+        viewModelScope.launch {
             combine(
                 appRepository.apps,
                 _query,
                 _loading,
-                launcherDataRepository.hiddenPackages,
-                settingsRepository.settings
-            ) { apps, query, loading, hidden, settings ->
+                _hiddenPackages,
+                _favoritePackages
+            ) { apps, query, loading, hidden, favorites ->
                 val base = apps.filter { app ->
                     app.packageName !in hidden
                 }
@@ -116,7 +150,7 @@ class DrawerViewModel @Inject constructor(
                 DrawerUiState(
                     apps = visible,
                     query = query,
-                    favoritePackages = settings.favoriteApps.toSet(),
+                    favoritePackages = favorites,
                     loading = loading
                 )
             }.collect { state ->
@@ -212,3 +246,18 @@ class DrawerViewModel @Inject constructor(
  * bila daftar memang kosong.
  */
 private const val DRAWER_FIRST_LOAD_TIMEOUT_MS = 10_000L
+
+/**
+ * Cache filter drawer sekali per proses (v1.4.3, lihat komentar di
+ * DrawerViewModel): nilai terakhir aplikasi tersembunyi + favorit
+ * yang pernah dibaca dari Room/DataStore. Dipakai sebagai seed
+ * StateFlow filter supaya emisi combine pertama tidak menunggu baca
+ * disk/DB. Hanya ditulis dari korutin ViewModel (main thread) dan
+ * dibaca saat ViewModel dibuat — tidak ada isu konkurensi. Reset
+ * hanya saat proses mati (cold start berikutnya seed kosong seperti
+ * semula, lalu dikoreksi emisi Room/DataStore pertama).
+ */
+private object DrawerFilterCache {
+    var hidden: Set<String> = emptySet()
+    var favorites: Set<String> = emptySet()
+}
