@@ -37,8 +37,23 @@ class DrawerViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
+    // v1.4.1 Bagian 2/4 — seed sinkron dari cache repository:
+    // `appRepository.apps` adalah StateFlow milik
+    // LauncherAppsRepository @Singleton yang sudah hangat (loadApps
+    // sekali per proses, warm-up ikon sekali per proses), jadi nilai
+    // saat ini bisa dibaca langsung di sini tanpa menunggu emisi
+    // combine pertama. Bila daftar sudah ada (buka ulang drawer),
+    // `_loading` langsung false DAN `_uiState` langsung terisi —
+    // komposisi pertama sudah menampilkan grid, tanpa skeleton.
+    // Bila daftar masih kosong (cold start), keduanya tetap seperti
+    // semula: skeleton sampai korutin di bawah menyelesaikan
+    // pemuatan pertama. Seed ini BELUM menerapkan filter aplikasi
+    // tersembunyi / favorit — itu datang dari emisi combine pertama
+    // (Room + DataStore) beberapa milidetik kemudian dan mengoreksi
+    // state; jedanya terlalu singkat untuk terlihat, dan tidak ada
+    // sumber sinkron untuk kedua filter itu.
     private val _query = MutableStateFlow("")
-    private val _loading = MutableStateFlow(true)
+    private val _loading = MutableStateFlow(appRepository.apps.value.isEmpty())
 
     /** Uptime saat ViewModel dibuat (= saat drawer mulai dibuka). */
     private val drawerOpenedUptimeMs = SystemClock.uptimeMillis()
@@ -46,7 +61,12 @@ class DrawerViewModel @Inject constructor(
     /** Sekali saja: pencatatan waktu drawer pertama tampil (lihat collect di bawah). */
     private val drawerShownLogged = AtomicBoolean(false)
 
-    private val _uiState = MutableStateFlow(DrawerUiState())
+    private val _uiState = MutableStateFlow(
+        DrawerUiState(
+            apps = appRepository.apps.value,
+            loading = appRepository.apps.value.isEmpty()
+        )
+    )
     val uiState: StateFlow<DrawerUiState> = _uiState.asStateFlow()
 
     val folders: StateFlow<List<FolderWithApps>> = launcherDataRepository.folders

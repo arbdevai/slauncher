@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -32,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +68,7 @@ import com.arbdevai.slauncher.ui.components.rememberAppDragDropState
 import com.arbdevai.slauncher.ui.folder.AddToFolderDialog
 import com.arbdevai.slauncher.ui.theme.SlauncherSearchBar
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
 
 /**
@@ -162,13 +165,43 @@ fun DrawerScreen(
     // Karena itu stagger hanya aktif di jendela masuk awal
     // (delay maks 180ms + durasi 250ms + margin = 600ms); item
     // yang masuk komposisi setelahnya tampil langsung tanpa
-    // animasi. DrawerScreen dikomposisi ulang tiap drawer dibuka
-    // (navigasi baru), jadi stagger tetap terputar di tiap
-    // pembukaan drawer.
-    var entranceStagger by remember { mutableStateOf(true) }
+    // animasi.
+    //
+    // v1.4.1 Bagian 2/4 — stagger HANYA di buka pertama per proses:
+    // DrawerScreen dikomposisi ulang tiap drawer dibuka (navigasi
+    // baru) dan DrawerViewModel dibuat ulang tiap buka, jadi flag
+    // di `remember` maupun di ViewModel TIDAK bisa membedakan buka
+    // pertama dari buka ulang — keduanya lahir kembali tiap buka.
+    // Penjaganya karena itu di level file/proses
+    // ([DrawerStaggerGate], AtomicBoolean statis): buka pertama
+    // per proses mengonsumsi flag dan stagger jalan seperti
+    // sekarang; buka ulang mendapat false dan item tampil langsung
+    // tanpa animasi masuk. Stagger TIDAK dihapus — buka pertama
+    // tetap beranimasi seperti v1.3.1.
+    var entranceStagger by remember {
+        mutableStateOf(DrawerStaggerGate.consumeFirstEntrance())
+    }
     LaunchedEffect(Unit) {
-        delay(ENTRANCE_WINDOW_MS)
-        entranceStagger = false
+        if (entranceStagger) {
+            delay(ENTRANCE_WINDOW_MS)
+            entranceStagger = false
+        }
+    }
+    // v1.4.1 Bagian 2/4 — instrumentasi frame time scroll drawer
+    // (lihat DrawerScrollFrameTracker): tracker hidup selama
+    // DrawerScreen aktif, mengukur hanya saat grid sedang digulir,
+    // dan menulis ringkasannya ke log Diagnostik saat drawer
+    // ditutup (onDispose). Grid memakai LazyGridState sendiri
+    // supaya tracker bisa membaca `isScrollInProgress`.
+    val gridState = rememberLazyGridState()
+    val frameTracker = remember {
+        DrawerScrollFrameTracker(
+            isScrolling = { gridState.isScrollInProgress }
+        )
+    }
+    DisposableEffect(Unit) {
+        frameTracker.start()
+        onDispose { frameTracker.stop() }
     }
     val staggerOffsetPx = with(density) { STAGGER_SLIDE_DP.toPx().toInt() }
 
@@ -356,6 +389,7 @@ fun DrawerScreen(
                     }
                     else -> LazyVerticalGrid(
                         columns = GridCells.Fixed(DRAWER_COLUMNS),
+                        state = gridState,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
@@ -611,6 +645,28 @@ private fun DrawerStaggerItem(
 }
 
 private const val DRAWER_COLUMNS = 5
+
+/**
+ * Penjaga stagger sekali per proses (v1.4.1 Bagian 2/4).
+ *
+ * Flag hidup di level file (object statis), BUKAN di `remember`
+ * DrawerScreen dan BUKAN di DrawerViewModel: keduanya dibuat ulang
+ * tiap drawer dibuka (navigasi baru + ViewModel per
+ * NavBackStackEntry), jadi flag di sana selalu lahir kembali dan
+ * tidak bisa membedakan buka pertama dari buka ulang. AtomicBoolean
+ * di sini bertahan selama proses hidup: [consumeFirstEntrance]
+ * mengembalikan true hanya untuk pemanggil pertama (buka drawer
+ * pertama per proses) dan false selamanya sesudah itu — buka ulang
+ * tampil langsung tanpa animasi masuk. Reset hanya terjadi saat
+ * proses mati (cold start berikutnya stagger jalan lagi, seperti
+ * yang diinginkan).
+ */
+private object DrawerStaggerGate {
+    private val played = AtomicBoolean(false)
+
+    /** True hanya sekali per proses (buka drawer pertama). */
+    fun consumeFirstEntrance(): Boolean = played.compareAndSet(false, true)
+}
 
 /**
  * Stagger masuk item grid drawer (v1.3.1 Bagian 4/8): tiap item
