@@ -166,6 +166,17 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Menampilkan/menyembunyikan kartu Device Status di Home. */
+    fun setDeviceStatusCardEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setDeviceStatusCardEnabled(enabled)
+            AppLogger.log(
+                "pengaturan",
+                "Kartu Device Status " + if (enabled) "dinyalakan." else "dimatikan."
+            )
+        }
+    }
+
     /** Membaca ulang status service aksesibilitas Recent dari sistem. */
     fun refreshRecentsServiceState() {
         _recentsServiceActive.value = recentsManager.isServiceEnabled()

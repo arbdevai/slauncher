@@ -64,7 +64,12 @@ import com.arbdevai.slauncher.data.devicestatus.DeviceStatusLevel
  * layar (mekanisme yang sama dengan `combinedClickable` di item
  * grid/dock dan `AppWidgetHostView` di widget: sentuhan yang
  * dikonsumsi anak tidak sampai ke detector area kosong di root
- * HomeScreen).
+ * HomeScreen). Sapuan vertikal TIDAK ditelan: drag yang dimulai di
+ * atas kartu diteruskan ke koneksi nested-scroll Home oleh
+ * `forwardVerticalDragToNestedScroll` di HomeScreen (v1.3.0 Bagian
+ * 3/4), jadi geser ke atas/bawah dari area kartu tetap membuka
+ * drawer/search seperti dari grid — berbeda dengan widget, yang
+ * sapuannya memang tidak diteruskan.
  */
 @Composable
 fun DeviceStatusCard(

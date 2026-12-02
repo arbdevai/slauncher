@@ -181,6 +181,16 @@ fun SettingsScreen(
                         selected = settings.themeMode == "dark",
                         onClick = { viewModel.setThemeMode("dark") }
                     )
+                    SettingsDivider()
+                    SettingsCardSubtitle("Device Status")
+                    SwitchRow(
+                        label = "Kartu Device Status",
+                        checked = settings.deviceStatusCardEnabled,
+                        onCheckedChange = { viewModel.setDeviceStatusCardEnabled(it) }
+                    )
+                    SettingsDescription(
+                        "Tampilkan status baterai, penyimpanan, dan memori di Home."
+                    )
                 }
                 SettingsCard {
                     SettingsCardSubtitle("Wallpaper")

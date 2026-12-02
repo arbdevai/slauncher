@@ -48,6 +48,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -88,7 +89,10 @@ import kotlinx.coroutines.launch
  * fling diabaikan, sisa scroll di-reset saat jari terangkat, dan satu
  * gesture hanya boleh membuka satu navigasi — lihat
  * HomeGestureScrollConnection), jadi scroll dan long-press yang sudah
- * ada tidak terganggu dan drawer/search tidak terbuka sendiri. Geser ke
+ * ada tidak terganggu dan drawer/search tidak terbuka sendiri. Sapuan
+ * yang dimulai di atas kartu Device Status diteruskan ke koneksi yang
+ * sama (v1.3.0 Bagian 3/4, forwardVerticalDragToNestedScroll), jadi
+ * drawer/search juga bisa dibuka dari area kartu. Geser ke
  * atas lalu TAHAN jari (jarak overscroll minimal 48dp, lalu diam 375ms) membuka layar aplikasi
  * terkini bila gesture Recent diaktifkan di Settings dan service
  * aksesibilitasnya aktif — lihat RecentsGestureTracker. Ketuk dua kali
@@ -107,6 +111,13 @@ fun HomeScreen(
     onOpenSettings: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // v1.3.0 Bagian 3/4: sakelar kartu Device Status — dikumpulkan di
+    // HomeScreen (bukan di dalam kartu) supaya kartu yang mati tidak
+    // dikomposisi sama sekali; upstream repository lalu mati sendiri
+    // (WhileSubscribed) karena tidak ada lagi yang mengumpulkan
+    // deviceStatus. SettingsViewModel.settings adalah StateFlow yang
+    // sama dengan yang dipakai layar Settings (satu DataStore).
+    val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context as? Activity
     val density = LocalDensity.current
@@ -344,12 +355,23 @@ fun HomeScreen(
             // ATAS Home, di atas WidgetArea dan seksi Favorit (bukan
             // AppWidget). Kartu mengumpulkan deviceStatus sendiri
             // (lihat DeviceStatusCard) — bukan di root HomeScreen.
-            DeviceStatusCard(
-                viewModel = viewModel,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 12.dp)
-            )
+            // v1.3.0 Bagian 3/4: kartu hanya dikomposisi bila sakelar
+            // "Kartu Device Status" di Settings > Tampilan menyala
+            // (default nyala); mati = kartu tidak ada di komposisi
+            // dan receiver baterai + ticker 30 detik berhenti
+            // sendiri. Sapuan vertikal yang dimulai di atas kartu
+            // diteruskan ke koneksi nested-scroll Home (lihat
+            // forwardVerticalDragToNestedScroll) supaya drawer/search
+            // tetap bisa dibuka dari area kartu.
+            if (settings.deviceStatusCardEnabled) {
+                DeviceStatusCard(
+                    viewModel = viewModel,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 16.dp)
+                        .forwardVerticalDragToNestedScroll(nestedScrollConnection)
+                )
+            }
             WidgetArea(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -414,7 +436,7 @@ fun HomeScreen(
                         modifier = Modifier.padding(
                             start = 20.dp,
                             end = 20.dp,
-                            top = 12.dp,
+                            top = 16.dp,
                             bottom = 4.dp
                         )
                     ) {
@@ -489,18 +511,32 @@ fun HomeScreen(
                 }
             }
 
-            DockBar(
-                dockApps = uiState.dockApps,
-                onAppClick = { app -> viewModel.launch(context, app) },
-                onAppLongClick = { app, anchor ->
-                    menuApp = app
-                    menuAnchor = anchor
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .onGloballyPositioned { dockCoordinates = it }
-            )
+            // v1.3.0 Bagian 3/4: dock kosong (semua aplikasi dock
+            // dihapus) TIDAK menampilkan bar dock sama sekali — sejak
+            // tombol drawer dihapus (Bagian 2/4), bar kosong hanya
+            // menyisakan strip #1E1E1E tanpa isi. Favorit yang
+            // dihapus sampai nol TIDAK terpengaruh: grid kosongnya
+            // tetap tampil sebagai empty state di cabang atas
+            // (hanya bar dock yang disembunyikan).
+            if (uiState.dockApps.isNotEmpty()) {
+                DockBar(
+                    dockApps = uiState.dockApps,
+                    onAppClick = { app -> viewModel.launch(context, app) },
+                    onAppLongClick = { app, anchor ->
+                        menuApp = app
+                        menuAnchor = anchor
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = 4.dp,
+                            bottom = 16.dp
+                        )
+                        .onGloballyPositioned { dockCoordinates = it }
+                )
+            }
             }
         }
 
@@ -702,6 +738,85 @@ private fun HomeSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 SkeletonBox(modifier = Modifier.width(48.dp).height(12.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Meneruskan sapuan vertikal yang dimulai di atas kartu Device Status
+ * ke [HomeGestureScrollConnection] (v1.3.0 Bagian 3/4).
+ *
+ * Kartu BUKAN bagian dari grid, jadi drag yang dimulai di atasnya
+ * tidak pernah sampai ke `.nestedScroll(...)` grid — sebelum bagian
+ * ini sapuan buka drawer/search tidak bisa dimulai dari area kartu
+ * (kartu hanya menelan tap/long-press/double-tap lewat
+ * detectTapGestures-nya sendiri, drag vertikalnya tidak dipakai
+ * siapa-siapa). Pengamat ini hanya MENGAMATI dan meneruskan tiap
+ * delta vertikal sebagai sisa scroll Drag ke koneksi yang SAMA dengan
+ * grid: ambang 72dp, penjaga satu-navigasi-per-gesture, dan arming
+ * RecentsGestureTracker semuanya berlaku sama seperti sapuan dari
+ * grid. Tap / long-press / double-tap di atas kartu tidak tersentuh:
+ * detector itu hidup di pointerInput kartu sendiri dan batal begitu
+ * jari bergerak; pengamat ini tidak mengonsumsi event apa pun (persis
+ * pengamat pointer root), jadi tidak ada perebutan konsumsi.
+ *
+ * Fling saat jari terangkat diteruskan lewat [VelocityTracker] ke
+ * `onPostFling` koneksi, supaya sapuan cepat dari atas kartu juga
+ * membuka drawer/search seperti dari grid. `onGestureStart` /
+ * `onGestureEnd` TIDAK dipanggil di sini — keduanya sudah dipanggil
+ * pengamat pointer root untuk sentuhan yang sama (Press/Release
+ * terlihat di seluruh Home), jadi pending + penjaga navigasi
+ * di-reset di sana seperti biasa.
+ */
+private fun Modifier.forwardVerticalDragToNestedScroll(
+    connection: HomeGestureScrollConnection
+): Modifier = pointerInput(connection) {
+    val scope = this
+    val velocityTracker = VelocityTracker()
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull() ?: continue
+            when (event.type) {
+                PointerEventType.Press -> {
+                    velocityTracker.resetTracking()
+                    velocityTracker.addPosition(
+                        change.uptimeMillis,
+                        change.position
+                    )
+                }
+                PointerEventType.Move -> {
+                    if (change.pressed) {
+                        velocityTracker.addPosition(
+                            change.uptimeMillis,
+                            change.position
+                        )
+                        val deltaY = change.position.y - change.previousPosition.y
+                        if (deltaY != 0f) {
+                            connection.onPostScroll(
+                                Offset.Zero,
+                                Offset(0f, deltaY),
+                                NestedScrollSource.Drag
+                            )
+                        }
+                    }
+                }
+                PointerEventType.Release -> {
+                    if (event.changes.none { it.pressed }) {
+                        val velocityY = velocityTracker.calculateVelocity().y
+                        if (velocityY != 0f) {
+                            scope.launch {
+                                connection.onPostFling(
+                                    Velocity.Zero,
+                                    Velocity(0f, velocityY)
+                                )
+                            }
+                        }
+                        velocityTracker.resetTracking()
+                    }
+                }
+                else -> {}
             }
         }
     }

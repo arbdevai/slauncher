@@ -41,7 +41,8 @@ data class BackupSettingsData(
     val dockApps: List<String>? = null,
     val favoriteApps: List<String>? = null,
     val wallpaperSource: String? = null,
-    val wallpaperBuiltinId: String? = null
+    val wallpaperBuiltinId: String? = null,
+    val deviceStatusCardEnabled: Boolean? = null
 )
 
 @Serializable
@@ -93,7 +94,8 @@ class BackupManager @Inject constructor(
                 dockApps = settings.dockApps,
                 favoriteApps = settings.favoriteApps,
                 wallpaperSource = settings.wallpaperSource,
-                wallpaperBuiltinId = settings.wallpaperBuiltinId
+                wallpaperBuiltinId = settings.wallpaperBuiltinId,
+                deviceStatusCardEnabled = settings.deviceStatusCardEnabled
             ),
             folders = folders.map { folder ->
                 BackupFolderData(name = folder.name, apps = folder.packages)
@@ -165,6 +167,13 @@ class BackupManager @Inject constructor(
             }
             backupSettings.wallpaperBuiltinId?.let { builtinId ->
                 settingsRepository.setWallpaperBuiltinId(builtinId)
+                settingsApplied = true
+            }
+            // Kartu Device Status ikut dicadangkan (pola nullable yang
+            // sama; backup lama tanpa field ini tetap bisa diimpor
+            // karena ignoreUnknownKeys + field nullable).
+            backupSettings.deviceStatusCardEnabled?.let { enabled ->
+                settingsRepository.setDeviceStatusCardEnabled(enabled)
                 settingsApplied = true
             }
         }

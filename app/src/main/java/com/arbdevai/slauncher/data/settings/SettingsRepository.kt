@@ -50,7 +50,16 @@ data class LauncherSettings(
      * TIDAK ikut backup/restore JSON: ini sakelar diagnosis per
      * perangkat, bukan pengaturan produk.
      */
-    val touchLoggingEnabled: Boolean = false
+    val touchLoggingEnabled: Boolean = false,
+    /**
+     * Kartu Device Status di Home (v1.3.0 Bagian 3/4). Default
+     * NYALA: kartu tampil di paling atas Home. Bila dimatikan,
+     * kartu tidak dikomposisi sama sekali dan upstream repository
+     * mati sendiri (WhileSubscribed) — receiver baterai + ticker
+     * 30 detik berhenti. Ikut backup/restore JSON seperti
+     * pengaturan produk lainnya.
+     */
+    val deviceStatusCardEnabled: Boolean = true
 )
 
 /** Sumber wallpaper aktif di Home/Search. Nilai disimpan di DataStore. */
@@ -100,7 +109,9 @@ class SettingsRepository @Inject constructor(
                 wallpaperBuiltinId = preferences[Keys.WALLPAPER_BUILTIN_ID]
                     ?: WALLPAPER_BUILTIN_GRAPHITE,
                 touchLoggingEnabled = preferences[Keys.TOUCH_LOGGING_ENABLED]
-                    ?: false
+                    ?: false,
+                deviceStatusCardEnabled = preferences[Keys.DEVICE_STATUS_CARD_ENABLED]
+                    ?: true
             )
         }
 
@@ -207,6 +218,17 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Kartu Device Status di Home (v1.3.0 Bagian 3/4). Default
+     * nyala; mematikan sakelar menyembunyikan kartu dari Home
+     * (HomeScreen mengondisikan pemanggilan DeviceStatusCard).
+     */
+    suspend fun setDeviceStatusCardEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[Keys.DEVICE_STATUS_CARD_ENABLED] = enabled
+        }
+    }
+
     private object Keys {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val ICON_PACK_PACKAGE = stringPreferencesKey("icon_pack_package")
@@ -218,5 +240,7 @@ class SettingsRepository @Inject constructor(
         val WALLPAPER_SOURCE = stringPreferencesKey("wallpaper_source")
         val WALLPAPER_BUILTIN_ID = stringPreferencesKey("wallpaper_builtin_id")
         val TOUCH_LOGGING_ENABLED = booleanPreferencesKey("touch_logging_enabled")
+        val DEVICE_STATUS_CARD_ENABLED =
+            booleanPreferencesKey("device_status_card_enabled")
     }
 }
