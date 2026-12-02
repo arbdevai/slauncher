@@ -414,8 +414,16 @@ private fun WidgetHostItem(
     val gestureState = remember { WidgetItemGestureState() }
     val resizeState = remember { ResizeDragState() }
     val dragThresholdPx = with(density) { WIDGET_DRAG_START_THRESHOLD_DP.toPx() }
-    val longPressTimeoutMs = remember { android.view.ViewConfiguration.getLongPressTimeout() }
-    val touchSlopPx = remember { android.view.ViewConfiguration.getTouchSlop() }
+    // Ambang waktu long-press (ms, Long — dibandingkan dengan
+    // PointerInputChange.uptimeMillis yang Long; Long >= Int TIDAK
+    // bisa dikompilasi, jadi dikonversi di sini) dan touch slop
+    // (px, Float — dibandingkan dengan jarak gerak yang Float).
+    // PointerEvent TIDAK punya uptimeMillis (CI run 46873880504) —
+    // yang ada hanya PointerInputChange.uptimeMillis.
+    val longPressTimeoutMs =
+        remember { android.view.ViewConfiguration.getLongPressTimeout().toLong() }
+    val touchSlopPx =
+        remember { android.view.ViewConfiguration.getTouchSlop().toFloat() }
 
     // Span minimum dari provider (dp -> sel, rumus standar Android
     // yang sama dengan WidgetPickerSheet.cellsLabel): widget tidak
@@ -506,7 +514,7 @@ private fun WidgetHostItem(
                                     downRoot = itemCoordinates
                                         ?.localToRoot(down.position)
                                         ?: Offset.Zero
-                                    downTimeMs = event.uptimeMillis
+                                    downTimeMs = down.uptimeMillis
                                 }
                             }
                             PointerEventType.Move -> {
@@ -529,7 +537,7 @@ private fun WidgetHostItem(
                                         // sana): jari diam dalam
                                         // touch slop selama ambang
                                         // long-press = long-press.
-                                        val heldMs = event.uptimeMillis - downTimeMs
+                                        val heldMs = change.uptimeMillis - downTimeMs
                                         val moved =
                                             (rootPos - downRoot).getDistance()
                                         if (heldMs >= longPressTimeoutMs &&
