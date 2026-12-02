@@ -24,10 +24,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -234,8 +232,13 @@ fun HomeScreen(
                     //   double-tap yang tidak memicu kunci layar di
                     //   atas item).
                     // - Widget menelan sentuhannya sendiri
-                    //   (AppWidgetHostView), tombol drawer adalah
-                    //   clickable.
+                    //   (AppWidgetHostView); ikon dock memakai
+                    //   combinedClickable dan kartu Device Status
+                    //   menelan sentuhannya sendiri
+                    //   (detectTapGestures di DeviceStatusCard) —
+                    //   tombol drawer di dock sudah dihapus di
+                    //   v1.3.0 Bagian 2/4 (drawer dibuka lewat
+                    //   gesture geser ke atas).
                     // - Dock dikecualikan eksplisit lewat batas
                     //   koordinatnya di bawah: celah di antara ikon
                     //   dock bukan area kosong Home.
@@ -337,6 +340,16 @@ fun HomeScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
+            // v1.3.0 Bagian 2/4: kartu Device Status bawaan di PALING
+            // ATAS Home, di atas WidgetArea dan seksi Favorit (bukan
+            // AppWidget). Kartu mengumpulkan deviceStatus sendiri
+            // (lihat DeviceStatusCard) — bukan di root HomeScreen.
+            DeviceStatusCard(
+                viewModel = viewModel,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, top = 12.dp)
+            )
             WidgetArea(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -483,7 +496,6 @@ fun HomeScreen(
                     menuApp = app
                     menuAnchor = anchor
                 },
-                onOpenDrawer = onOpenDrawer,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
@@ -634,7 +646,6 @@ private fun DockBar(
     dockApps: List<AppInfo>,
     onAppClick: (AppInfo) -> Unit,
     onAppLongClick: (AppInfo, Offset) -> Unit,
-    onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     SlauncherDock(modifier = modifier) {
@@ -654,21 +665,14 @@ private fun DockBar(
                     )
                 }
             }
-            IconButton(
-                onClick = onOpenDrawer,
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.GridView,
-                    contentDescription = "Semua aplikasi",
-                    modifier = Modifier.size(28.dp),
-                    // v1.1.3 Bagian 1/5: tombol buka drawer di dock
-                    // memakai aksen lime (primary), bukan onSurface —
-                    // satu-satunya ikon aksen di dock, senada dengan
-                    // nav aktif lime di DrxTool.
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+            // v1.3.0 Bagian 2/4: tombol buka drawer (Icons.Filled
+            // .GridView, "Semua aplikasi") DIHAPUS dari dock atas
+            // perintah user 2026-12-02 11:11 WIB — mengalahkan
+            // mockup Volt yang menampilkan glyph grid di dock.
+            // Dock kini hanya berisi aplikasi (masing-masing
+            // weight 1f, tetap tersebar penuh); drawer dibuka
+            // lewat gesture geser ke atas (HomeGestureScrollConnection
+            // di atas, yang tetap memakai onOpenDrawer HomeScreen).
         }
     }
 }
