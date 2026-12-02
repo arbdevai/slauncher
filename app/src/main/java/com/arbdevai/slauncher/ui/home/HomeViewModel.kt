@@ -9,6 +9,8 @@ import com.arbdevai.slauncher.core.device.ScreenLockManager
 import com.arbdevai.slauncher.core.icons.IconEngine
 import com.arbdevai.slauncher.core.recents.RecentsManager
 import com.arbdevai.slauncher.core.touch.TouchLogger
+import com.arbdevai.slauncher.data.devicestatus.DeviceStatus
+import com.arbdevai.slauncher.data.devicestatus.DeviceStatusRepository
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.data.repository.AppRepository
 import com.arbdevai.slauncher.data.repository.FolderWithApps
@@ -51,11 +53,30 @@ class HomeViewModel @Inject constructor(
     private val launcherDataRepository: LauncherDataRepository,
     private val iconEngine: IconEngine,
     private val screenLockManager: ScreenLockManager,
-    private val recentsManager: RecentsManager
+    private val recentsManager: RecentsManager,
+    private val deviceStatusRepository: DeviceStatusRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    /**
+     * Status perangkat (baterai/penyimpanan/memori) untuk kartu Device
+     * Status di Home (v1.3.0 Bagian 1/4) — flow repository yang
+     * diteruskan apa adanya, supaya Bagian 2 tinggal mengumpulkannya
+     * (collectAsStateWithLifecycle) di kartu Device Status.
+     *
+     * Sengaja TIDAK digabung ke [HomeUiState]: flow ini berdenyut
+     * (baterai berubah + refresh penyimpanan/memori tiap 30 detik
+     * selagi Home aktif), dan menggabungkannya ke combine uiState
+     * akan memicu rekomposisi seluruh grid Home di tiap denyut.
+     * Flow terpisah berarti hanya kartu Device Status yang
+     * rekomposisi. Upstream repository (receiver baterai + ticker)
+     * hanya berjalan selagi kartu mengumpulkannya — saat Home
+     * masuk background / layar mati, receiver dilepas dan ticker
+     * berhenti sendiri (WhileSubscribed 5 detik).
+     */
+    val deviceStatus: StateFlow<DeviceStatus> = deviceStatusRepository.deviceStatus
 
     private val _refreshDone = MutableStateFlow(false)
 
