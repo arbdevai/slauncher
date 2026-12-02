@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.arbdevai.slauncher.core.device.ScreenLockManager
 import com.arbdevai.slauncher.core.icons.IconEngine
+import com.arbdevai.slauncher.core.icons.VoltIconPack
 import com.arbdevai.slauncher.core.recents.RecentsManager
 import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.devicestatus.DeviceStatus
@@ -173,12 +174,49 @@ class HomeViewModel @Inject constructor(
         // Terapkan icon pack tersimpan ke IconEngine saat aplikasi mulai:
         // tanpa ini, pack kembali ke bawaan sistem setiap proses restart
         // karena IconEngine menyimpan pack aktif hanya di memori.
+        //
+        // Migrasi default Volt sekali saja (v1.4.0 Bagian 3/4): pada
+        // cold start pertama setelah upgrade, bila flag
+        // voltDefaultApplied belum pernah diset DAN pack tersimpan
+        // adalah null (Sistem / belum pernah memilih), pack diset ke
+        // "volt" dan flag disimpan — pengguna lama yang belum pernah
+        // memilih pack langsung mendapat tampilan Volt. Bila pack
+        // tersimpan adalah pack eksternal (non-null), pack dibiarkan
+        // apa adanya dan flag hanya ditandai: pilihan eksplisit
+        // pengguna dipertahankan. Pilihan "Sistem" yang dibuat
+        // pengguna SETELAH v1.4.0 juga tetap bertahan, karena flag
+        // sudah true dan migrasi tidak pernah berjalan lagi.
+        // Flag terpisah wajib dipakai: menulis null ke DataStore
+        // Preferences MENGHAPUS key-nya, jadi keberadaan key
+        // icon_pack_package tidak bisa membedakan "belum pernah
+        // memilih" dari "memilih Sistem". Pack efektif langsung
+        // diterapkan ke engine di emisi yang sama (bukan menunggu
+        // emisi berikutnya) supaya cold start pertama sudah Volt;
+        // setIconPack engine idempotent (return bila pack sama),
+        // jadi emisi susulan dengan pack "volt" tidak membatalkan
+        // cache dua kali.
         viewModelScope.launch {
             settingsRepository.settings
-                .map { settings -> settings.iconPackPackage }
+                .map { settings ->
+                    settings.iconPackPackage to settings.voltDefaultApplied
+                }
                 .distinctUntilChanged()
-                .collect { pack ->
-                    iconEngine.setIconPack(pack)
+                .collect { (pack, voltDefaultApplied) ->
+                    val effectivePack =
+                        if (!voltDefaultApplied && pack == null) {
+                            VoltIconPack.VOLT_ICON_PACK_ID
+                        } else {
+                            pack
+                        }
+                    if (!voltDefaultApplied) {
+                        if (pack == null) {
+                            settingsRepository.setIconPack(
+                                VoltIconPack.VOLT_ICON_PACK_ID
+                            )
+                        }
+                        settingsRepository.setVoltDefaultApplied(true)
+                    }
+                    iconEngine.setIconPack(effectivePack)
                 }
         }
         // Sinkronkan sakelar logger sentuhan sementara ke TouchLogger

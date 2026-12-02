@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arbdevai.slauncher.core.icons.VoltIconPack
 import com.arbdevai.slauncher.feature.updater.UpdateState
 import com.arbdevai.slauncher.feature.updater.UpdateViewModel
 import java.time.LocalDate
@@ -109,9 +110,16 @@ fun SettingsScreen(
         viewModel.refreshRecentsServiceState()
     }
 
-    val activePackLabel = iconPacks.firstOrNull {
-        it.packageName == settings.iconPackPackage
-    }?.label ?: "Sistem (bawaan)"
+    // Pack Volt ("volt") BUKAN paket terinstal, jadi tidak ada di
+    // daftar iconPacks — labelnya ditangani eksplisit di sini,
+    // kalau tidak pack Volt aktif akan salah tampil "Sistem".
+    val activePackLabel = when (settings.iconPackPackage) {
+        VoltIconPack.VOLT_ICON_PACK_ID -> "Volt (bawaan)"
+        null -> "Sistem (bawaan)"
+        else -> iconPacks.firstOrNull {
+            it.packageName == settings.iconPackPackage
+        }?.label ?: "Sistem (bawaan)"
+    }
 
     Scaffold(
         topBar = {
@@ -530,6 +538,22 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState())
                 ) {
+                    // Pack Volt bawaan (v1.4.0): urutan PERTAMA, di atas
+                    // "Sistem" + pack eksternal. Memilihnya memakai
+                    // jalur selectIconPack yang sama dengan sentinel
+                    // "volt" — engine + invalidasi cache sudah
+                    // menanganinya sejak Bagian 2/4.
+                    IconPackOptionRow(
+                        label = "Volt (bawaan)",
+                        selected = settings.iconPackPackage ==
+                            VoltIconPack.VOLT_ICON_PACK_ID,
+                        onClick = {
+                            viewModel.selectIconPack(
+                                VoltIconPack.VOLT_ICON_PACK_ID
+                            )
+                            showIconPackDialog = false
+                        }
+                    )
                     IconPackOptionRow(
                         label = "Sistem (bawaan)",
                         selected = settings.iconPackPackage == null,

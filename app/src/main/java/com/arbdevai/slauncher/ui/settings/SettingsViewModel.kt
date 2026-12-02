@@ -8,6 +8,7 @@ import com.arbdevai.slauncher.core.device.ScreenLockManager
 import com.arbdevai.slauncher.core.icons.IconEngine
 import com.arbdevai.slauncher.core.icons.IconPackInfo
 import com.arbdevai.slauncher.core.icons.IconPackRepository
+import com.arbdevai.slauncher.core.icons.VoltIconPack
 import com.arbdevai.slauncher.core.recents.RecentsManager
 import com.arbdevai.slauncher.data.backup.BackupManager
 import com.arbdevai.slauncher.data.repository.AppRepository
@@ -195,9 +196,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setIconPack(pkg)
             iconEngine.setIconPack(pkg)
+            val label = when (pkg) {
+                null -> "sistem (bawaan)"
+                VoltIconPack.VOLT_ICON_PACK_ID -> "Volt (bawaan)"
+                else -> pkg
+            }
             AppLogger.log(
                 "pengaturan",
-                "Icon pack diganti: ${pkg ?: "sistem (bawaan)"}."
+                "Icon pack diganti: $label."
             )
         }
     }

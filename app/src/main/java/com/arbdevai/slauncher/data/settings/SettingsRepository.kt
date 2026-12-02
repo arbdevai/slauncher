@@ -59,7 +59,27 @@ data class LauncherSettings(
      * 30 detik berhenti. Ikut backup/restore JSON seperti
      * pengaturan produk lainnya.
      */
-    val deviceStatusCardEnabled: Boolean = true
+    val deviceStatusCardEnabled: Boolean = true,
+    /**
+     * Migrasi default pack Volt sekali saja (v1.4.0 Bagian 3/4).
+     * True bila migrasi sudah pernah berjalan. DataStore
+     * Preferences menghapus key saat ditulis null, jadi
+     * `preferences.contains(ICON_PACK_PACKAGE)` TIDAK bisa
+     * membedakan "belum pernah memilih" dari "memilih Sistem"
+     * (keduanya sama-sama tidak ada key) — karena itu flag
+     * terpisah ini yang menandai migrasi sudah jalan, bukan
+     * keberadaan key pack. Lihat HomeViewModel: bila flag false
+     * dan pack tersimpan null (Sistem / belum pernah memilih),
+     * pack diset ke "volt"; bila pack tersimpan adalah pack
+     * eksternal, pack dibiarkan apa adanya dan flag hanya
+     * ditandai. Pilihan "Sistem" yang dibuat pengguna SETELAH
+     * v1.4.0 tetap bertahan karena flag sudah true.
+     * Sengaja TIDAK ikut backup/restore JSON: migrasi adalah
+     * status sekali-per-perangkat, bukan pilihan pengguna —
+     * pack-nya sendiri ("volt") yang ikut backup lewat
+     * iconPackPackage.
+     */
+    val voltDefaultApplied: Boolean = false
 )
 
 /** Sumber wallpaper aktif di Home/Search. Nilai disimpan di DataStore. */
@@ -111,7 +131,9 @@ class SettingsRepository @Inject constructor(
                 touchLoggingEnabled = preferences[Keys.TOUCH_LOGGING_ENABLED]
                     ?: false,
                 deviceStatusCardEnabled = preferences[Keys.DEVICE_STATUS_CARD_ENABLED]
-                    ?: true
+                    ?: true,
+                voltDefaultApplied = preferences[Keys.VOLT_DEFAULT_APPLIED]
+                    ?: false
             )
         }
 
@@ -229,6 +251,18 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Menandai migrasi default pack Volt sudah berjalan (v1.4.0
+     * Bagian 3/4). Dipanggil sekali oleh HomeViewModel saat cold
+     * start; setelah true, migrasi tidak pernah berjalan lagi —
+     * termasuk bila pengguna kemudian memilih "Sistem" sendiri.
+     */
+    suspend fun setVoltDefaultApplied(applied: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[Keys.VOLT_DEFAULT_APPLIED] = applied
+        }
+    }
+
     private object Keys {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val ICON_PACK_PACKAGE = stringPreferencesKey("icon_pack_package")
@@ -242,5 +276,7 @@ class SettingsRepository @Inject constructor(
         val TOUCH_LOGGING_ENABLED = booleanPreferencesKey("touch_logging_enabled")
         val DEVICE_STATUS_CARD_ENABLED =
             booleanPreferencesKey("device_status_card_enabled")
+        val VOLT_DEFAULT_APPLIED =
+            booleanPreferencesKey("volt_default_applied")
     }
 }
