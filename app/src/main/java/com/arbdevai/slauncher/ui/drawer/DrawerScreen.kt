@@ -127,6 +127,27 @@ import kotlinx.coroutines.flow.drop
  * Navigasi maju ke search/settings tidak memainkan slide-turun dan
  * diabaikan selama closing berjalan, supaya pop yang tertunda tidak
  * mem-pop route yang salah.
+ *
+ * Gerbang grid (v1.4.2 Bagian 2/4): slide manual di atas tetap
+ * berbagi jendela 300ms dengan komposisi grid 64 aplikasi di main
+ * thread — dugaan terkuat hilangnya animasi adalah transisi yang
+ * kelaparan frame karena komposisi itu. Karena itu grid berat TIDAK
+ * dikomposisi selama slide buka: state `gridReady` mulai false dan
+ * jadi true setelah delay yang sama dengan durasi slide
+ * (DRAWER_SLIDE_MS); selama gerbang tertutup DAN data sudah
+ * tersedia, tampil skeleton yang sama (bukan area kosong). Yang
+ * ditunda hanya KOMPOSISI — data tidak ditunda (seed sinkron
+ * v1.4.1 tetap jalan, filter query tetap jalan di ViewModel).
+ * Kasus: cold start — data datang ~900ms, sesudah slide 300ms,
+ * jadi gerbang tidak menambah keterlambatan apa pun (gridReady
+ * sudah true saat data tiba); buka ulang — data sudah hangat, grid
+ * muncul tepat saat slide selesai; query diketik selama slide —
+ * filter jalan di ViewModel, grid tampil terfilter saat gerbang
+ * terbuka; tutup drawer dalam 300ms pertama — LaunchedEffect
+ * gerbang dibatalkan saat dispose, grid tidak pernah dikomposisi,
+ * tidak ada kerja sia-sia. Cabang loading (cold start) dan empty
+ * state TIDAK digerbangi — loading sudah skeleton seperti semula,
+ * empty state murah (ikon + teks) dan tampil langsung.
  */
 @Composable
 fun DrawerScreen(
@@ -190,6 +211,22 @@ fun DrawerScreen(
         animationSpec = tween(DRAWER_FADE_MS),
         label = "drawerFadeAlpha"
     )
+    // v1.4.2 Bagian 2/4 — gerbang komposisi grid (lihat KDoc file):
+    // grid berat TIDAK dikomposisi selama slide buka 300ms supaya
+    // slide kebagian frame di Helio G35. gridReady mulai false,
+    // jadi true setelah delay yang sama dengan durasi slide
+    // (DRAWER_SLIDE_MS) — delay deterministik, bukan ikatan ke nilai
+    // animasi per frame. Bila drawer ditutup sebelum delay habis,
+    // LaunchedEffect ini dibatalkan saat dispose: grid tidak pernah
+    // dikomposisi, tidak ada kerja sia-sia. LaunchedEffect terpisah
+    // dari LaunchedEffect(Unit) di atas (yang mengumpulkan
+    // DrawerCloseRequest) supaya delay ini tidak menunda langganan
+    // back sistem — back dalam 300ms pertama harus tetap menutup.
+    var gridReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(DRAWER_SLIDE_MS.toLong())
+        gridReady = true
+    }
     // v1.4.2 Bagian 1/4 — navigasi maju (drawer -> settings) tidak
     // boleh memainkan slide-turun dan diabaikan selama closing
     // berjalan: pop yang tertunda (300ms setelah requestClose)
@@ -467,6 +504,19 @@ fun DrawerScreen(
                             }
                         }
                     }
+                    // v1.4.2 Bagian 2/4 — gerbang grid: selama
+                    // gridReady==false DAN data sudah tersedia,
+                    // tampilkan skeleton yang sama (bukan area
+                    // kosong): skeleton 300ms selama slide terbaca
+                    // sebagai loading yang disengaja dan tertutup
+                    // gerakan slide. Cabang loading (cold start)
+                    // dan empty state di atas TIDAK digerbangi.
+                    !gridReady -> DrawerSkeletonGrid(
+                        columns = DRAWER_COLUMNS,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    )
                     else -> LazyVerticalGrid(
                         columns = GridCells.Fixed(DRAWER_COLUMNS),
                         state = gridState,
