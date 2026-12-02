@@ -1,11 +1,8 @@
 package com.arbdevai.slauncher.ui.navigation
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -35,6 +32,25 @@ import com.arbdevai.slauncher.ui.settings.SettingsScreen
  * maupun keluar (pop). Route lain: fade 200ms. Arah dan wiring
  * tidak berubah; animasi di sini fungsional (transisi navigasi),
  * bukan dekoratif — tanpa blur/glass, tanpa bounce/overshoot.
+ *
+ * v1.4.2 Bagian 1/4: slide drawer TIDAK lagi di NavHost — route
+ * drawer memakai transisi default NavHost (fade 200ms) seperti
+ * route lain. Slide naik/turun dimainkan MANUAL di dalam
+ * DrawerScreen (graphicsLayer translationY + alpha, 300ms
+ * FastOutSlowInEasing + fade 200ms; konstanta DRAWER_SLIDE_MS /
+ * DRAWER_FADE_MS pindah ke sana), karena transisi NavHost kelaparan
+ * frame di HP user (Redmi 9C, Helio G35): komposisi grid 64
+ * aplikasi di main thread dalam jendela 300ms yang sama membuat
+ * slide tidak mendapat frame dan drawer langsung muncul tanpa
+ * animasi. Tutup drawer (gesture swipe-down maupun back sistem)
+ * juga memainkan slide-turun manual dulu, baru popBackStack sebagai
+ * aksi final — pop terjadi tepat sekali. Setelah pop, yang tersisa
+ * hanyalah fade NavHost 200ms di atas konten yang sudah tidak
+ * terlihat (translationY penuh + alpha 0), jadi tidak ada animasi
+ * ganda. Satu nuansa saat masuk: fade NavHost 200ms dan fadeAlpha
+ * manual 200ms berjalan bersamaan, jadi alpha akhir adalah hasil
+ * kali keduanya — tetap satu fade-in yang mulus, bukan dua animasi
+ * yang terlihat terpisah; slide-nya hanya manual.
  */
 @Composable
 fun SlauncherNav(
@@ -58,45 +74,10 @@ fun SlauncherNav(
                 onOpenSettings = { navController.navigate("settings") }
             )
         }
-        composable(
-            route = "drawer",
-            enterTransition = {
-                slideInVertically(
-                    animationSpec = tween(
-                        DRAWER_SLIDE_MS,
-                        easing = FastOutSlowInEasing
-                    )
-                ) { height -> height } +
-                    fadeIn(animationSpec = tween(DRAWER_FADE_MS))
-            },
-            exitTransition = {
-                slideOutVertically(
-                    animationSpec = tween(
-                        DRAWER_SLIDE_MS,
-                        easing = FastOutSlowInEasing
-                    )
-                ) { height -> height } +
-                    fadeOut(animationSpec = tween(DRAWER_FADE_MS))
-            },
-            popEnterTransition = {
-                slideInVertically(
-                    animationSpec = tween(
-                        DRAWER_SLIDE_MS,
-                        easing = FastOutSlowInEasing
-                    )
-                ) { height -> height } +
-                    fadeIn(animationSpec = tween(DRAWER_FADE_MS))
-            },
-            popExitTransition = {
-                slideOutVertically(
-                    animationSpec = tween(
-                        DRAWER_SLIDE_MS,
-                        easing = FastOutSlowInEasing
-                    )
-                ) { height -> height } +
-                    fadeOut(animationSpec = tween(DRAWER_FADE_MS))
-            }
-        ) {
+        // v1.4.2 Bagian 1/4: route drawer fade-only (transisi
+        // default NavHost, 200ms) — slide naik/turun dimainkan
+        // MANUAL di dalam DrawerScreen, bukan di sini.
+        composable("drawer") {
             DrawerScreen(
                 viewModel = hiltViewModel(),
                 onOpenSearch = { navController.navigate("search") },
@@ -105,8 +86,11 @@ fun SlauncherNav(
                 // daftar di paling atas menutup drawer
                 // (DrawerCloseScrollConnection, ambang 72dp, hanya
                 // drag — fling tidak pernah menutup, keputusan user
-                // 05:56 WIB); back sistem tetap lewat pop back stack
-                // bawaan NavHost.
+                // 05:56 WIB). v1.4.2 Bagian 1/4: onCloseDrawer di
+                // sini HANYA dipanggil sebagai aksi final setelah
+                // DrawerScreen memainkan slide-turun manual 300ms
+                // (requestClose); back sistem juga lewat jalur itu
+                // via DrawerCloseRequest, bukan pop langsung.
                 onCloseDrawer = { navController.popBackStack() }
             )
         }
@@ -127,10 +111,6 @@ fun SlauncherNav(
         }
     }
 }
-
-/** Durasi transisi drawer (v1.3.1 Bagian 4/8): slide 300ms + fade 200ms. */
-private const val DRAWER_SLIDE_MS = 300
-private const val DRAWER_FADE_MS = 200
 
 /** Durasi fade route non-drawer (home/search/settings/diagnostics). */
 private const val ROUTE_FADE_MS = 200

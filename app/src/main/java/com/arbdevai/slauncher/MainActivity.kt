@@ -14,6 +14,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.arbdevai.slauncher.feature.diagnostics.AppLogger
 import com.arbdevai.slauncher.feature.updater.UpdateViewModel
+import com.arbdevai.slauncher.ui.drawer.DrawerCloseRequest
 import com.arbdevai.slauncher.ui.navigation.SlauncherNav
 import com.arbdevai.slauncher.ui.settings.SettingsViewModel
 import com.arbdevai.slauncher.ui.theme.SlauncherTheme
@@ -69,10 +70,19 @@ class MainActivity : ComponentActivity() {
 
             // Tombol kembali di layar selain Home kembali ke Home.
             // Di Home, BackHandler nonaktif sehingga sistem yang menangani.
+            // v1.4.2 Bagian 1/4: back di drawer TIDAK pop langsung —
+            // DrawerCloseRequest meminta DrawerScreen memainkan
+            // slide-turun manual dulu (300ms); popBackStack terjadi
+            // sebagai aksi final di sana, tepat sekali (penjaga
+            // closing di DrawerScreen mengabaikan permintaan ganda).
             BackHandler(enabled = currentRoute != null && currentRoute != "home") {
-                navController.navigate("home") {
-                    popUpTo("home") { inclusive = true }
-                    launchSingleTop = true
+                if (currentRoute == "drawer") {
+                    DrawerCloseRequest.request()
+                } else {
+                    navController.navigate("home") {
+                        popUpTo("home") { inclusive = true }
+                        launchSingleTop = true
+                    }
                 }
             }
 

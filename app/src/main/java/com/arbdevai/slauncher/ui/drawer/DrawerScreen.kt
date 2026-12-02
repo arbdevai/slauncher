@@ -70,6 +70,7 @@ import com.arbdevai.slauncher.ui.theme.SlauncherSearchBar
 import com.arbdevai.slauncher.ui.theme.WallpaperBackground
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 
 /**
  * App drawer (Wave 2, dibangun ulang v1.2.0 Bagian 4/6): grid 5 kolom
@@ -109,6 +110,23 @@ import kotlinx.coroutines.delay
  * menutup drawer: long-press membatalkan detector scroll grid (jadi
  * tidak ada overscroll untuk DrawerCloseScrollConnection) dan gerakan
  * drag dikonsumsi pengamat AppGridItem.
+ *
+ * Slide manual (v1.4.2 Bagian 1/4): drawer TIDAK ADA animasi
+ * buka/tutup di HP user (Redmi 9C, Helio G35) walau skala animator
+ * sistem sudah 1x dan transisi NavHost benar di atas kertas
+ * (slide 300ms + fade 200ms). Dugaan terkuat: transisi NavHost
+ * kelaparan frame karena komposisi grid 64 aplikasi di main thread
+ * dalam jendela 300ms yang sama. Karena itu slide dimainkan MANUAL
+ * di sini (graphicsLayer translationY + alpha pada Scaffold,
+ * mengikuti pola DrawerStaggerItem: animateFloatAsState, tanpa
+ * animateEnterExit) dan route drawer di SlauncherNav kini fade-only.
+ * WallpaperBackground TIDAK ikut slide; overlay drag Hapus/Info
+ * TIDAK ikut slide. Tutup (gesture swipe-down maupun back sistem
+ * lewat DrawerCloseRequest) memainkan slide-turun dulu, baru
+ * popBackStack sebagai aksi final — pop terjadi tepat sekali.
+ * Navigasi maju ke search/settings tidak memainkan slide-turun dan
+ * diabaikan selama closing berjalan, supaya pop yang tertunda tidak
+ * mem-pop route yang salah.
  */
 @Composable
 fun DrawerScreen(
@@ -132,15 +150,65 @@ fun DrawerScreen(
     // position provider eksplisit); koordinat induk
     // (menuParentCoordinates) tidak lagi dibutuhkan.
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
+    // v1.4.2 Bagian 1/4 — slide drawer MANUAL (lihat KDoc file):
+    // transisi NavHost tidak lagi menggeser drawer, jadi masuk dan
+    // keluar dimainkan di sini lewat graphicsLayer pada Scaffold.
+    // `entered` mulai false, LaunchedEffect membaliknya jadi true
+    // (pola yang sama dengan DrawerStaggerItem); `closing` mulai
+    // false dan hanya requestClose() yang membaliknya jadi true.
+    // slideProgress me-retarget dari nilai saat ini bila tutup
+    // diminta di tengah animasi buka, jadi tidak ada lompatan.
+    var closing by remember { mutableStateOf(false) }
+    var entered by remember { mutableStateOf(false) }
+    fun requestClose() {
+        if (closing) return
+        closing = true
+    }
+    LaunchedEffect(closing) {
+        if (closing) {
+            delay(DRAWER_SLIDE_MS.toLong())
+            onCloseDrawer()
+        }
+    }
+    LaunchedEffect(Unit) {
+        entered = true
+        // Back sistem (MainActivity -> DrawerCloseRequest): lewati
+        // nilai awal counter, tiap kenaikan berikutnya = satu
+        // permintaan tutup.
+        DrawerCloseRequest.requests.drop(1).collect { requestClose() }
+    }
+    val slideProgress by animateFloatAsState(
+        targetValue = if (entered && !closing) 1f else 0f,
+        animationSpec = tween(
+            DRAWER_SLIDE_MS,
+            easing = FastOutSlowInEasing
+        ),
+        label = "drawerSlideProgress"
+    )
+    val fadeAlpha by animateFloatAsState(
+        targetValue = if (entered && !closing) 1f else 0f,
+        animationSpec = tween(DRAWER_FADE_MS),
+        label = "drawerFadeAlpha"
+    )
+    // v1.4.2 Bagian 1/4 — navigasi maju (drawer -> settings) tidak
+    // boleh memainkan slide-turun dan diabaikan selama closing
+    // berjalan: pop yang tertunda (300ms setelah requestClose)
+    // bisa mem-pop route settings yang baru dibuka bila ketukan
+    // masuk dalam jendela itu. (onOpenSearch tidak punya call site
+    // di layar ini — bilah pencarian drawer inline, bukan route
+    // search — jadi tidak ada yang perlu dibungkus untuknya.)
+    val openSettingsGuarded: () -> Unit = { if (!closing) onOpenSettings() }
     // Koneksi tutup drawer: hanya drag ke bawah saat daftar di
     // paling atas yang menutup (onPostScroll, ambang 72dp); fling
     // tidak pernah menutup — lihat DrawerCloseScrollConnection.
+    // v1.4.2: ambang yang tercapai memanggil requestClose()
+    // (slide-turun manual dulu), BUKAN onCloseDrawer langsung.
     val density = LocalDensity.current
     val closeThresholdPx = with(density) { DRAWER_CLOSE_SWIPE_DP.toPx() }
-    val closeConnection = remember(onCloseDrawer, closeThresholdPx) {
+    val closeConnection = remember(closeThresholdPx) {
         DrawerCloseScrollConnection(
             swipeThresholdPx = closeThresholdPx,
-            onCloseDrawer = onCloseDrawer
+            onCloseDrawer = ::requestClose
         )
     }
     // v1.3.1 Bagian 4/8 — item grid masuk bertahap (stagger) saat
@@ -246,7 +314,19 @@ fun DrawerScreen(
     ) {
         WallpaperBackground(modifier = Modifier.fillMaxSize())
 
-        Scaffold(containerColor = Color.Transparent) { innerPadding ->
+        // v1.4.2 Bagian 1/4 — slide + fade MANUAL di Scaffold
+        // (konten drawer): translationY = tinggi penuh saat
+        // slideProgress 0 (di bawah layar) -> 0 saat 1; alpha 0 -> 1.
+        // size.height dari GraphicsLayerScope, tanpa toPx manual.
+        // WallpaperBackground di luar Scaffold TIDAK ikut slide;
+        // overlay drag AppDragDropOverlay di root Box juga tidak.
+        Scaffold(
+            modifier = Modifier.graphicsLayer {
+                translationY = (1f - slideProgress) * size.height
+                alpha = fadeAlpha
+            },
+            containerColor = Color.Transparent
+        ) { innerPadding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -321,7 +401,7 @@ fun DrawerScreen(
                             ),
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = onOpenSettings) {
+                        IconButton(onClick = openSettingsGuarded) {
                             Icon(
                                 imageVector = Icons.Filled.Settings,
                                 contentDescription = "Pengaturan",
@@ -647,6 +727,15 @@ private fun DrawerStaggerItem(
 private const val DRAWER_COLUMNS = 5
 
 /**
+ * Durasi slide + fade drawer MANUAL (v1.4.2 Bagian 1/4 — pindah dari
+ * SlauncherNav.kt: transisi NavHost tidak lagi menggeser drawer).
+ * Slide 300ms FastOutSlowInEasing + fade 200ms, masuk maupun
+ * keluar; tutup menunggu tepat DRAWER_SLIDE_MS sebelum pop.
+ */
+private const val DRAWER_SLIDE_MS = 300
+private const val DRAWER_FADE_MS = 200
+
+/**
  * Penjaga stagger sekali per proses (v1.4.1 Bagian 2/4).
  *
  * Flag hidup di level file (object statis), BUKAN di `remember`
@@ -735,7 +824,9 @@ private val STAGGER_SLIDE_DP = 10.dp
  * Batas yang diketahui: drag yang dimulai di atas judul / bilah
  * pencarian (di luar grid) tidak menghasilkan nested scroll, jadi
  * tidak menutup drawer — hanya drag di atas grid yang dihitung.
- * Back sistem tetap menutup lewat pop back stack (SlauncherNav).
+ * Back sistem menutup lewat DrawerCloseRequest (v1.4.2 Bagian 1/4):
+ * MainActivity meminta, DrawerScreen memainkan slide-turun manual
+ * dulu, baru popBackStack sebagai aksi final.
  */
 private class DrawerCloseScrollConnection(
     private val swipeThresholdPx: Float,
