@@ -97,7 +97,10 @@ import kotlinx.coroutines.launch
  * diteruskan ke koneksi yang sama, jadi drawer/search juga bisa dibuka
  * dari area kosong itu. Sapuan yang dimulai di atas widget (v1.3.1
  * Bagian 2/8) diteruskan ke koneksi yang sama, jadi drawer/search juga
- * bisa dibuka dari area widget. Geser ke
+ * bisa dibuka dari area widget. Selama widget di-seret (resize /
+ * pindah posisi, v1.4.1 Bagian 3/4) sapuan itu ditahan supaya tidak
+ * membuka drawer/search; sapuan biasa tanpa long-press tetap membuka
+ * drawer/search. Geser ke
  * atas lalu TAHAN jari (jarak overscroll minimal 48dp, lalu diam 375ms) membuka layar aplikasi
  * terkini bila gesture Recent diaktifkan di Settings dan service
  * aksesibilitasnya aktif — lihat RecentsGestureTracker. Ketuk dua kali
@@ -398,11 +401,20 @@ fun HomeScreen(
             // (tidak mengonsumsi event apa pun), jadi tap, long-press
             // (menu widget), dan tombol MoreVert di dalam widget tidak
             // terganggu. Isi WidgetArea tidak disentuh.
+            // v1.4.1 Bagian 3/4: selama widget di-seret (resize
+            // handle / pindah posisi), WidgetArea melaporkan lewat
+            // onWidgetGestureActive dan forwarder menahan drag itu
+            // (widgetGesturesSuspended) supaya seret widget tidak
+            // membuka drawer/search di tengah jalan; sapuan biasa
+            // tanpa long-press tetap membuka drawer/search.
             WidgetArea(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .forwardVerticalDragToNestedScroll(nestedScrollConnection)
+                    .forwardVerticalDragToNestedScroll(nestedScrollConnection),
+                onWidgetGestureActive = { active ->
+                    nestedScrollConnection.widgetGesturesSuspended = active
+                }
             )
 
             if (uiState.loading) {
@@ -858,7 +870,7 @@ private fun Modifier.forwardVerticalDragToNestedScroll(
                     )
                 }
                 PointerEventType.Move -> {
-                    if (change.pressed) {
+                    if (change.pressed && !connection.widgetGesturesSuspended) {
                         velocityTracker.addPosition(
                             change.uptimeMillis,
                             change.position
@@ -875,18 +887,28 @@ private fun Modifier.forwardVerticalDragToNestedScroll(
                 }
                 PointerEventType.Release -> {
                     if (event.changes.none { it.pressed }) {
-                        val velocityY = velocityTracker.calculateVelocity().y
-                        if (velocityY != 0f) {
-                            // handleFling (bukan onPostFling): isi
-                            // yang sama, tapi BUKAN suspend — di dalam
-                            // awaitPointerEventScope hanya boleh
-                            // memanggil suspend milik receiver-nya
-                            // (RestrictsSuspension), jadi onPostFling
-                            // yang suspend tidak bisa dipanggil
-                            // langsung dari sini (dan PointerInputScope
-                            // bukan CoroutineScope, jadi tidak ada
-                            // launch). Lihat HomeGestureScrollConnection.
-                            connection.handleFling(Velocity(0f, velocityY))
+                        // v1.4.1 Bagian 3/4: fling di akhir seret
+                        // widget juga ditahan (lihat
+                        // widgetGesturesSuspended di bawah) — tanpa
+                        // penjaga ini, lepas setelah seret widget
+                        // bisa membuka drawer/search dari kecepatan
+                        // jarinya. Reset tracker tetap jalan supaya
+                        // kecepatan seret tidak bocor ke gesture
+                        // berikutnya.
+                        if (!connection.widgetGesturesSuspended) {
+                            val velocityY = velocityTracker.calculateVelocity().y
+                            if (velocityY != 0f) {
+                                // handleFling (bukan onPostFling): isi
+                                // yang sama, tapi BUKAN suspend — di dalam
+                                // awaitPointerEventScope hanya boleh
+                                // memanggil suspend milik receiver-nya
+                                // (RestrictsSuspension), jadi onPostFling
+                                // yang suspend tidak bisa dipanggil
+                                // langsung dari sini (dan PointerInputScope
+                                // bukan CoroutineScope, jadi tidak ada
+                                // launch). Lihat HomeGestureScrollConnection.
+                                connection.handleFling(Velocity(0f, velocityY))
+                            }
                         }
                         velocityTracker.resetTracking()
                     }
@@ -930,6 +952,20 @@ private class HomeGestureScrollConnection(
     private var pendingUp = 0f
     private var pendingDown = 0f
     private var navigationFired = false
+
+    /**
+     * v1.4.1 Bagian 3/4: ditahan (true) selama widget di-seret
+     * (resize handle / pindah posisi) — forwarder sapuan widget di
+     * atas tidak meneruskan drag itu ke koneksi, supaya seret widget
+     * tidak membuka drawer/search di tengah jalan. Ditulis dari
+     * WidgetArea lewat onWidgetGestureActive; @Volatile karena
+     * ditulis dari callback gesture dan dibaca pengamat pointer.
+     * Hanya seret yang ditahan: mode edit yang sedang terbuka
+     * tanpa seret tidak menahan apa pun, jadi sapuan dari widget
+     * tetap membuka drawer/search seperti biasa.
+     */
+    @Volatile
+    var widgetGesturesSuspended: Boolean = false
 
     /** Sentuhan baru dimulai: satu navigasi per gesture, sisa scroll nol. */
     fun onGestureStart() {

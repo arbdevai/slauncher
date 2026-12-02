@@ -82,6 +82,33 @@ class WidgetPlacementStore @Inject constructor(
         }
     }
 
+    /**
+     * Memindah widget ke urutan [toPosition] (indeks dalam daftar
+     * TANPA widget yang dipindah — 0 = paling atas). Dipakai drag
+     * pindah posisi (v1.4.1 Bagian 3/4): widget dikeluarkan dari
+     * posisinya lalu disisipkan di target, semua `position`
+     * ditulis ulang 0..n-1 supaya `WidgetArea` yang mengurutkan
+     * lewat `sortedBy { position }` menampilkannya di tempat baru.
+     * `toPosition` di-clamp ke rentang daftar; id yang tidak ada
+     * atau target yang sama dengan posisi lama = no-op.
+     */
+    suspend fun movePlacement(appWidgetId: Int, toPosition: Int) {
+        dataStore.edit { preferences ->
+            val current = readPlacements(preferences)
+            val fromIndex = current.indexOfFirst { it.appWidgetId == appWidgetId }
+            if (fromIndex == -1) return@edit
+            val mutable = current.toMutableList()
+            val item = mutable.removeAt(fromIndex)
+            val target = toPosition.coerceIn(0, mutable.size)
+            if (target == fromIndex) return@edit
+            mutable.add(target, item)
+            val reindexed = mutable.mapIndexed { index, placement ->
+                placement.copy(position = index)
+            }
+            preferences[Keys.PLACEMENTS_JSON] = json.encodeToString(reindexed)
+        }
+    }
+
     private fun readPlacements(preferences: Preferences): List<WidgetPlacement> {
         val raw = preferences[Keys.PLACEMENTS_JSON].orEmpty()
         if (raw.isBlank()) return emptyList()

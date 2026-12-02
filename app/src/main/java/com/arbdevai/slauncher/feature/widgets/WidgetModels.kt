@@ -19,6 +19,31 @@ data class WidgetPlacement(
 )
 
 /**
+ * Grid Home: 4 kolom. [WidgetPlacement.spanX] dihitung dalam sel
+ * grid ini; lebar wadah = spanX / 4 dari lebar area widget.
+ */
+const val WIDGET_GRID_COLUMNS = 4
+
+/** spanY terbesar yang bisa dicapai lewat resize bebas (480dp). */
+const val WIDGET_MAX_SPAN_Y = 6
+
+/**
+ * Tinggi wadah widget (dp) untuk [spanY] — satu sumber kebenaran
+ * untuk tinggi wadah DAN ukuran yang diteruskan ke provider lewat
+ * `updateAppWidgetOptions`. Cocok dengan preset lama (1→120,
+ * 2→200, 4→320) sehingga widget yang sudah tersimpan tampil dengan
+ * ukuran lamanya tanpa migrasi; spanY 3 mengisi titik tengah (260),
+ * di atas 4 tiap baris +80dp.
+ */
+fun heightDpForSpanY(spanY: Int): Int = when {
+    spanY <= 1 -> 120
+    spanY == 2 -> 200
+    spanY == 3 -> 260
+    spanY == 4 -> 320
+    else -> 320 + (spanY - 4) * 80
+}
+
+/**
  * Ukuran widget yang bisa dipilih dari menu titik tiga tiap widget.
  * Satu sumber kebenaran untuk tinggi wadah ([heightDp]) dan ukuran
  * yang diteruskan ke provider lewat `updateAppWidgetOptions`
