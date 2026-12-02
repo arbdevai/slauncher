@@ -1,10 +1,8 @@
 package com.arbdevai.slauncher.ui.drawer
 
-import androidx.compose.animation.animateEnterExit
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -125,15 +124,23 @@ fun DrawerScreen(
         )
     }
     // v1.3.1 Bagian 4/8 — item grid masuk bertahap (stagger) saat
-    // drawer dibuka: fadeIn + slide kecil 10dp, delay berjenjang
+    // drawer dibuka: fade + geser kecil 10dp, delay berjenjang
     // min(index, 12) * 15ms (maks ~180ms), durasi 250ms,
     // FastOutSlowInEasing, tanpa bounce/overshoot.
     //
-    // Penjaga entranceStagger: animateEnterExit di lazy grid juga
-    // memutar animasi masuk tiap item yang baru masuk komposisi —
-    // termasuk saat scroll (item keluar layar dibuang lalu masuk
-    // lagi). Tanpa penjaga, scroll cepat akan menampilkan item
-    // yang memudar masuk satu per satu — persis pop/blank yang
+    // BUKAN Modifier.animateEnterExit: modifier itu HANYA tersedia
+    // di dalam AnimatedVisibilityScope (anak AnimatedVisibility) —
+    // di luar scope itu referensinya tidak ter-resolve (CI run
+    // 46826960435 gagal compile persis di sini). Pendekatan setara
+    // yang paling sedikit invasif: DrawerStaggerItem di bawah —
+    // alpha + translationY manual lewat animateFloatAsState dengan
+    // delay per indeks yang sama, tanpa mengubah struktur grid.
+    //
+    // Penjaga entranceStagger: animasi masuk manual juga akan
+    // terputar ulang tiap item yang baru masuk komposisi — termasuk
+    // saat scroll (item keluar layar dibuang lalu masuk lagi).
+    // Tanpa penjaga, scroll cepat akan menampilkan item yang
+    // memudar masuk satu per satu — persis pop/blank yang
     // dihilangkan v1.2.1 Bagian 4/4 (intip sinkron AppIcon).
     // Karena itu stagger hanya aktif di jendela masuk awal
     // (delay maks 180ms + durasi 250ms + margin = 600ms); item
@@ -374,44 +381,35 @@ fun DrawerScreen(
                             // v1.3.1 Bagian 4/8: stagger masuk item —
                             // delay berjenjang per indeks (dibatasi 12
                             // supaya total tambahan maks ~180ms).
-                            // Modifier hanya dipakai selama jendela
+                            // Pembungkus hanya dipakai selama jendela
                             // masuk awal (lihat entranceStagger).
                             val staggerDelayMs =
                                 minOf(index, STAGGER_MAX_INDEX) *
                                     STAGGER_DELAY_PER_ITEM_MS
-                            AppGridItem(
-                                app = app,
-                                modifier = if (entranceStagger) {
-                                    Modifier.animateEnterExit(
-                                        enter = fadeIn(
-                                            animationSpec = tween(
-                                                DRAWER_ITEM_ENTER_MS,
-                                                delayMillis = staggerDelayMs,
-                                                easing = FastOutSlowInEasing
-                                            )
-                                        ) + slideInVertically(
-                                            animationSpec = tween(
-                                                DRAWER_ITEM_ENTER_MS,
-                                                delayMillis = staggerDelayMs,
-                                                easing = FastOutSlowInEasing
-                                            )
-                                        ) { staggerOffsetPx },
-                                        label = "drawerItemEnter"
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                                onClick = {
-                                    // Repository sudah mengembalikan
-                                    // daftar terurut alfabetis
-                                    // (drawerSort "name").
-                                    viewModel.launch(context, app)
-                                },
-                                onLongClick = { anchor ->
-                                    menuApp = app
-                                    menuAnchor = anchor
-                                }
-                            )
+                            val itemContent: @Composable () -> Unit = {
+                                AppGridItem(
+                                    app = app,
+                                    onClick = {
+                                        // Repository sudah mengembalikan
+                                        // daftar terurut alfabetis
+                                        // (drawerSort "name").
+                                        viewModel.launch(context, app)
+                                    },
+                                    onLongClick = { anchor ->
+                                        menuApp = app
+                                        menuAnchor = anchor
+                                    }
+                                )
+                            }
+                            if (entranceStagger) {
+                                DrawerStaggerItem(
+                                    delayMs = staggerDelayMs,
+                                    slidePx = staggerOffsetPx,
+                                    content = itemContent
+                                )
+                            } else {
+                                itemContent()
+                            }
                         }
                     }
                 }
@@ -497,6 +495,59 @@ private fun DrawerSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
                 SkeletonBox(modifier = Modifier.width(48.dp).height(12.dp))
             }
         }
+    }
+}
+
+/**
+ * Pembungkus animasi masuk item grid drawer (v1.3.1 Bagian 4/8).
+ *
+ * Setara dengan `Modifier.animateEnterExit` (fadeIn + slide kecil)
+ * yang TIDAK bisa dipakai di item lazy grid — modifier itu hanya
+ * ada di dalam AnimatedVisibilityScope. Di sini animasinya manual
+ * dan eksplisit: item mulai tak terlihat (alpha 0) dan 10dp di
+ * bawah posisi akhirnya, lalu setelah [delayMs] (delay berjenjang
+ * per indeks) menganimasikan alpha ke 1 dan geseran ke 0 selama
+ * 250ms FastOutSlowInEasing. Ukuran layout TIDAK berubah selama
+ * animasi (graphicsLayer hanya mengubah gambar, bukan layout),
+ * jadi grid tidak mengembang/bergeser saat item muncul — beda
+ * dengan AnimatedVisibility yang mengukur konten tak terlihat
+ * sebagai 0. Satu pemakaian per item; dipakai hanya selama
+ * jendela masuk awal (lihat entranceStagger di DrawerScreen).
+ */
+@Composable
+private fun DrawerStaggerItem(
+    delayMs: Int,
+    slidePx: Int,
+    content: @Composable () -> Unit
+) {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(delayMs.toLong())
+        entered = true
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(
+            DRAWER_ITEM_ENTER_MS,
+            easing = FastOutSlowInEasing
+        ),
+        label = "drawerItemAlpha"
+    )
+    val offsetY by animateFloatAsState(
+        targetValue = if (entered) 0f else slidePx.toFloat(),
+        animationSpec = tween(
+            DRAWER_ITEM_ENTER_MS,
+            easing = FastOutSlowInEasing
+        ),
+        label = "drawerItemOffset"
+    )
+    Box(
+        modifier = Modifier.graphicsLayer {
+            this.alpha = alpha
+            translationY = offsetY
+        }
+    ) {
+        content()
     }
 }
 
