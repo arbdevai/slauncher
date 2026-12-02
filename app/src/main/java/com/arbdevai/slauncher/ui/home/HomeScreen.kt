@@ -23,9 +23,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -42,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -54,7 +50,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -92,7 +87,10 @@ import kotlinx.coroutines.launch
  * ada tidak terganggu dan drawer/search tidak terbuka sendiri. Sapuan
  * yang dimulai di atas kartu Device Status diteruskan ke koneksi yang
  * sama (v1.3.0 Bagian 3/4, forwardVerticalDragToNestedScroll), jadi
- * drawer/search juga bisa dibuka dari area kartu. Geser ke
+ * drawer/search juga bisa dibuka dari area kartu. Sapuan yang dimulai
+ * di atas area favorit KOSONG (tanpa teks sejak v1.3.1 Bagian 1/8)
+ * diteruskan ke koneksi yang sama, jadi drawer/search juga bisa dibuka
+ * dari area kosong itu. Geser ke
  * atas lalu TAHAN jari (jarak overscroll minimal 48dp, lalu diam 375ms) membuka layar aplikasi
  * terkini bila gesture Recent diaktifkan di Settings dan service
  * aksesibilitasnya aktif — lihat RecentsGestureTracker. Ketuk dua kali
@@ -381,45 +379,25 @@ fun HomeScreen(
             if (uiState.loading) {
                 HomeSkeletonGrid(columns = uiState.gridColumns, modifier = Modifier.weight(1f))
             } else if (uiState.gridItems.isEmpty()) {
-                // Belum ada favorit dan belum ada folder: Home sengaja
-                // tidak menampilkan semua aplikasi (itu tugas drawer).
-                // v1.1.3 Bagian 5/5: empty state berjenjang — ikon +
-                // judul tebal + petunjuk, bukan satu paragraf panjang
-                // yang terlihat seperti teks tempelan.
+                // v1.3.1 Bagian 1/8: favorit kosong = area KOSONG
+                // tanpa teks, tanpa ikon, tanpa instruksi (keputusan
+                // user 2026-12-02 12:56 WIB — teks "Belum ada favorit"
+                // dihapus). Box ini tetap weight(1f) supaya mengisi
+                // ruang grid, dan sapuan vertikal yang dimulai di
+                // atasnya diteruskan ke koneksi nested-scroll Home
+                // (forwardVerticalDragToNestedScroll, seperti kartu
+                // Device Status di v1.3.0 Bagian 3/4) supaya geser ke
+                // atas membuka drawer dan geser ke bawah membuka
+                // pencarian, sama seperti dari grid dan kartu. Forwarder
+                // ini pasif (tidak mengonsumsi event apa pun), jadi
+                // long-press area kosong tetap membuka Opsi Home lewat
+                // detector root.
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.StarBorder,
-                            contentDescription = null,
-                            modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Belum ada favorit",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                shadow = HomeTextShadow
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Tekan lama aplikasi di drawer " +
-                                "untuk menambah favorit.",
-                            style = TextStyle(shadow = HomeTextShadow),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp)
-                        )
-                    }
-                }
+                        .fillMaxWidth()
+                        .forwardVerticalDragToNestedScroll(nestedScrollConnection)
+                )
             } else {
                 // v1.1.3 Bagian 5/5: hierarki Home ditegaskan —
                 // area widget di atas, lalu seksi "Favorit" (judul
@@ -515,9 +493,9 @@ fun HomeScreen(
             // dihapus) TIDAK menampilkan bar dock sama sekali — sejak
             // tombol drawer dihapus (Bagian 2/4), bar kosong hanya
             // menyisakan strip #1E1E1E tanpa isi. Favorit yang
-            // dihapus sampai nol TIDAK terpengaruh: grid kosongnya
-            // tetap tampil sebagai empty state di cabang atas
-            // (hanya bar dock yang disembunyikan).
+            // dihapus sampai nol TIDAK terpengaruh: area favorit kosong
+            // (tanpa teks sejak v1.3.1 Bagian 1/8) tetap tampil di
+            // cabang atas (hanya bar dock yang disembunyikan).
             if (uiState.dockApps.isNotEmpty()) {
                 DockBar(
                     dockApps = uiState.dockApps,
@@ -745,7 +723,8 @@ private fun HomeSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
 
 /**
  * Meneruskan sapuan vertikal yang dimulai di atas kartu Device Status
- * ke [HomeGestureScrollConnection] (v1.3.0 Bagian 3/4).
+ * atau di atas area favorit kosong (v1.3.1 Bagian 1/8) ke
+ * [HomeGestureScrollConnection] (v1.3.0 Bagian 3/4).
  *
  * Kartu BUKAN bagian dari grid, jadi drag yang dimulai di atasnya
  * tidak pernah sampai ke `.nestedScroll(...)` grid — sebelum bagian
@@ -1002,13 +981,3 @@ private class HomeGestureScrollConnection(
 private val SWIPE_THRESHOLD_DP = 72.dp
 private val RECENTS_ARM_DISTANCE_DP = 48.dp
 private const val FLING_VELOCITY_THRESHOLD = 1000f
-
-/**
- * Bayangan teks lokal untuk empty state Home (teks duduk langsung di
- * atas wallpaper).
- */
-private val HomeTextShadow = Shadow(
-    color = Color.Black.copy(alpha = 0.55f),
-    offset = Offset(0f, 2f),
-    blurRadius = 12f
-)
