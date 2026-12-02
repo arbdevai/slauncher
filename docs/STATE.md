@@ -594,6 +594,8 @@ Jalankan di Redmi 9C (utama, perangkat user) dan Pixel 9 Pro XL bila tersedia.
 - Bagian 2/4 favorit & dock bisa dihapus sampai nol: commit 00b92f4f, CI hijau run 46765286122; docs e1c9f2a9, CI hijau run 46766215764.
 - Bagian 3/4 popup long-press menempel di ikon + bentuk rapi: commit f45b35f0, CI hijau run 46767176907; docs 6c8f08c9, CI hijau run 46768272108.
 - Bagian 4/4 scroll drawer mulus tanpa ikon blank: commit kode 450402f6, CI GAGAL run 46770839549 (`beyondViewportItemCount` tidak ada di `LazyVerticalGrid`); perbaikan c6cf46a0, CI hijau run 46773552085; docs c7130249, CI hijau run 46774180170.
+- Commit `Release v1.2.1` d365b7f1ac81af5f49b2fdcbc75fae77acdf58f7 (version bump 10201/1.2.1 + PRD bagian 15 + STATE.md), CI hijau run 46774856571 — semua step hijau termasuk "Check for Release", "Generate professional zero-emoji release notes", "Publish tagged release".
+- Release (terverifikasi via halaman Release): https://github.com/arbdevai/slauncher/releases/tag/v1.2.1 — tag v1.2.1, bukan draft/prerelease, 5 APK: Slauncher-arm64-v8a-v1.2.1.apk (45.68 MB, SHA-256 eccdd5e5f54500fa49489da0948d9e24192e9f69b3714643f3f61d5ac511f493), Slauncher-armeabi-v7a-v1.2.1.apk (45.68 MB, SHA-256 75c5c85e060a42c94cf01c978b63260646379af5482273bf82526be34740fc0c), Slauncher-universal-v1.2.1.apk (45.70 MB, SHA-256 d6de45ac3f2d4821fc776dee808a7f2ae2be760fd4cc26ab98db1ee7ead7dc4d), Slauncher-x86-v1.2.1.apk (45.68 MB, SHA-256 3377a8479931d20a38e0b98e6c2c3c9bf823779d53c20ed54711b6346a169a8b), Slauncher-x86_64-v1.2.1.apk (45.68 MB, SHA-256 449916bd429527054b10b4774098e529a2eaba93a83fe76a27726d28091a2c86).
 - R8 TETAP MATI di v1.2.1.
 
 ## Smoke Test v1.2.1 (jalankan di HP setelah instal APK v1.2.1 — verifikasi hotfix, bukan klaim CI)
