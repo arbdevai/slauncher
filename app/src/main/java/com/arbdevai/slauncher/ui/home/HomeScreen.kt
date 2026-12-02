@@ -805,15 +805,16 @@ private fun Modifier.forwardVerticalDragToNestedScroll(
                     if (event.changes.none { it.pressed }) {
                         val velocityY = velocityTracker.calculateVelocity().y
                         if (velocityY != 0f) {
-                            // Panggil langsung: pengamat ini sudah
-                            // berjalan dalam konteks suspend
-                            // (pointerInput + awaitPointerEventScope),
-                            // dan onPostFling tidak menunda apa pun —
-                            // tidak butuh launch + CoroutineScope.
-                            connection.onPostFling(
-                                Velocity.Zero,
-                                Velocity(0f, velocityY)
-                            )
+                            // handleFling (bukan onPostFling): isi
+                            // yang sama, tapi BUKAN suspend — di dalam
+                            // awaitPointerEventScope hanya boleh
+                            // memanggil suspend milik receiver-nya
+                            // (RestrictsSuspension), jadi onPostFling
+                            // yang suspend tidak bisa dipanggil
+                            // langsung dari sini (dan PointerInputScope
+                            // bukan CoroutineScope, jadi tidak ada
+                            // launch). Lihat HomeGestureScrollConnection.
+                            connection.handleFling(Velocity(0f, velocityY))
                         }
                         velocityTracker.resetTracking()
                     }
@@ -941,6 +942,24 @@ private class HomeGestureScrollConnection(
         consumed: Velocity,
         available: Velocity
     ): Velocity {
+        handleFling(available)
+        return Velocity.Zero
+    }
+
+    /**
+     * Inti penanganan fling (satu sumber kebenaran untuk [onPostFling]
+     * grid dan sapuan dari atas kartu Device Status — lihat
+     * forwardVerticalDragToNestedScroll). Sengaja BUKAN suspend:
+     * [onPostFling] memanggilnya, dan pengamat kartu memanggilnya
+     * langsung dari dalam `awaitPointerEventScope` — blok itu
+     * membatasi pemanggilan suspend (RestrictsSuspension) hanya ke
+     * anggota receiver-nya, jadi `onPostFling` yang suspend tidak
+     * bisa dipanggil dari sana (dan `PointerInputScope` bukan
+     * `CoroutineScope`, jadi tidak ada `launch` — temuan Bagian 3/4,
+     * CI run 46813222898 + 46814599890). Isinya tidak menunda apa
+     * pun, jadi versi non-suspend ini aman.
+     */
+    fun handleFling(available: Velocity) {
         if (recentsTracker.consumeFired()) {
             pendingUp = 0f
             pendingDown = 0f
@@ -977,7 +996,6 @@ private class HomeGestureScrollConnection(
         }
         pendingUp = 0f
         pendingDown = 0f
-        return Velocity.Zero
     }
 }
 
