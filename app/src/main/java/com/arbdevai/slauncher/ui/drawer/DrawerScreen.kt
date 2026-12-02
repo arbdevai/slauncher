@@ -148,6 +148,22 @@ import kotlinx.coroutines.flow.drop
  * tidak ada kerja sia-sia. Cabang loading (cold start) dan empty
  * state TIDAK digerbangi — loading sudah skeleton seperti semula,
  * empty state murah (ikon + teks) dan tampil langsung.
+ *
+ * Instrumentasi slide (v1.4.2 Bagian 3/4): slide manual + gerbang
+ * grid menghilangkan dugaan penyebab hilangnya animasi, tapi belum
+ * ada angka apakah slide 300ms itu sendiri mulus di Helio G35.
+ * [DrawerSlideFrameTracker] mengukur tiap frame vsync selama satu
+ * slide (label "buka" atau "tutup", ambang lambat 32ms seperti
+ * tracker scroll) dan menulis ringkasan ke log Diagnostik sumber
+ * "performa": `drawer slide buka: N frame, M lambat (>32ms), maks
+ * Xms` / `drawer slide tutup: ...`. Buka: start("buka") bersamaan
+ * dengan entered=true, stop saat slide selesai (effect delay
+ * sendiri — bukan digabung ke effect gridReady, karena gerbang
+ * grid dan pengukuran slide concern-nya berbeda). Tutup: stop
+ * "buka" dulu lalu start("tutup") di requestClose (supaya tidak
+ * ada dua pengukuran bersamaan), stop tepat sebelum onCloseDrawer.
+ * onDispose menghentikan pengukuran yang sedang berjalan supaya
+ * navigasi maju di tengah slide tidak membiarkan callback jalan.
  */
 @Composable
 fun DrawerScreen(
@@ -171,6 +187,12 @@ fun DrawerScreen(
     // position provider eksplisit); koordinat induk
     // (menuParentCoordinates) tidak lagi dibutuhkan.
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
+    // v1.4.2 Bagian 3/4 — instrumentasi frame time slide drawer
+    // (lihat DrawerSlideFrameTracker): satu tracker untuk buka DAN
+    // tutup, dipakai ulang bergantian — dideklarasikan di sini
+    // (sebelum requestClose) supaya local fun itu bisa memanggil
+    // stop()/start() tanpa forward reference.
+    val slideFrameTracker = remember { DrawerSlideFrameTracker() }
     // v1.4.2 Bagian 1/4 — slide drawer MANUAL (lihat KDoc file):
     // transisi NavHost tidak lagi menggeser drawer, jadi masuk dan
     // keluar dimainkan di sini lewat graphicsLayer pada Scaffold.
@@ -183,16 +205,30 @@ fun DrawerScreen(
     var entered by remember { mutableStateOf(false) }
     fun requestClose() {
         if (closing) return
+        // v1.4.2 Bagian 3/4 — tutup di tengah animasi buka:
+        // hentikan dulu pengukuran slide "buka" (tulis lognya bila
+        // ada frame tercatat), baru mulai "tutup" — jangan sampai
+        // dua pengukuran berjalan bersamaan atau label tertukar.
+        // start() sendiri mengabaikan pemanggilan selagi aktif, jadi
+        // stop() di sini wajib, bukan opsional.
+        slideFrameTracker.stop()
         closing = true
+        slideFrameTracker.start("tutup")
     }
     LaunchedEffect(closing) {
         if (closing) {
             delay(DRAWER_SLIDE_MS.toLong())
+            // v1.4.2 Bagian 3/4 — hentikan pengukuran slide "tutup"
+            // tepat sebelum pop, supaya ringkasannya tercatat.
+            slideFrameTracker.stop()
             onCloseDrawer()
         }
     }
     LaunchedEffect(Unit) {
         entered = true
+        // v1.4.2 Bagian 3/4 — mulai pengukuran slide "buka"
+        // bersamaan dengan animasi masuk (entered=true).
+        slideFrameTracker.start("buka")
         // Back sistem (MainActivity -> DrawerCloseRequest): lewati
         // nilai awal counter, tiap kenaikan berikutnya = satu
         // permintaan tutup.
@@ -226,6 +262,22 @@ fun DrawerScreen(
     LaunchedEffect(Unit) {
         delay(DRAWER_SLIDE_MS.toLong())
         gridReady = true
+    }
+    // v1.4.2 Bagian 3/4 — hentikan pengukuran slide "buka" saat
+    // slide selesai. Effect SENDIRI (bukan digabung ke LaunchedEffect
+    // gridReady di atas): gerbang grid dan pengukuran slide adalah
+    // dua concern dengan masa hidup berbeda — gerbang menunda
+    // komposisi, pengukuran mengukur animasi; menggabungkannya
+    // membuat berhentinya pengukuran bergantung pada gerbang.
+    // Penjaga `if (!closing)`: bila tutup diminta di tengah animasi
+    // buka, requestClose() sudah menghentikan "buka" dan memulai
+    // "tutup" — effect ini tidak boleh menghentikan pengukuran
+    // "tutup" yang sedang berjalan. stop() sendiri no-op bila
+    // tracker tidak aktif, jadi ketiga jalur stop (effect ini,
+    // requestClose, onDispose) aman berdampingan.
+    LaunchedEffect(Unit) {
+        delay(DRAWER_SLIDE_MS.toLong())
+        if (!closing) slideFrameTracker.stop()
     }
     // v1.4.2 Bagian 1/4 — navigasi maju (drawer -> settings) tidak
     // boleh memainkan slide-turun dan diabaikan selama closing
@@ -306,7 +358,15 @@ fun DrawerScreen(
     }
     DisposableEffect(Unit) {
         frameTracker.start()
-        onDispose { frameTracker.stop() }
+        onDispose {
+            frameTracker.stop()
+            // v1.4.2 Bagian 3/4 — hentikan juga pengukuran slide yang
+            // sedang berjalan (mis. navigasi maju ke search/settings
+            // di tengah slide): stop() menulis log sebagian dengan
+            // label yang sedang berjalan, dan callback tidak
+            // tertinggal berjalan setelah DrawerScreen pergi.
+            slideFrameTracker.stop()
+        }
     }
     val staggerOffsetPx = with(density) { STAGGER_SLIDE_DP.toPx().toInt() }
 
