@@ -348,7 +348,7 @@ fun HomeScreen(
                 viewModel = viewModel,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, top = 12.dp)
+                    .padding(start = 20.dp, end = 20.dp, top = 12.dp)
             )
             WidgetArea(
                 modifier = Modifier
