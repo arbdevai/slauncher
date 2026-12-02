@@ -90,7 +90,9 @@ import kotlinx.coroutines.launch
  * drawer/search juga bisa dibuka dari area kartu. Sapuan yang dimulai
  * di atas area favorit KOSONG (tanpa teks sejak v1.3.1 Bagian 1/8)
  * diteruskan ke koneksi yang sama, jadi drawer/search juga bisa dibuka
- * dari area kosong itu. Geser ke
+ * dari area kosong itu. Sapuan yang dimulai di atas widget (v1.3.1
+ * Bagian 2/8) diteruskan ke koneksi yang sama, jadi drawer/search juga
+ * bisa dibuka dari area widget. Geser ke
  * atas lalu TAHAN jari (jarak overscroll minimal 48dp, lalu diam 375ms) membuka layar aplikasi
  * terkini bila gesture Recent diaktifkan di Settings dan service
  * aksesibilitasnya aktif — lihat RecentsGestureTracker. Ketuk dua kali
@@ -370,10 +372,18 @@ fun HomeScreen(
                         .forwardVerticalDragToNestedScroll(nestedScrollConnection)
                 )
             }
+            // v1.3.1 Bagian 2/8: sapuan vertikal yang dimulai di atas
+            // widget diteruskan ke koneksi nested-scroll Home (lihat
+            // forwardVerticalDragToNestedScroll) supaya drawer/search
+            // tetap bisa dibuka dari area widget. Forwarder ini pasif
+            // (tidak mengonsumsi event apa pun), jadi tap, long-press
+            // (menu widget), dan tombol MoreVert di dalam widget tidak
+            // terganggu. Isi WidgetArea tidak disentuh.
             WidgetArea(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .forwardVerticalDragToNestedScroll(nestedScrollConnection)
             )
 
             if (uiState.loading) {
@@ -722,9 +732,9 @@ private fun HomeSkeletonGrid(columns: Int, modifier: Modifier = Modifier) {
 }
 
 /**
- * Meneruskan sapuan vertikal yang dimulai di atas kartu Device Status
- * atau di atas area favorit kosong (v1.3.1 Bagian 1/8) ke
- * [HomeGestureScrollConnection] (v1.3.0 Bagian 3/4).
+ * Meneruskan sapuan vertikal yang dimulai di atas kartu Device Status,
+ * di atas area favorit kosong (v1.3.1 Bagian 1/8), atau di atas widget
+ * (v1.3.1 Bagian 2/8) ke [HomeGestureScrollConnection] (v1.3.0 Bagian 3/4).
  *
  * Kartu BUKAN bagian dari grid, jadi drag yang dimulai di atasnya
  * tidak pernah sampai ke `.nestedScroll(...)` grid — sebelum bagian
