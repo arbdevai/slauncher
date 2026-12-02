@@ -161,8 +161,11 @@ class IconCache @Inject constructor(
          * render apa adanya — tanpa plate, border, mask squircle,
          * chroma-key, maupun backing glyph; bitmap ber-plate lama tidak
          * boleh kena-hit lagi.
+         * v9 = render Volt (v1.4.0 Bagian 2/4): tile squircle solid
+         * #1E1E1E + glyph Material Symbols tint lime #C6F135 saat pack
+         * Volt aktif; render Sistem/pack eksternal tidak berubah.
          */
-        private const val CACHE_KEY_VERSION = 8
+        private const val CACHE_KEY_VERSION = 9
 
         /** Jeda minimum antar pemindaian penuh direktori cache. */
         private const val TRIM_THROTTLE_MS = 30_000L

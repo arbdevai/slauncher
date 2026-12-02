@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.util.LruCache
+import com.arbdevai.slauncher.feature.diagnostics.AppLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +53,17 @@ import javax.inject.Singleton
  * [Dispatchers.IO]. Bila seluruh sumber ikon gagal, hasil akhirnya
  * adalah ikon aplikasi sistem bawaan (`android.R.drawable.sym_def_app_icon`)
  * yang digambar apa adanya — bukan huruf atau inisial.
+ *
+ * Pack Volt bawaan (v1.4.0 Bagian 2/4): bila pack aktif adalah
+ * [VoltIconPack.VOLT_ICON_PACK_ID] ("volt"), [loadIcon] memakai
+ * jalur [loadVoltIcon] — glyph Material Symbols dari drawable bawaan
+ * di-render [VoltIconRenderer] (tile squircle #1E1E1E + glyph tint
+ * lime #C6F135). Aplikasi yang tidak ada di pemetaan
+ * [VoltIconPack] memakai ikon asli apa adanya (tanpa tile, tanpa
+ * tint, glyph tidak pernah ditebak); bila glyph gagal dimuat,
+ * fallback yang sama + satu entri PERINGATAN di log Diagnostik
+ * (sumber "ikon"). Pack eksternal dan mode Sistem tidak berubah
+ * perilakunya sama sekali.
  *
  * Akar masalah scroll drawer blank-then-pop (v1.2.1 Bagian 4/4,
  * bukti log user v1.2.0: pemanasan 64 ikon dalam 214 ms, 0 di
@@ -126,11 +138,15 @@ class IconEngineImpl @Inject constructor(
             memoryCache.put(key, cached)
             return@withContext cached
         }
-        val drawable = resolveRawDrawable(pack, componentName)
-        val bitmap = if (drawable != null) {
-            renderIcon(drawable, safeSize)
+        val bitmap = if (pack == VoltIconPack.VOLT_ICON_PACK_ID) {
+            loadVoltIcon(packageName, componentName, safeSize)
         } else {
-            renderFallback(safeSize)
+            val drawable = resolveRawDrawable(pack, componentName)
+            if (drawable != null) {
+                renderIcon(drawable, safeSize)
+            } else {
+                renderFallback(safeSize)
+            }
         }
         memoryCache.put(key, bitmap)
         iconCache.put(key, bitmap)
@@ -196,15 +212,64 @@ class IconEngineImpl @Inject constructor(
     }
 
     /**
+     * Jalur render pack Volt bawaan (v1.4.0 Bagian 2/4).
+     *
+     * - Package ada di pemetaan [VoltIconPack]: glyph di-render
+     *   [VoltIconRenderer] (tile squircle + glyph lime).
+     * - Package tidak ada di pemetaan: ikon asli dari PackageManager
+     *   APA ADANYA — tanpa tile, tanpa tint, glyph tidak ditebak.
+     * - Glyph gagal dimuat: fallback ke ikon asli yang sama, plus
+     *   satu entri PERINGATAN di log Diagnostik (sumber "ikon").
+     *   Bukan crash, bukan placeholder kosong.
+     *
+     * Dipanggil dari [loadIcon] yang sudah berjalan di
+     * [Dispatchers.Default]; kunci cache sudah memuat string pack
+     * "volt", jadi hasil Volt tidak pernah bentrok dengan entri
+     * Sistem/pack eksternal.
+     */
+    private fun loadVoltIcon(
+        packageName: String,
+        component: ComponentName,
+        sizePx: Int
+    ): Bitmap {
+        val voltRes = VoltIconPack.getVoltDrawableRes(packageName)
+        if (voltRes != null) {
+            val rendered = try {
+                VoltIconRenderer.render(context, voltRes, sizePx)
+            } catch (e: Exception) {
+                null
+            }
+            if (rendered != null) return rendered
+            AppLogger.log(
+                "ikon",
+                "Glyph Volt gagal dimuat (res $voltRes), memakai ikon asli aplikasi",
+                AppLogger.LogLevel.PERINGATAN
+            )
+        }
+        val drawable = resolveRawDrawable(null, component)
+        return if (drawable != null) {
+            renderIcon(drawable, sizePx)
+        } else {
+            renderFallback(sizePx)
+        }
+    }
+
+    /**
      * Mengambil drawable mentah untuk satu komponen: icon pack aktif dulu,
      * lalu ikon sistem dari PackageManager. Mengembalikan null bila
      * keduanya gagal.
+     *
+     * Pack Volt ("volt") BUKAN pack eksternal: tidak ada paket
+     * terinstal bernama itu, jadi [IconPackRepository] sengaja
+     * dilewati untuk pack ini — jalurnya ditangani [loadVoltIcon].
+     * Pack eksternal dan mode Sistem (pack null) berperilaku persis
+     * seperti sebelum v1.4.0.
      */
     private fun resolveRawDrawable(
         pack: String?,
         component: ComponentName
     ): Drawable? {
-        if (pack != null) {
+        if (pack != null && pack != VoltIconPack.VOLT_ICON_PACK_ID) {
             val packDrawable = iconPackRepository.getPackDrawable(pack, component)
             if (packDrawable != null) return packDrawable
         }
