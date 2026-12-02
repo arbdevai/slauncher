@@ -4,43 +4,22 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.arbdevai.slauncher.feature.diagnostics.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
  * Launcher penambah widget lewat pemilih provider DALAM aplikasi
- * (lihat [WidgetProviderPickerDialog]).
+ * (lihat [WidgetProviderPickerSheet]).
  *
  * Alur: menu long-press area kosong Home > Widget -> daftar
  * provider dari `AppWidgetManager.getInstalledProviders()` -> pilih
@@ -95,7 +74,7 @@ class WidgetAddLauncher internal constructor(
         onShowPicker(providers)
     }
 
-    /** Dipanggil saat pengguna memilih satu provider di dialog pemilih. */
+    /** Dipanggil saat pengguna memilih satu provider di pemilih widget. */
     fun addProvider(activity: Activity, info: AppWidgetProviderInfo) {
         val id = widgetHostManager.allocateAppWidgetId()
         if (widgetHostManager.bindAppWidgetIdIfAllowed(id, info.provider)) {
@@ -221,100 +200,5 @@ fun rememberWidgetAddLauncher(
             bindLauncher = bindLauncher,
             configureLauncher = configureLauncher
         ).also { launcherHolder.value = it }
-    }
-}
-
-/**
- * Dialog pemilih provider widget dalam aplikasi: satu baris per
- * provider terpasang (ikon + nama widget + nama aplikasi pemiliknya),
- * diurutkan alfabetis. Tidak bergantung pada activity picker sistem.
- */
-@Composable
-fun WidgetProviderPickerDialog(
-    providers: List<AppWidgetProviderInfo>,
-    onDismiss: () -> Unit,
-    onSelect: (AppWidgetProviderInfo) -> Unit
-) {
-    val context = LocalContext.current
-    val rows = remember(providers) {
-        providers
-            .sortedBy { it.loadLabel(context.packageManager).toString() }
-            .map { info ->
-                WidgetProviderRow(
-                    info = info,
-                    label = info.loadLabel(context.packageManager).toString(),
-                    appName = providerAppName(context, info)
-                )
-            }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Pilih widget") },
-        text = {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 400.dp)
-            ) {
-                items(rows, key = { it.info.provider.flattenToString() }) { row ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(row.info) }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AndroidView(
-                            factory = { viewContext ->
-                                ImageView(viewContext).apply {
-                                    setImageDrawable(
-                                        row.info.loadIcon(
-                                            viewContext,
-                                            viewContext.resources.displayMetrics.densityDpi
-                                        )
-                                    )
-                                }
-                            },
-                            modifier = Modifier.size(40.dp)
-                        )
-                        Column(modifier = Modifier.padding(start = 12.dp)) {
-                            Text(
-                                text = row.label,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Text(
-                                text = row.appName,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Batal")
-            }
-        }
-    )
-}
-
-private data class WidgetProviderRow(
-    val info: AppWidgetProviderInfo,
-    val label: String,
-    val appName: String
-)
-
-private fun providerAppName(context: Context, info: AppWidgetProviderInfo): String {
-    return try {
-        val appInfo = context.packageManager.getApplicationInfo(
-            info.provider.packageName,
-            0
-        )
-        context.packageManager.getApplicationLabel(appInfo).toString()
-    } catch (e: PackageManager.NameNotFoundException) {
-        info.provider.packageName
     }
 }

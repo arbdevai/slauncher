@@ -51,7 +51,7 @@ import com.arbdevai.slauncher.ui.theme.SlauncherSheet
  * alur yang sudah ada — tidak ada pemilih baru: Wallpaper memakai
  * WallpaperPickerContent yang sama dengan kartu Wallpaper di
  * Settings; Widget memakai pemilih provider dalam aplikasi
- * (WidgetProviderPickerDialog, lihat HomeScreen); Pengaturan Home
+ * (WidgetProviderPickerSheet, lihat HomeScreen); Pengaturan Home
  * membuka route settings yang sudah ada.
  */
 @OptIn(ExperimentalMaterial3Api::class)

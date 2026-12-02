@@ -57,7 +57,7 @@ interface WidgetHostEntryPoint {
  * v1.2.0 Bagian 3/6: tombol "+ Tambah widget" raksasa DIHAPUS total —
  * tambah widget HANYA lewat menu long-press area kosong Home
  * (Home > Opsi Home > Widget), yang memakai `WidgetAddLauncher` +
- * `WidgetProviderPickerDialog` yang sama dari HomeScreen. Logika
+ * `WidgetProviderPickerSheet` yang sama dari HomeScreen. Logika
  * tambah widget TIDAK lagi ada di file ini; yang tersisa di sini
  * hanya menampilkan widget yang sudah dipasang (placements,
  * AppWidgetHost, resize, hapus widget).

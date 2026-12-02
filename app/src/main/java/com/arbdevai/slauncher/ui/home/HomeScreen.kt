@@ -58,7 +58,7 @@ import com.arbdevai.slauncher.core.touch.TouchLogger
 import com.arbdevai.slauncher.data.model.AppInfo
 import com.arbdevai.slauncher.feature.widgets.WidgetArea
 import com.arbdevai.slauncher.feature.widgets.WidgetHostEntryPoint
-import com.arbdevai.slauncher.feature.widgets.WidgetProviderPickerDialog
+import com.arbdevai.slauncher.feature.widgets.WidgetProviderPickerSheet
 import com.arbdevai.slauncher.feature.widgets.rememberWidgetAddLauncher
 import com.arbdevai.slauncher.ui.components.AppGridItem
 import com.arbdevai.slauncher.ui.components.AppLongPressMenu
@@ -159,7 +159,7 @@ fun HomeScreen(
     }
     // Launcher tambah widget dari menu long-press area kosong Home:
     // pemilih provider dalam aplikasi (WidgetAddLauncher +
-    // WidgetProviderPickerDialog). Sejak v1.2.0 Bagian 3/6 ini
+    // WidgetProviderPickerSheet). Sejak v1.2.0 Bagian 3/6 ini
     // satu-satunya jalur tambah widget — pill "Tambah widget" di
     // WidgetArea sudah dihapus.
     val widgetAddLauncher = rememberWidgetAddLauncher(
@@ -650,7 +650,7 @@ fun HomeScreen(
 
     val providersToShow = widgetPickerProviders
     if (providersToShow != null) {
-        WidgetProviderPickerDialog(
+        WidgetProviderPickerSheet(
             providers = providersToShow,
             onDismiss = { widgetPickerProviders = null },
             onSelect = { info ->
