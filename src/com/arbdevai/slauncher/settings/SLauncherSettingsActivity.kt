@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,7 +37,8 @@ import com.arbdevai.slauncher.theme.ThemePrefs
 
 // Design tokens (android_mobile_ui_precision): spacing 4/8/12/16/24,
 // screen margin 16, gap 12, radius 16, text levels 20/15/13/12,
-// row 56dp, icon tile 36dp. Light solid white, solid accent (system
+// row 56dp, icon tile 36dp. Dark solid (consistent with drawer/menu,
+// not navy), solid accent (system
 // dynamic color, read-only), no navy, no decorative dots, no glass.
 //
 // Icon shape / accent / themed icons belong to the SYSTEM Wallpaper &
@@ -49,17 +51,18 @@ private object T {
     val radius = 16.dp
     val row = 56.dp
     val tile = 36.dp
-    val ink = Color(0xFF1B1B1F)
-    val muted = Color(0xFF5F6368)
-    val divider = Color(0xFFE3E5E8)
+    val ink = Color(0xFFF2F2F2)
+    val muted = Color(0xFFA8ADB3)
+    val divider = Color(0xFF2E3236)
+    val bg = Color(0xFF141619)
 }
 
 class SLauncherSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.getInsetsController(window, window.decorView)
-            .isAppearanceLightStatusBars = true
-        window.statusBarColor = android.graphics.Color.WHITE
+            .isAppearanceLightStatusBars = false
+        window.statusBarColor = android.graphics.Color.rgb(0x14, 0x16, 0x19)
         setContent { SettingsScreen() }
     }
 }
@@ -75,13 +78,13 @@ private fun SettingsScreen() {
     val accent = Color(ThemePrefs.accentColor(ctx))
 
     MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = accent, background = Color.White, surface = Color.White,
+        colorScheme = darkColorScheme(
+            primary = accent, background = T.bg, surface = T.bg,
             onBackground = T.ink, onSurface = T.ink,
         )
     ) {
         Column(
-            Modifier.fillMaxSize().background(Color.White)
+            Modifier.fillMaxSize().background(T.bg)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = T.margin)
         ) {
@@ -134,7 +137,7 @@ private fun SettingsScreen() {
             NavRow(
                 "Pengaturan lanjutan",
                 "Badge notifikasi dan opsi bawaan",
-                R.drawable.ic_ps_settings, accent,
+                null, accent,
             ) {
                 ctx.startActivity(
                     Intent().setComponent(
@@ -154,21 +157,28 @@ private fun Section(title: String) {
 }
 
 @Composable
-private fun IconTile(iconRes: Int, accent: Color) {
+private fun IconTile(iconRes: Int?, accent: Color) {
     Box(
         Modifier.size(T.tile).clip(RoundedCornerShape(T.radius)).background(accent),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painterResource(iconRes), null,
-            tint = Color.White, modifier = Modifier.size(20.dp),
-        )
+        if (iconRes != null) {
+            Icon(
+                painterResource(iconRes), null,
+                tint = Color.White, modifier = Modifier.size(20.dp),
+            )
+        } else {
+            Icon(
+                Icons.Filled.Settings, null,
+                tint = Color.White, modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
 @Composable
 private fun NavRow(
-    title: String, sub: String, iconRes: Int, accent: Color, onClick: () -> Unit,
+    title: String, sub: String, iconRes: Int?, accent: Color, onClick: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().height(T.row).clickable { onClick() },
@@ -202,7 +212,7 @@ private fun PackRow(
             Text(title, fontSize = 15.sp, color = T.ink)
             Text(sub, fontSize = 13.sp, color = T.muted, maxLines = 1)
         }
-        if (selected) Icon(Icons.Filled.Check, null, tint = accent)
+        if (selected) Icon(Icons.Filled.Check, null, tint = Color.White)
     }
 }
 
