@@ -133,8 +133,14 @@ public class NotificationDotsPreference extends Preference
         boolean serviceEnabled = true;
         if (enabled) {
             // Check if the listener is enabled or not.
-            String enabledListeners = Settings.Secure.getString(
-                    getContext().getContentResolver(), NOTIFICATION_ENABLED_LISTENERS);
+            String enabledListeners;
+            try {
+                enabledListeners = Settings.Secure.getString(
+                        getContext().getContentResolver(), NOTIFICATION_ENABLED_LISTENERS);
+            } catch (SecurityException e) {
+                // Non-system app: restricted settings keys throw on read.
+                enabledListeners = null;
+            }
             ComponentName myListener =
                     new ComponentName(getContext(), NotificationListener.class);
             serviceEnabled = enabledListeners != null &&
