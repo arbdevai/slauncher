@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SLauncher own icon: two text lines (drawer 2-line labels).
+     Solid white fill: donor ic_allapps_search uses ?attr fill which
+     fails to resolve in the settings theme and renders invisible. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4,5h16v2.4H4zM4,10.8h16v2.4H4zM4,16.6h10V19H4z"/>
+</vector>
