@@ -1,5 +1,8 @@
 package com.android.launcher3.icons;
 
+// SLauncher single-module build: R lives in app namespace.
+import com.android.launcher3.R;
+
 import static android.graphics.Paint.ANTI_ALIAS_FLAG;
 import static android.graphics.Paint.DITHER_FLAG;
 import static android.graphics.Paint.FILTER_BITMAP_FLAG;
