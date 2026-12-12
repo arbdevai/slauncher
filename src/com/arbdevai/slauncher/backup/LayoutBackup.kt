@@ -68,6 +68,7 @@ object LayoutBackup {
                 .put("iconPack", ThemePrefs.iconPack(ctx))
                 .put("iconStyle", ThemePrefs.iconStyle(ctx))
                 .put("iconSizePercent", ThemePrefs.iconSizePercent(ctx))
+                .put("drawerOpacityPercent", ThemePrefs.drawerOpacityPercent(ctx))
                 .put("themedIcons", lp.get(LauncherPrefs.THEMED_ICONS))
                 .put("twoLineLabels", lp.get(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE))
                 .put(
@@ -239,6 +240,16 @@ object LayoutBackup {
                     ).coerceIn(
                         ThemePrefs.ICON_SIZE_MIN_PERCENT,
                         ThemePrefs.ICON_SIZE_MAX_PERCENT
+                    )
+                )
+                .putInt(
+                    ThemePrefs.KEY_DRAWER_OPACITY_PERCENT,
+                    p.optInt(
+                        "drawerOpacityPercent",
+                        ThemePrefs.DRAWER_OPACITY_DEFAULT_PERCENT
+                    ).coerceIn(
+                        ThemePrefs.DRAWER_OPACITY_MIN_PERCENT,
+                        ThemePrefs.DRAWER_OPACITY_MAX_PERCENT
                     )
                 )
                 .apply()
