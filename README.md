@@ -68,3 +68,47 @@ File JSON, dibuat/dibaca dari Pengaturan SLauncher → Cadangan layout
 - Import memvalidasi `format` + `version`, mencadangkan layout sekarang ke
   `filesDir/last-layout-backup.json`, lalu mengganti isi tabel dalam satu
   transaksi dan me-reload model.
+
+## Gaya ikon bawaan (v0.4.0)
+
+Icon pack bawaan di dalam SLauncher (Pengaturan → Grid & paket ikon),
+bukan APK terpisah, jadi mencakup **semua** aplikasi. Satu sumber aktif:
+memilih gaya bawaan mengosongkan paket ikon eksternal dan sebaliknya;
+"Bawaan" kembali ke ikon asli. Bentuk ikon tetap dari mask sistem
+(Wallpaper & gaya), tidak ada picker bentuk kedua.
+
+- **S Fresh** (gaya utama): ikon asli tetap berwarna dan dikenali,
+  dipoles terukur — saturasi ×1.18, kontras ×1.06, brightness +5/255 —
+  di atas tile bersih konsisten (warna tile diambil dari tepi ikon itu
+  sendiri lalu ditenangkan, ikon transparan/legacy dapat tile terang
+  `#F7F8FA`), dengan padding seragam di dalam mask sistem. Faktor
+  sengaja ringan supaya warna brand tidak neon.
+- **S Volt**: tile gelap `#101214`, glyph lime `#C6F135`.
+- **S Mono**: tile terang `#F2F2F2`, glyph hitam `#141619`.
+- **S Warna**: tile warna dominan aplikasi, glyph putih (hitam bila tile
+  terang).
+
+Glyph Volt/Mono/Warna diambil dari layer monochrome aplikasi
+(`AdaptiveIconDrawable.getMonochrome`, jalur themed-icon donor). Aplikasi
+tanpa layer monochrome memakai glyph alpha yang digenerate dari ikon
+aslinya (luminansi, contrast-stretch, flip bila latar ikon terang) —
+prinsip yang sama dengan `MonochromeIconFactory` donor. Hasilnya
+`AdaptiveIconDrawable` tanpa layer monochrome, jadi warna ikon bertema
+sistem tidak menimpa gaya terpilih. Bitmap hasil render di-cache
+IconCache donor; id gaya masuk `getSystemIconState()` sehingga ganti
+gaya menginvalidasi cache dan me-reload model.
+
+Menambah gaya: tambah id + warna di
+`src/com/arbdevai/slauncher/theme/BuiltinIconStyles.java` (`build()`)
+dan satu baris `StyleRow` di `SLauncherSettingsActivity.kt`; pratinjau
+di setting dirender dari aplikasi nyata lewat mesin yang sama.
+
+### Rencana fase berikut: icon pack APK terpisah
+
+Paket ikon APK statis (appfilter) hanya bisa memetakan aplikasi yang
+digambar satu-satu; aplikasi tak terpetakan jatuh ke ikon asli tanpa
+polesan. Karena itu gaya dinamis di dalam launcher didahulukan.
+Fase berikut: APK icon pack terpisah yang drawable-nya memakai hasil
+polesan S Fresh untuk aplikasi populer, dipetakan lewat `appfilter.xml`
+— jalur paket eksternal di SLauncher sudah mendukung format itu, dan
+pengguna launcher lain bisa ikut memakainya.
