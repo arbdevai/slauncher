@@ -457,7 +457,16 @@ public class ModelDbController {
     private AutoInstallsLayout createWorkspaceLoaderFromAppRestriction(
             LauncherWidgetHolder widgetHolder) {
         ContentResolver cr = mContext.getContentResolver();
-        String blobHandlerDigest = Settings.Secure.getString(cr, LAYOUT_DIGEST_KEY);
+        String blobHandlerDigest;
+        String authority;
+        try {
+            blobHandlerDigest = Settings.Secure.getString(cr, LAYOUT_DIGEST_KEY);
+            authority = Settings.Secure.getString(cr, "launcher3.layout.provider");
+        } catch (SecurityException e) {
+            // Non-system app: restricted settings keys throw on read.
+            Log.w(TAG, "Layout provider settings not readable", e);
+            return null;
+        }
         if (!TextUtils.isEmpty(blobHandlerDigest)) {
             BlobStoreManager blobManager = mContext.getSystemService(BlobStoreManager.class);
             try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(
@@ -471,7 +480,6 @@ public class ModelDbController {
             }
         }
 
-        String authority = Settings.Secure.getString(cr, "launcher3.layout.provider");
         if (TextUtils.isEmpty(authority)) {
             return null;
         }
