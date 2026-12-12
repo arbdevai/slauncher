@@ -426,7 +426,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
      * Only if actual text can be displayed in two line, the {@code true} value will be effective.
      */
     protected boolean shouldUseTwoLine() {
-        return isCurrentLanguageEnglish() && (mDisplay == DISPLAY_ALL_APPS
+        // SLauncher: donor gates two-line labels to English; our users are
+        // Indonesian, so the toggle itself is the gate.
+        return (mDisplay == DISPLAY_ALL_APPS
                 || mDisplay == DISPLAY_PREDICTION_ROW) && (Flags.enableTwolineToggle()
                 && LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE.get(getContext()));
     }
