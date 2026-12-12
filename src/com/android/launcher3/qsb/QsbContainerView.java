@@ -71,8 +71,14 @@ public class QsbContainerView extends FrameLayout {
     @WorkerThread
     @Nullable
     public static String getSearchWidgetPackageName(@NonNull Context context) {
-        String providerPkg = Settings.Global.getString(context.getContentResolver(),
-                SEARCH_PROVIDER_SETTINGS_KEY);
+        String providerPkg;
+        try {
+            providerPkg = Settings.Global.getString(context.getContentResolver(),
+                    SEARCH_PROVIDER_SETTINGS_KEY);
+        } catch (SecurityException e) {
+            // Non-system app: restricted settings keys throw on read.
+            providerPkg = null;
+        }
         if (providerPkg == null) {
             SearchManager searchManager = context.getSystemService(SearchManager.class);
             ComponentName componentName = searchManager.getGlobalSearchActivity();
