@@ -24,6 +24,7 @@ import android.database.ContentObserver;
 import android.net.Uri;
 import android.os.Handler;
 import android.provider.Settings;
+import android.util.Log;
 
 import java.util.HashMap;
 import java.util.List;
@@ -142,12 +143,22 @@ public class SettingsCache extends ContentObserver implements SafeCloseable {
     private boolean updateValue(Uri keyUri, int defaultValue) {
         String key = keyUri.getLastPathSegment();
         boolean newVal;
-        if (keyUri.toString().startsWith(SYSTEM_URI_PREFIX)) {
-            newVal = Settings.System.getInt(mResolver, key, defaultValue) == 1;
-        } else if (keyUri.toString().startsWith(GLOBAL_URI_PREFIX)) {
-            newVal = Settings.Global.getInt(mResolver, key, defaultValue) == 1;
-        } else { // SETTING_SECURE
-            newVal = Settings.Secure.getInt(mResolver, key, defaultValue) == 1;
+        try {
+            if (keyUri.toString().startsWith(SYSTEM_URI_PREFIX)) {
+                newVal = Settings.System.getInt(mResolver, key, defaultValue) == 1;
+            } else if (keyUri.toString().startsWith(GLOBAL_URI_PREFIX)) {
+                newVal = Settings.Global.getInt(mResolver, key, defaultValue) == 1;
+            } else { // SETTING_SECURE
+                newVal = Settings.Secure.getInt(mResolver, key, defaultValue) == 1;
+            }
+        } catch (SecurityException e) {
+            // SLauncher is a normal app, not a system app: since Android S,
+            // @hide settings keys without @Readable (e.g.
+            // touchpad_natural_scrolling, nav_bar_kids_mode) throw
+            // SecurityException on read. Fall back to the default instead
+            // of crashing (proven crash 2026-12-12, Launcher.onCreate).
+            Log.w("SettingsCache", "Settings key not readable, using default: " + key, e);
+            newVal = defaultValue == 1;
         }
 
         mKeyCache.put(keyUri, newVal);
