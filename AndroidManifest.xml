@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- In-app update: check/download releases from GitHub and hand
+         the verified APK to the system installer. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     
     <permission
@@ -179,6 +183,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- In-app update APK hand-off to the system installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.arbdevai.slauncher.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- [b/197780098] Disable eager initialization of Jetpack libraries. -->
         <provider
