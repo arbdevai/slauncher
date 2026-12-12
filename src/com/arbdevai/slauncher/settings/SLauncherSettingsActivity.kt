@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,7 +24,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -79,6 +82,22 @@ private object T {
     val muted = Color(0xFFA8ADB3)
     val divider = Color(0xFF2E3236)
     val bg = Color(0xFF141619)
+    // Solid per-category tile colors (system accent read grey on the
+    // user's wallpaper; white icons stay readable on all of these).
+    val catTampilan = Color(0xFF0E7C86)
+    val catGrid = Color(0xFF1A73E8)
+    val catHome = Color(0xFFE8710A)
+    val catBackup = Color(0xFF188038)
+    val catLainnya = Color(0xFF7B1FA2)
+}
+
+private enum class Page(val title: String, val sub: String) {
+    HOME("Pengaturan SLauncher", "Tema, layar utama, dan cadangan layout"),
+    TAMPILAN("Tampilan", "Wallpaper, gaya, dan ikon bertema"),
+    GRID("Grid & paket ikon", "Ukuran grid dan paket ikon"),
+    LAYAR("Layar utama", "Notifikasi, label, dan perilaku home"),
+    CADANGAN("Cadangan layout", "Simpan dan pulihkan layout"),
+    LAINNYA("Lainnya", "Opsi bawaan Launcher3"),
 }
 
 class SLauncherSettingsActivity : ComponentActivity() {
@@ -128,6 +147,8 @@ private fun SettingsScreen() {
     }
     val listenerOn = remember(badgeTick) { isListenerEnabled(ctx) }
 
+    var page by remember { mutableStateOf(Page.HOME) }
+    BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
     var pendingImport by remember { mutableStateOf<LayoutBackup.Parsed?>(null) }
     var importReport by remember { mutableStateOf<String?>(null) }
 
@@ -170,15 +191,44 @@ private fun SettingsScreen() {
                 .padding(horizontal = T.margin)
         ) {
             Spacer(Modifier.height(24.dp))
-            Text("Pengaturan SLauncher", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = T.ink)
-            Text("Tema, layar utama, dan cadangan layout", fontSize = 13.sp, color = T.muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (page != Page.HOME) {
+                    Icon(
+                        Icons.Filled.ArrowBack, "Kembali", tint = T.ink,
+                        modifier = Modifier.size(24.dp).clickable { page = Page.HOME },
+                    )
+                    Spacer(Modifier.width(T.gap))
+                }
+                Column {
+                    Text(page.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = T.ink)
+                    Text(page.sub, fontSize = 13.sp, color = T.muted)
+                }
+            }
             Spacer(Modifier.height(24.dp))
 
+            if (page == Page.HOME) {
+                CategoryRow("Tampilan", "Wallpaper, gaya, ikon bertema",
+                    R.drawable.ic_palette, T.catTampilan) { page = Page.TAMPILAN }
+                HorizontalDivider(color = T.divider)
+                CategoryRow("Grid & paket ikon", "Ukuran grid, paket ikon",
+                    R.drawable.ic_apps, T.catGrid) { page = Page.GRID }
+                HorizontalDivider(color = T.divider)
+                CategoryRow("Layar utama", "Notifikasi, label drawer, rotasi",
+                    R.drawable.ic_select_windows, T.catHome) { page = Page.LAYAR }
+                HorizontalDivider(color = T.divider)
+                CategoryRow("Cadangan layout", "Simpan dan pulihkan layout",
+                    R.drawable.ic_pin, T.catBackup) { page = Page.CADANGAN }
+                HorizontalDivider(color = T.divider)
+                CategoryRow("Lainnya", "Opsi bawaan Launcher3",
+                    R.drawable.ic_setting, T.catLainnya) { page = Page.LAINNYA }
+            }
+
+            if (page == Page.TAMPILAN) {
             Section("Tampilan")
             NavRow(
                 "Wallpaper & gaya",
                 "Bentuk ikon dan warna dari sistem",
-                R.drawable.ic_palette, accent,
+                R.drawable.ic_palette, T.catTampilan,
             ) {
                 try {
                     ctx.startActivity(
@@ -194,20 +244,21 @@ private fun SettingsScreen() {
             ToggleRow(
                 "Ikon bertema",
                 "Ikon monokrom mengikuti warna sistem",
-                R.drawable.ic_visibility, accent, mono,
+                R.drawable.ic_visibility, T.catTampilan, mono,
             ) { v ->
                 mono = v
                 launcherPrefs.put(LauncherPrefs.THEMED_ICONS, v)
             }
-            Spacer(Modifier.height(24.dp))
+            }
 
+            if (page == Page.GRID) {
             Section("Ukuran grid")
             gridOptions.forEachIndexed { i, opt ->
                 if (i > 0) HorizontalDivider(color = T.divider)
                 SelectRow(
                     "${opt.numColumns} × ${opt.numRows}",
                     if (opt.name == gridName) "Dipakai sekarang" else "Ketuk untuk memakai",
-                    R.drawable.ic_apps, accent, opt.name == gridName,
+                    R.drawable.ic_apps, T.catGrid, opt.name == gridName,
                 ) {
                     if (opt.name != gridName) {
                         gridName = opt.name
@@ -222,13 +273,13 @@ private fun SettingsScreen() {
             Spacer(Modifier.height(24.dp))
 
             Section("Paket ikon")
-            PackRow("Bawaan", "Ikon asli aplikasi", null, pack.isEmpty(), accent) {
+            PackRow("Bawaan", "Ikon asli aplikasi", null, pack.isEmpty(), T.catGrid) {
                 pack = ""
                 prefs.edit().putString(ThemePrefs.KEY_ICON_PACK, "").apply()
             }
             packs.forEach { p ->
                 HorizontalDivider(color = T.divider)
-                PackRow(p.label, p.pkg, p.icon, pack == p.pkg, accent) {
+                PackRow(p.label, p.pkg, p.icon, pack == p.pkg, T.catGrid) {
                     pack = p.pkg
                     prefs.edit().putString(ThemePrefs.KEY_ICON_PACK, p.pkg).apply()
                 }
@@ -240,8 +291,9 @@ private fun SettingsScreen() {
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
-            Spacer(Modifier.height(24.dp))
+            }
 
+            if (page == Page.LAYAR) {
             Section("Layar utama")
             NavRow(
                 "Titik notifikasi",
@@ -250,7 +302,7 @@ private fun SettingsScreen() {
                     !listenerOn -> "Perlu izin akses notifikasi"
                     else -> "Aktif"
                 },
-                R.drawable.ic_touch, accent,
+                R.drawable.ic_touch, T.catHome,
             ) {
                 badgeTick++
                 val intent = if (badgeOn && !listenerOn) {
@@ -269,7 +321,7 @@ private fun SettingsScreen() {
             ToggleRow(
                 "Label drawer 2 baris",
                 "Nama aplikasi panjang tidak terpotong",
-                R.drawable.ic_allapps_search, accent, twoLine,
+                R.drawable.ic_two_lines, T.catHome, twoLine,
             ) { v ->
                 twoLine = v
                 launcherPrefs.put(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE, v)
@@ -279,7 +331,7 @@ private fun SettingsScreen() {
             ToggleRow(
                 "Tambah ikon aplikasi baru",
                 "Aplikasi baru langsung ke layar utama",
-                R.drawable.ic_install_no_shadow, accent, addIcon,
+                R.drawable.ic_install_no_shadow, T.catHome, addIcon,
             ) { v ->
                 addIcon = v
                 LauncherPrefs.getPrefs(ctx).edit()
@@ -289,18 +341,19 @@ private fun SettingsScreen() {
             ToggleRow(
                 "Putar layar utama",
                 "Ikuti rotasi perangkat",
-                R.drawable.ic_split_horizontal, accent, rotation,
+                R.drawable.ic_split_horizontal, T.catHome, rotation,
             ) { v ->
                 rotation = v
                 launcherPrefs.put(LauncherPrefs.ALLOW_ROTATION, v)
             }
-            Spacer(Modifier.height(24.dp))
+            }
 
+            if (page == Page.CADANGAN) {
             Section("Cadangan layout")
             NavRow(
                 "Simpan layout",
                 "Home, dock, folder, widget, dan tema",
-                R.drawable.ic_pin, accent,
+                R.drawable.ic_pin, T.catBackup,
             ) {
                 val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
                 exportLauncher.launch("slauncher-layout-$stamp.json")
@@ -309,23 +362,25 @@ private fun SettingsScreen() {
             NavRow(
                 "Pulihkan layout",
                 "Layout sekarang dicadangkan dulu otomatis",
-                R.drawable.ic_widget, accent,
+                R.drawable.ic_widget, T.catBackup,
             ) {
                 importLauncher.launch(arrayOf("application/json", "*/*"))
             }
-            Spacer(Modifier.height(24.dp))
+            }
 
+            if (page == Page.LAINNYA) {
             Section("Lainnya")
             NavRow(
                 "Pengaturan lanjutan",
                 "Opsi bawaan Launcher3",
-                null, accent,
+                R.drawable.ic_setting, T.catLainnya,
             ) {
                 ctx.startActivity(
                     Intent().setComponent(
                         ComponentName(ctx, "com.android.launcher3.settings.SettingsActivity")
                     )
                 )
+            }
             }
             Spacer(Modifier.height(32.dp))
         }
@@ -426,6 +481,24 @@ private fun IconTile(iconRes: Int?, accent: Color) {
                 tint = Color.White, modifier = Modifier.size(20.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun CategoryRow(
+    title: String, sub: String, iconRes: Int, color: Color, onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(T.row).clickable { onClick() },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(iconRes, color)
+        Spacer(Modifier.width(T.gap))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, color = T.ink)
+            Text(sub, fontSize = 13.sp, color = T.muted, maxLines = 1)
+        }
+        Icon(Icons.Filled.KeyboardArrowRight, null, tint = T.muted)
     }
 }
 
