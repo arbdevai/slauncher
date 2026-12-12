@@ -97,8 +97,12 @@ public class AllAppsState extends LauncherState {
 
     @Override
     public int getWorkspaceScrimColor(Launcher launcher) {
-        return launcher.getDeviceProfile().isTablet
+        int color = launcher.getDeviceProfile().isTablet
                 ? launcher.getResources().getColor(R.color.widgets_picker_scrim)
                 : Themes.getAttrColor(launcher, R.attr.allAppsScrimColor);
+        // SLauncher: user drawer-background opacity (default 100% =
+        // donor opaque). Read at every state transition, so a change
+        // in settings applies on the next drawer open.
+        return com.arbdevai.slauncher.theme.ThemePrefs.withDrawerOpacity(launcher, color);
     }
 }
