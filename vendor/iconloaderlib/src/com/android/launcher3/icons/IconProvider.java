@@ -29,6 +29,8 @@ import android.annotation.TargetApi;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
+
+import androidx.core.content.ContextCompat;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
@@ -290,7 +292,8 @@ public class IconProvider {
             IntentFilter packageFilter = new IntentFilter(ACTION_OVERLAY_CHANGED);
             packageFilter.addDataScheme("package");
             packageFilter.addDataSchemeSpecificPart("android", PatternMatcher.PATTERN_LITERAL);
-            mContext.registerReceiver(this, packageFilter, null, handler);
+            ContextCompat.registerReceiver(mContext, this, packageFilter, null, handler,
+                    ContextCompat.RECEIVER_NOT_EXPORTED);
 
             if (mCalendar != null || mClock != null) {
                 final IntentFilter filter = new IntentFilter(ACTION_TIMEZONE_CHANGED);
@@ -298,7 +301,8 @@ public class IconProvider {
                     filter.addAction(Intent.ACTION_TIME_CHANGED);
                     filter.addAction(ACTION_DATE_CHANGED);
                 }
-                mContext.registerReceiver(this, filter, null, handler);
+                ContextCompat.registerReceiver(mContext, this, filter, null, handler,
+                        ContextCompat.RECEIVER_NOT_EXPORTED);
             }
         }
 
