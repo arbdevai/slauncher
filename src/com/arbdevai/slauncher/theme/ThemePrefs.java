@@ -25,6 +25,10 @@ public final class ThemePrefs {
     public static final String PREFS = "slauncher_theme";
     public static final String KEY_ICON_PACK = "icon_pack";
     public static final String KEY_ICON_STYLE = "icon_style";
+    public static final String KEY_ICON_SIZE_PERCENT = "icon_size_percent";
+    public static final int ICON_SIZE_MIN_PERCENT = 80;
+    public static final int ICON_SIZE_MAX_PERCENT = 120;
+    public static final int ICON_SIZE_DEFAULT_PERCENT = 100;
     public static final int DEFAULT_ACCENT = 0xFF1A73E8;
 
     private ThemePrefs() {}
@@ -40,6 +44,24 @@ public final class ThemePrefs {
     /** Built-in icon style id (BuiltinIconStyles), "" when inactive. */
     public static String iconStyle(Context c) {
         return prefs(c).getString(KEY_ICON_STYLE, "");
+    }
+
+    /**
+     * User icon-size scale, percent of the grid's own icon size.
+     * The grid (device_profiles.xml via InvariantDeviceProfile) stays
+     * the single source of the base size; this is only a multiplier
+     * applied to copies of its iconSize/allAppsIconSize arrays in
+     * InvariantDeviceProfile.initGrid, so home, dock, drawer and
+     * folder children all scale together and donor cell-fit guards
+     * still shrink icons that would overflow their cell.
+     */
+    public static int iconSizePercent(Context c) {
+        int p = prefs(c).getInt(KEY_ICON_SIZE_PERCENT, ICON_SIZE_DEFAULT_PERCENT);
+        return Math.max(ICON_SIZE_MIN_PERCENT, Math.min(ICON_SIZE_MAX_PERCENT, p));
+    }
+
+    public static float iconSizeFactor(Context c) {
+        return iconSizePercent(c) / 100f;
     }
 
     /** Read-only system accent (dynamic color), for our own settings UI. */
