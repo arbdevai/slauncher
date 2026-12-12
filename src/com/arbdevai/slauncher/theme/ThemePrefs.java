@@ -14,14 +14,17 @@ import android.os.Build;
  * GridCustomizationsProvider and shape/accent come from system overlays /
  * dynamic color, already proven working on the user's LineageOS 21.
  * We deliberately do NOT keep a second source of truth for those.
- * The only theme choice stored here is the icon pack, which the system
- * does not provide. When a pack is selected it wins over the app icon;
- * apps without a pack drawable fall back to their normal (system-shaped,
- * possibly themed) icon.
+ * The theme choices stored here are the ones the system does not
+ * provide: an external icon pack, or a built-in SLauncher icon style
+ * (see BuiltinIconStyles). Exactly one source is active at a time —
+ * selecting one clears the other in settings. When a pack is selected
+ * it wins over the app icon; apps without a pack drawable fall back to
+ * their normal (system-shaped, possibly themed) icon.
  */
 public final class ThemePrefs {
     public static final String PREFS = "slauncher_theme";
     public static final String KEY_ICON_PACK = "icon_pack";
+    public static final String KEY_ICON_STYLE = "icon_style";
     public static final int DEFAULT_ACCENT = 0xFF1A73E8;
 
     private ThemePrefs() {}
@@ -32,6 +35,11 @@ public final class ThemePrefs {
 
     public static String iconPack(Context c) {
         return prefs(c).getString(KEY_ICON_PACK, "");
+    }
+
+    /** Built-in icon style id (BuiltinIconStyles), "" when inactive. */
+    public static String iconStyle(Context c) {
+        return prefs(c).getString(KEY_ICON_STYLE, "");
     }
 
     /** Read-only system accent (dynamic color), for our own settings UI. */
