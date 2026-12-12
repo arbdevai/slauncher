@@ -114,7 +114,8 @@ object LayoutBackup {
         false
     }
 
-    fun parse(ctx: Context, uri: Uri): Parsed? = try {
+    fun parse(ctx: Context, uri: Uri): Parsed? {
+        return try {
         val text = ctx.contentResolver.openInputStream(uri)?.use {
             it.readBytes().toString(Charsets.UTF_8)
         } ?: return null
@@ -123,8 +124,9 @@ object LayoutBackup {
         if (root.optInt("version", -1) != VERSION) return null
         if (root.optJSONArray("items") == null) return null
         Parsed(root)
-    } catch (e: Exception) {
-        null
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** Returns a user-facing report (Indonesian). */
