@@ -298,7 +298,13 @@ public class QsbContainerView extends FrameLayout {
         }
 
         public boolean isQsbEnabled() {
-            return FeatureFlags.QSB_ON_FIRST_SCREEN && !shouldShowFirstPageWidget();
+            // SLauncher: QSB lives in the hotseat (below the dock, Pixel-style),
+            // so QSB_ON_FIRST_SCREEN is false. The workspace container is only
+            // inflated when that flag is true (Workspace.bindAndInitFirstWorkspaceScreen),
+            // while Hotseat always inflates search_container_hotseat. Gating on
+            // QSB_ON_FIRST_SCREEN here left the hotseat fragment empty and the
+            // search bar invisible.
+            return !shouldShowFirstPageWidget();
         }
 
         protected Bundle createBindOptions() {
