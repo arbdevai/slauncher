@@ -18,8 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,12 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.android.launcher3.R
 import com.arbdevai.slauncher.theme.ThemePrefs
 
 // Design tokens (android_mobile_ui_precision): spacing 4/8/12/16/24,
@@ -53,7 +52,6 @@ private object T {
     val ink = Color(0xFF1B1B1F)
     val muted = Color(0xFF5F6368)
     val divider = Color(0xFFE3E5E8)
-    val tileBg = Color(0xFFF1F3F4)
 }
 
 class SLauncherSettingsActivity : ComponentActivity() {
@@ -92,11 +90,11 @@ private fun SettingsScreen() {
             Text("Tema dan tampilan layar utama", fontSize = 13.sp, color = T.muted)
             Spacer(Modifier.height(24.dp))
 
-            Section("Tampilan sistem", Icons.Filled.Star)
+            Section("Tampilan sistem")
             NavRow(
                 "Wallpaper & gaya",
                 "Bentuk ikon, warna, dan ikon bertema dari sistem",
-                Icons.Filled.Star, accent,
+                R.drawable.ic_palette, accent,
             ) {
                 // Same picker as long-press home (OptionsPopupView).
                 try {
@@ -105,19 +103,13 @@ private fun SettingsScreen() {
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
                 } catch (e: Exception) {
-                    Toast.makeText(ctx, "Picker wallpaper tidak ditemukan", Toast.LENGTH_SHORT)
+                    Toast.makeText(ctx, "Pemilih wallpaper tidak ditemukan", Toast.LENGTH_SHORT)
                         .show()
                 }
             }
             Spacer(Modifier.height(24.dp))
 
-            Section("Icon pack", Icons.Filled.Settings)
-            Text(
-                "Icon pack menggantikan ikon aplikasi. Aplikasi yang tidak ada " +
-                    "di pack tetap memakai ikon bawaan dengan gaya sistem.",
-                fontSize = 13.sp, color = T.muted,
-            )
-            Spacer(Modifier.height(8.dp))
+            Section("Paket ikon")
             PackRow("Bawaan", "Ikon asli aplikasi", null, pack.isEmpty(), accent) {
                 pack = ""
                 prefs.edit().putString(ThemePrefs.KEY_ICON_PACK, "").apply()
@@ -131,19 +123,18 @@ private fun SettingsScreen() {
             }
             if (packs.isEmpty()) {
                 Text(
-                    "Belum ada icon pack terpasang. Pasang icon pack dari Play Store, " +
-                        "lalu kembali ke sini.",
+                    "Belum ada paket ikon terpasang.",
                     fontSize = 13.sp, color = T.muted,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
             Spacer(Modifier.height(24.dp))
 
-            Section("Lainnya", Icons.Filled.Settings)
+            Section("Lainnya")
             NavRow(
                 "Pengaturan lanjutan",
                 "Badge notifikasi dan opsi bawaan",
-                Icons.Filled.Settings, accent,
+                R.drawable.ic_ps_settings, accent,
             ) {
                 ctx.startActivity(
                     Intent().setComponent(
@@ -157,32 +148,33 @@ private fun SettingsScreen() {
 }
 
 @Composable
-private fun Section(title: String, icon: ImageVector) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = T.muted, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = T.muted)
-    }
+private fun Section(title: String) {
+    Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = T.muted)
     Spacer(Modifier.height(T.gap))
 }
 
 @Composable
-private fun IconTile(icon: ImageVector, accent: Color) {
+private fun IconTile(iconRes: Int, accent: Color) {
     Box(
-        Modifier.size(T.tile).clip(RoundedCornerShape(12.dp)).background(T.tileBg),
+        Modifier.size(T.tile).clip(RoundedCornerShape(T.radius)).background(accent),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp)) }
+    ) {
+        Icon(
+            painterResource(iconRes), null,
+            tint = Color.White, modifier = Modifier.size(20.dp),
+        )
+    }
 }
 
 @Composable
 private fun NavRow(
-    title: String, sub: String, icon: ImageVector, accent: Color, onClick: () -> Unit,
+    title: String, sub: String, iconRes: Int, accent: Color, onClick: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().height(T.row).clickable { onClick() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(icon, accent)
+        IconTile(iconRes, accent)
         Spacer(Modifier.width(T.gap))
         Column {
             Text(title, fontSize = 15.sp, color = T.ink)
@@ -203,7 +195,7 @@ private fun PackRow(
         if (icon != null) {
             Image(icon.asImageBitmap(), null, Modifier.size(T.tile))
         } else {
-            IconTile(Icons.Filled.Settings, accent)
+            IconTile(R.drawable.ic_apps, accent)
         }
         Spacer(Modifier.width(T.gap))
         Column(Modifier.weight(1f)) {
