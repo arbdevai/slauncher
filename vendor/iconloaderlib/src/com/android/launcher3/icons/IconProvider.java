@@ -16,6 +16,9 @@
 
 package com.android.launcher3.icons;
 
+// SLauncher single-module build: R lives in app namespace.
+import com.android.launcher3.R;
+
 import static android.content.Intent.ACTION_DATE_CHANGED;
 import static android.content.Intent.ACTION_TIMEZONE_CHANGED;
 import static android.content.Intent.ACTION_TIME_CHANGED;
