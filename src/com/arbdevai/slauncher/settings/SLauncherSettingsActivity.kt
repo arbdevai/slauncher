@@ -123,6 +123,9 @@ private fun SettingsScreen() {
     var iconSizePercent by remember {
         mutableIntStateOf(ThemePrefs.iconSizePercent(ctx))
     }
+    var drawerOpacity by remember {
+        mutableIntStateOf(ThemePrefs.drawerOpacityPercent(ctx))
+    }
     val packs = remember { discoverPacks(ctx.packageManager) }
     // Real installed apps as preview samples; previews render through
     // the same BuiltinIconStyles engine as home/drawer icons.
@@ -272,6 +275,39 @@ private fun SettingsScreen() {
             ) { v ->
                 mono = v
                 launcherPrefs.put(LauncherPrefs.THEMED_ICONS, v)
+            }
+            Spacer(Modifier.height(24.dp))
+            Section("Latar drawer")
+            Text(
+                "Kepekatan latar $drawerOpacity%",
+                fontSize = 15.sp, color = T.ink,
+            )
+            Text(
+                "Makin kecil makin tembus wallpaper; minimal 40% agar label tetap terbaca",
+                fontSize = 13.sp, color = T.muted,
+            )
+            Slider(
+                value = drawerOpacity.toFloat(),
+                onValueChange = { drawerOpacity = it.toInt() },
+                onValueChangeFinished = {
+                    // Read at every All Apps state transition, so it
+                    // applies on the next drawer open, no restart.
+                    prefs.edit()
+                        .putInt(ThemePrefs.KEY_DRAWER_OPACITY_PERCENT, drawerOpacity)
+                        .apply()
+                    Toast.makeText(
+                        ctx, "Latar drawer $drawerOpacity% diterapkan",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+                valueRange = ThemePrefs.DRAWER_OPACITY_MIN_PERCENT.toFloat()..
+                    ThemePrefs.DRAWER_OPACITY_MAX_PERCENT.toFloat(),
+                steps = 11,
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Text("40%", fontSize = 12.sp, color = T.muted)
+                Spacer(Modifier.weight(1f))
+                Text("100%", fontSize = 12.sp, color = T.muted)
             }
             }
 
