@@ -385,6 +385,9 @@
     <dimen name="taskbar_stashed_size">0dp</dimen>
     <dimen name="qsb_widget_height">56dp</dimen>
     <dimen name="qsb_shadow_height">0dp</dimen>
+    <!-- SLauncher: side margin of the hotseat QSB pill on phone grids,
+         where hotseatQsbWidth is not calculated (non-scalable grid). -->
+    <dimen name="qsb_side_margin">16dp</dimen>
     <dimen name="min_hotseat_icon_space">18dp</dimen>
     <dimen name="max_hotseat_icon_space">50dp</dimen>
     <dimen name="min_hotseat_qsb_width">0dp</dimen>
