@@ -314,6 +314,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 Themes.getAttrColor(getContext(), R.attr.materialColorSurfaceDim);
         updateBackgroundVisibility(mActivityContext.getDeviceProfile());
         mSearchUiManager.initializeSearch(this);
+        applySearchPillOpacity();
     }
 
     @Override
@@ -770,7 +771,32 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
     }
 
+    /**
+     * SLauncher: apply the user drawer opacity to the search pill
+     * background drawable (bg_all_apps_searchbox, opaque
+     * popupColorPrimary in the donor). Only the drawable alpha
+     * changes; pill text/hint stay fully opaque and readable. The
+     * pill sits over the translucent scrim, so at the 40% floor its
+     * composite is still ~64% dark behind light text. Called from
+     * updateHeaderScroll (reset + scroll) and onFinishInflate, so a
+     * settings change applies on the next drawer open.
+     */
+    private void applySearchPillOpacity() {
+        if (mSearchContainer == null) {
+            return;
+        }
+        android.graphics.drawable.Drawable bg = mSearchContainer.getBackground();
+        if (bg != null) {
+            int alpha = Math.round(255f * com.arbdevai.slauncher.theme.ThemePrefs
+                    .drawerOpacityPercent(getContext()) / 100f);
+            if (bg.getAlpha() != alpha) {
+                bg.mutate().setAlpha(alpha);
+            }
+        }
+    }
+
     protected void updateHeaderScroll(int scrolledOffset) {
+        applySearchPillOpacity();
         float prog1 = Utilities.boundToRange((float) scrolledOffset / mHeaderThreshold, 0f, 1f);
         int headerColor = getHeaderColor(prog1);
         int tabsAlpha = mHeader.getPeripheralProtectionHeight() == 0 ? 0
@@ -1417,9 +1443,33 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mHeaderPaint.setAlpha(255);
         } else {
             mHeaderPaint.setColor(mHeaderColor);
-            mHeaderPaint.setAlpha((int) (getAlpha() * Color.alpha(mHeaderColor)));
+            // SLauncher: this rect is drawn ON TOP of the ScrimView
+            // background, which already carries the user drawer
+            // opacity. Painting the header at the same alpha again
+            // composites twice (40% over 40% = 64%) and leaves a
+            // darker band behind the search pill. Paint only the
+            // incremental alpha needed for the header region to
+            // reach the target total, so at rest it adds nothing and
+            // the region is exactly as translucent as the drawer
+            // body; scrolling labels are covered precisely as much
+            // as the background. At 100% opacity keep donor behavior
+            // (opaque protection color while scrolling).
+            float targetAlpha = getAlpha() * Color.alpha(mHeaderColor) / 255f;
+            float scrimAlpha = mScrimView == null ? 0f
+                    : mScrimView.getAlpha()
+                            * Color.alpha(mScrimView.getBackgroundColor()) / 255f;
+            int paintAlpha;
+            if (targetAlpha >= 0.999f) {
+                paintAlpha = 255;
+            } else if (scrimAlpha >= targetAlpha) {
+                paintAlpha = 0;
+            } else {
+                paintAlpha = Math.round(255f
+                        * (targetAlpha - scrimAlpha) / (1f - scrimAlpha));
+            }
+            mHeaderPaint.setAlpha(paintAlpha);
         }
-        if (mHeaderPaint.getColor() == mScrimColor || mHeaderPaint.getColor() == 0) {
+        if (mHeaderColor == 0) {
             return;
         }
 
