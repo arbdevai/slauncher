@@ -30,7 +30,7 @@ public final class Flags {
     public static boolean enableTaskbarPinning() { return false; }
     public static boolean enableTwoPaneLauncherSettings() { return false; }
     public static boolean enableTwolineAllapps() { return false; }
-    public static boolean enableTwolineToggle() { return false; }
+    public static boolean enableTwolineToggle() { return true; } // SLauncher: two-line drawer labels are a user setting
     public static boolean enableUnfoldStateAnimation() { return false; }
     public static boolean enableUnfoldedTwoPanePicker() { return false; }
     public static boolean enableWorkspaceInflation() { return false; }
