@@ -112,3 +112,15 @@ Fase berikut: APK icon pack terpisah yang drawable-nya memakai hasil
 polesan S Fresh untuk aplikasi populer, dipetakan lewat `appfilter.xml`
 — jalur paket eksternal di SLauncher sudah mendukung format itu, dan
 pengguna launcher lain bisa ikut memakainya.
+
+## Pembaruan dalam aplikasi (v0.4.2)
+
+CI menerbitkan satu GitHub Release per versi (tag `vX.Y.Z`, asset
+`SLauncher-vX.Y.Z.apk`, idempotent: rilis yang sudah ada hanya
+asset-nya yang diganti). Di aplikasi: Pengaturan SLauncher → Lainnya →
+Pembaruan membaca `releases/latest` repo publik ini (tanpa token),
+membandingkan versi semantik numerik, mengunduh APK streaming dengan
+progres ke `cacheDir/updates`, lalu memverifikasi ukuran, nama paket,
+versionCode lebih tinggi, dan tanda tangan yang sama dengan aplikasi
+terpasang sebelum menawarkan pemasangan lewat FileProvider +
+installer sistem.
