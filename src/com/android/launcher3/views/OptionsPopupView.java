@@ -258,8 +258,10 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
     private static boolean startSettings(View view) {
         TestLogging.recordEvent(TestProtocol.SEQUENCE_MAIN, "start: startSettings");
         Launcher launcher = Launcher.getLauncher(view.getContext());
-        launcher.startActivity(new Intent(Intent.ACTION_APPLICATION_PREFERENCES)
-                .setPackage(launcher.getPackageName())
+        // SLauncher: long-press Settings opens our Compose settings screen.
+        launcher.startActivity(new Intent()
+                .setClassName(launcher.getPackageName(),
+                        "com.arbdevai.slauncher.settings.SLauncherSettingsActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         return true;
     }
