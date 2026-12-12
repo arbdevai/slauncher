@@ -135,10 +135,11 @@ private fun SettingsScreen() {
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
-            val ok = LayoutBackup.exportTo(ctx, uri)
+            val error = LayoutBackup.exportTo(ctx, uri)
             Toast.makeText(
                 ctx,
-                if (ok) "Layout tersimpan" else "Gagal menyimpan layout",
+                if (error == null) "Layout tersimpan"
+                else "Gagal menyimpan layout: $error",
                 Toast.LENGTH_LONG,
             ).show()
         }
