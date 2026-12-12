@@ -67,6 +67,7 @@ object LayoutBackup {
             "prefs", JSONObject()
                 .put("iconPack", ThemePrefs.iconPack(ctx))
                 .put("iconStyle", ThemePrefs.iconStyle(ctx))
+                .put("iconSizePercent", ThemePrefs.iconSizePercent(ctx))
                 .put("themedIcons", lp.get(LauncherPrefs.THEMED_ICONS))
                 .put("twoLineLabels", lp.get(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE))
                 .put(
@@ -231,6 +232,15 @@ object LayoutBackup {
             ThemePrefs.prefs(ctx).edit()
                 .putString(ThemePrefs.KEY_ICON_PACK, p.optString("iconPack", ""))
                 .putString(ThemePrefs.KEY_ICON_STYLE, p.optString("iconStyle", ""))
+                .putInt(
+                    ThemePrefs.KEY_ICON_SIZE_PERCENT,
+                    p.optInt(
+                        "iconSizePercent", ThemePrefs.ICON_SIZE_DEFAULT_PERCENT
+                    ).coerceIn(
+                        ThemePrefs.ICON_SIZE_MIN_PERCENT,
+                        ThemePrefs.ICON_SIZE_MAX_PERCENT
+                    )
+                )
                 .apply()
             if (p.has("themedIcons")) lp.put(LauncherPrefs.THEMED_ICONS, p.optBoolean("themedIcons"))
             if (p.has("twoLineLabels")) {
@@ -250,6 +260,10 @@ object LayoutBackup {
             idp.parseAllGridOptions(ctx).any { it.name == gridName }
         ) {
             idp.setCurrentGrid(ctx, gridName)
+        } else {
+            // Same grid: still re-init so restored iconSizePercent
+            // applies immediately (setCurrentGrid does this itself).
+            idp.onConfigChanged(ctx)
         }
         LauncherAppState.getInstance(ctx).model.forceReload()
 
