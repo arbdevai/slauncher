@@ -1168,7 +1168,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         setLayoutParams(mlp);
 
         if (!grid.isVerticalBarLayout() || FeatureFlags.enableResponsiveWorkspace()) {
-            int topPadding = grid.allAppsPadding.top;
+            // SLauncher: donor top padding left the search pill floating far
+            // below the status bar (measured ~32dp gap on device). Pull it up
+            // by the header top margin, leaving a 2dp gap.
+            int gap = getResources().getDimensionPixelSize(R.dimen.all_apps_search_top_gap);
+            int pullUp = getResources().getDimensionPixelSize(
+                    R.dimen.all_apps_header_top_margin) - gap;
+            int topPadding = Math.max(gap, grid.allAppsPadding.top - pullUp);
             if (isSearchBarFloating() && !grid.isTablet) {
                 topPadding += getResources().getDimensionPixelSize(
                         R.dimen.all_apps_additional_top_padding_floating_search);
