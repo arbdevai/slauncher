@@ -29,6 +29,7 @@ import android.util.Log;
 import com.android.launcher3.R;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.util.Themes;
+import com.arbdevai.slauncher.theme.BuiltinIconStyles;
 import com.arbdevai.slauncher.theme.IconPackManager;
 import com.arbdevai.slauncher.theme.ThemePrefs;
 
@@ -73,25 +74,37 @@ public class LauncherIconProvider extends IconProvider {
 
     @Override
     public String getSystemIconState() {
-        // Icon pack is part of icon state so cache invalidates on change.
+        // Icon pack/style are part of icon state so cache invalidates
+        // on change.
         return super.getSystemIconState() + (mSupportsIconTheme ? ",with-theme" : ",no-theme")
-                + ",pack=" + ThemePrefs.iconPack(mContext);
+                + ",pack=" + ThemePrefs.iconPack(mContext)
+                + ",style=" + ThemePrefs.iconStyle(mContext);
     }
 
-    // SLauncher: selected icon pack wins over the app icon; apps missing
-    // from the pack fall back to the normal system-shaped/themed icon.
+    // SLauncher: exactly one icon source is active. A selected external
+    // pack wins over the app icon (apps missing from the pack fall back
+    // to the normal system-shaped/themed icon); otherwise a selected
+    // built-in style restyles the normal icon (see BuiltinIconStyles).
     @Override
     public Drawable getIcon(LauncherActivityInfo info, int iconDpi) {
         Drawable packIcon = IconPackManager.getPackIcon(
                 mContext, info.getComponentName(), iconDpi);
-        return packIcon != null ? packIcon : super.getIcon(info, iconDpi);
+        if (packIcon != null) {
+            return packIcon;
+        }
+        return BuiltinIconStyles.apply(mContext, super.getIcon(info, iconDpi),
+                info.getComponentName().getPackageName());
     }
 
     @Override
     public Drawable getIcon(ActivityInfo info, int iconDpi) {
         Drawable packIcon = IconPackManager.getPackIcon(mContext,
                 new ComponentName(info.packageName, info.name), iconDpi);
-        return packIcon != null ? packIcon : super.getIcon(info, iconDpi);
+        if (packIcon != null) {
+            return packIcon;
+        }
+        return BuiltinIconStyles.apply(mContext, super.getIcon(info, iconDpi),
+                info.packageName);
     }
 
     private Map<String, ThemeData> getThemedIconMap() {
