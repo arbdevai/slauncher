@@ -53,6 +53,7 @@ import android.util.Log;
 import android.util.LongSparseArray;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
@@ -629,11 +630,12 @@ public class LoaderTask implements Runnable {
         mBgDataModel.updateShortcutPinnedState(context);
 
         if (!Utilities.isBootCompleted() && !mPendingPackages.isEmpty()) {
-            context.registerReceiver(
+            ContextCompat.registerReceiver(context,
                     new SdCardAvailableReceiver(mApp, mPendingPackages),
                     new IntentFilter(Intent.ACTION_BOOT_COMPLETED),
                     null,
-                    MODEL_EXECUTOR.getHandler());
+                    MODEL_EXECUTOR.getHandler(),
+                    ContextCompat.RECEIVER_NOT_EXPORTED);
         }
     }
 
