@@ -15,9 +15,26 @@ android {
         applicationId "com.arbdevai.slauncher"
         minSdk 30
         targetSdk 34
-        versionCode 2
-        versionName "0.1.1-baseline"
+        versionCode 3
+        versionName "0.1.2-baseline"
         vectorDrawables.useSupportLibrary = true
+    }
+
+    // Consistent release signing: CI decodes the existing Slauncher release
+    // keystore from GitHub secrets (same key as the old Compose Slauncher)
+    // and passes it via env, mirroring archive/compose-v1. Debug builds on
+    // ephemeral CI runners get a NEW debug certificate every run, which
+    // breaks update installs; release signing pins the certificate.
+    signingConfigs {
+        release {
+            def ks = System.getenv("RELEASE_KEYSTORE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -26,6 +43,9 @@ android {
         }
         release {
             minifyEnabled false
+            if (System.getenv("RELEASE_KEYSTORE")) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
