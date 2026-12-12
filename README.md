@@ -39,3 +39,32 @@ Yang ditulis sendiri (plumbing):
 
 GitHub Actions: `./gradlew assembleDebug` (JDK 17), artifact
 `SLauncher-v0.1.0-baseline-debug.apk`.
+
+## Format cadangan layout (v0.3.0)
+
+File JSON, dibuat/dibaca dari Pengaturan SLauncher → Cadangan layout
+(Storage Access Framework, user memilih lokasi file).
+
+```json
+{
+  "format": "slauncher-layout",
+  "version": 1,
+  "exportedAt": 1734000000000,
+  "grid":  { "name": "5_by_5", "rows": 5, "cols": 5 },
+  "prefs": { "iconPack": "", "themedIcons": false, "twoLineLabels": false,
+             "addIconToHome": true, "allowRotation": false },
+  "screens": [1, 2],
+  "items": [ { "_id": 1, "title": "...", "intent": "...", "itemType": 0,
+               "container": -100, "screen": 1, "cellX": 0, "cellY": 0,
+               "spanX": 1, "spanY": 1, "profileId": 0, "rank": 0 } ]
+}
+```
+
+- `items` adalah baris tabel `favorites` donor (home/dock/folder/widget)
+  tanpa blob ikon dan tanpa `appWidgetId` (tidak portabel antar-install).
+- Widget hanya menyimpan `appWidgetProvider`; saat import dipasang ulang
+  lewat jalur restore donor (alokasi id baru + bind; bila perlu persetujuan
+  user, widget menampilkan UI ketuk-untuk-menyiapkan).
+- Import memvalidasi `format` + `version`, mencadangkan layout sekarang ke
+  `filesDir/last-layout-backup.json`, lalu mengganti isi tabel dalam satu
+  transaksi dan me-reload model.
