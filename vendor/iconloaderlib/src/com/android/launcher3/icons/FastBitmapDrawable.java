@@ -16,6 +16,9 @@
 
 package com.android.launcher3.icons;
 
+// SLauncher single-module build: R lives in app namespace.
+import com.android.launcher3.R;
+
 import static com.android.launcher3.icons.BaseIconFactory.getBadgeSizeForIconSize;
 import static com.android.launcher3.icons.BitmapInfo.FLAG_NO_BADGE;
 import static com.android.launcher3.icons.BitmapInfo.FLAG_THEMED;
