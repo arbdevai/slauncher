@@ -6,6 +6,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.provider.BaseColumns
+import android.util.Log
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherPrefs
@@ -74,9 +75,16 @@ object LayoutBackup {
                 .put("allowRotation", lp.get(LauncherPrefs.ALLOW_ROTATION))
         )
         val db = db(ctx)
+        // Donor DB v27 dropped the workspaceScreens table; screen order is
+        // implicit in ascending desktop screen ids (see DatabaseHelper
+        // upgrade case 27). Querying the old table was the export failure
+        // proven in logcat: "no such table: workspaceScreens".
         val screens = JSONArray()
-        db.query("workspaceScreens", arrayOf(BaseColumns._ID), null, null, null, null, "screenRank")
-            .use { c -> while (c.moveToNext()) screens.put(c.getLong(0)) }
+        db.query(
+            true, Favorites.TABLE_NAME, arrayOf(Favorites.SCREEN),
+            "${Favorites.CONTAINER} = ?", arrayOf(Favorites.CONTAINER_DESKTOP.toString()),
+            null, null, Favorites.SCREEN, null,
+        ).use { c -> while (c.moveToNext()) screens.put(c.getLong(0)) }
         root.put("screens", screens)
 
         val cols = arrayOf(
@@ -105,13 +113,16 @@ object LayoutBackup {
         return root
     }
 
-    fun exportTo(ctx: Context, uri: Uri): Boolean = try {
+    /** Returns null on success, or a user-facing error detail. */
+    fun exportTo(ctx: Context, uri: Uri): String? = try {
         val text = buildJson(ctx).toString(2)
-        ctx.contentResolver.openOutputStream(uri, "wt")?.use {
-            it.write(text.toByteArray(Charsets.UTF_8))
-        } != null
+        val stream = ctx.contentResolver.openOutputStream(uri, "wt")
+            ?: return "Penyimpanan menolak membuka file tujuan."
+        stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+        null
     } catch (e: Exception) {
-        false
+        Log.e("SLauncherBackup", "export failed", e)
+        e.message ?: e.javaClass.simpleName
     }
 
     fun parse(ctx: Context, uri: Uri): Parsed? {
@@ -136,12 +147,13 @@ object LayoutBackup {
             File(ctx.filesDir, AUTO_BACKUP)
                 .writeText(buildJson(ctx).toString(2), Charsets.UTF_8)
         } catch (e: Exception) {
-            return "Gagal mencadangkan layout sekarang, pemulihan dibatalkan."
+            Log.e("SLauncherBackup", "auto-backup before import failed", e)
+            return "Gagal mencadangkan layout sekarang (${e.message}), " +
+                "pemulihan dibatalkan."
         }
 
         val root = parsed.root
         val items = root.optJSONArray("items") ?: JSONArray()
-        val screens = root.optJSONArray("screens") ?: JSONArray()
         val missingWidgets = mutableListOf<String>()
         var widgetCount = 0
         var restored = 0
@@ -150,13 +162,8 @@ object LayoutBackup {
         db.beginTransaction()
         try {
             db.delete(Favorites.TABLE_NAME, null, null)
-            db.delete("workspaceScreens", null, null)
-            for (i in 0 until screens.length()) {
-                val v = ContentValues()
-                v.put(BaseColumns._ID, screens.optLong(i))
-                v.put("screenRank", i)
-                db.insert("workspaceScreens", null, v)
-            }
+            // No workspaceScreens table since donor DB v27: desktop screen
+            // ids on the favorites rows themselves carry the page order.
             for (i in 0 until items.length()) {
                 val o = items.optJSONObject(i) ?: continue
                 val v = ContentValues()
@@ -210,8 +217,9 @@ object LayoutBackup {
             }
             db.setTransactionSuccessful()
         } catch (e: Exception) {
-            return "Pemulihan gagal di tengah jalan; layout lama tetap utuh " +
-                "karena transaksi dibatalkan."
+            Log.e("SLauncherBackup", "import failed", e)
+            return "Pemulihan gagal di tengah jalan (${e.message}); layout lama " +
+                "tetap utuh karena transaksi dibatalkan."
         } finally {
             db.endTransaction()
         }
