@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SLauncher own icon: download arrow into a tray (in-app update).
+     Solid white fill, same reason as ic_two_lines. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10,3h4v7.2l2.6,-2.6L18,9l-6,6 -6,-6 1.4,-1.4L10,10.2zM4,18h16v2.4H4z"/>
+</vector>
