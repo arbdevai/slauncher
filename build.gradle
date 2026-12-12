@@ -4,6 +4,7 @@
 plugins {
     id "com.android.application" version "8.7.3"
     id "org.jetbrains.kotlin.android" version "2.0.21"
+    id "org.jetbrains.kotlin.plugin.compose" version "2.0.21"
     id "com.google.protobuf" version "0.9.4"
 }
 
@@ -73,6 +74,8 @@ android {
         }
     }
 
+    buildFeatures { compose true }
+
     lint {
         abortOnError false
         checkReleaseBuilds false
@@ -116,4 +119,10 @@ dependencies {
     implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.8.7"
     implementation "com.google.android.material:material:1.12.0"
     implementation "com.google.protobuf:protobuf-javalite:3.25.5"
+    // Compose ONLY for SLauncher settings screens; launcher core stays View-based.
+    implementation platform("androidx.compose:compose-bom:2024.09.03")
+    implementation "androidx.activity:activity-compose:1.9.3"
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.material3:material3"
+    implementation "androidx.compose.material:material-icons-core"
 }
