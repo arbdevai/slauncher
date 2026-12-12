@@ -6,8 +6,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.VectorDrawable
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,6 +37,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherPrefs
@@ -274,7 +278,7 @@ private fun SettingsScreen() {
             ToggleRow(
                 "Tambah ikon aplikasi baru",
                 "Aplikasi baru langsung ke layar utama",
-                R.drawable.ic_launcher_home, accent, addIcon,
+                R.drawable.ic_install_no_shadow, accent, addIcon,
             ) { v ->
                 addIcon = v
                 LauncherPrefs.getPrefs(ctx).edit()
@@ -390,10 +394,31 @@ private fun IconTile(iconRes: Int?, accent: Color) {
         contentAlignment = Alignment.Center,
     ) {
         if (iconRes != null) {
-            Icon(
-                painterResource(iconRes), null,
-                tint = Color.White, modifier = Modifier.size(20.dp),
-            )
+            // painterResource hanya menerima VectorDrawable/raster;
+            // adaptive-icon dan layer drawable melempar
+            // IllegalArgumentException (crash v0.3.0: ic_launcher_home).
+            // Render non-vector lewat ImageView platform supaya tipe
+            // drawable apa pun tidak bisa menjatuhkan layar setting.
+            val ctx = LocalContext.current
+            val drawable = remember(iconRes) {
+                ContextCompat.getDrawable(ctx, iconRes)
+            }
+            if (drawable is VectorDrawable) {
+                Icon(
+                    painterResource(iconRes), null,
+                    tint = Color.White, modifier = Modifier.size(20.dp),
+                )
+            } else {
+                AndroidView(
+                    factory = { c ->
+                        ImageView(c).apply {
+                            setImageDrawable(drawable)
+                            setColorFilter(android.graphics.Color.WHITE)
+                        }
+                    },
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         } else {
             Icon(
                 Icons.Filled.Settings, null,
