@@ -120,6 +120,9 @@ private fun SettingsScreen() {
     val launcherPrefs = remember { LauncherPrefs.get(ctx) }
     var pack by remember { mutableStateOf(ThemePrefs.iconPack(ctx)) }
     var style by remember { mutableStateOf(ThemePrefs.iconStyle(ctx)) }
+    var iconSizePercent by remember {
+        mutableIntStateOf(ThemePrefs.iconSizePercent(ctx))
+    }
     val packs = remember { discoverPacks(ctx.packageManager) }
     // Real installed apps as preview samples; previews render through
     // the same BuiltinIconStyles engine as home/drawer icons.
@@ -290,6 +293,46 @@ private fun SettingsScreen() {
                         ).show()
                     }
                 }
+            }
+            Spacer(Modifier.height(24.dp))
+
+            Section("Ukuran ikon")
+            Text(
+                "$iconSizePercent% dari ukuran grid",
+                fontSize = 15.sp, color = T.ink,
+            )
+            Text(
+                "Berlaku di layar utama, dock, dan drawer",
+                fontSize = 13.sp, color = T.muted,
+            )
+            Slider(
+                value = iconSizePercent.toFloat(),
+                onValueChange = { iconSizePercent = it.toInt() },
+                onValueChangeFinished = {
+                    // Grid stays the base-size source of truth; the
+                    // percent only scales it in InvariantDeviceProfile.
+                    // onConfigChanged re-inits the grid and notifies
+                    // Launcher (same path as setCurrentGrid), so the
+                    // new size applies without a manual restart.
+                    prefs.edit()
+                        .putInt(ThemePrefs.KEY_ICON_SIZE_PERCENT, iconSizePercent)
+                        .apply()
+                    idp.onConfigChanged(ctx)
+                    Toast.makeText(
+                        ctx, "Ukuran ikon $iconSizePercent% diterapkan",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+                valueRange = ThemePrefs.ICON_SIZE_MIN_PERCENT.toFloat()..
+                    ThemePrefs.ICON_SIZE_MAX_PERCENT.toFloat(),
+                steps = 7,
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Text("80%", fontSize = 12.sp, color = T.muted)
+                Spacer(Modifier.weight(1f))
+                Text("100%", fontSize = 12.sp, color = T.muted)
+                Spacer(Modifier.weight(1f))
+                Text("120%", fontSize = 12.sp, color = T.muted)
             }
             Spacer(Modifier.height(24.dp))
 
