@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SLauncher in-app update: only the downloaded update APK in
+     cacheDir/updates is exposed to the system installer. -->
+<paths>
+    <cache-path
+        name="updates"
+        path="updates/" />
+</paths>
