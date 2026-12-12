@@ -1,14 +1,18 @@
 package com.arbdevai.slauncher.settings
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,19 +36,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.android.launcher3.InvariantDeviceProfile
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
+import com.android.launcher3.notification.NotificationListener
+import com.android.launcher3.util.SettingsCache
+import com.arbdevai.slauncher.backup.LayoutBackup
 import com.arbdevai.slauncher.theme.ThemePrefs
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 // Design tokens (android_mobile_ui_precision): spacing 4/8/12/16/24,
 // screen margin 16, gap 12, radius 16, text levels 20/15/13/12,
-// row 56dp, icon tile 36dp. Dark solid (consistent with drawer/menu,
-// not navy), solid accent (system
-// dynamic color, read-only), no navy, no decorative dots, no glass.
+// row 56dp, icon tile 36dp. Dark solid #141619 (consistent with
+// drawer/menu, not navy), solid accent (system dynamic color,
+// read-only), no decorative dots, no glass.
 //
-// Icon shape / accent / themed icons belong to the SYSTEM Wallpaper &
-// style picker (proven working on LineageOS 21; it writes themed_icons
-// through our GridCustomizationsProvider). This screen only links to it
-// and adds what the system does not provide: icon packs.
+// Sources of truth (audited, no duplicates):
+// - Icon shape/accent: SYSTEM Wallpaper & style picker.
+// - Themed (mono) icons: LauncherPrefs.THEMED_ICONS — the same pref the
+//   system picker writes via GridCustomizationsProvider; toggling here
+//   and in the picker stay in sync.
+// - Grid: InvariantDeviceProfile GRID_NAME via setCurrentGrid — the same
+//   path GridCustomizationsProvider uses for the system picker.
+// - Badge: Settings.Secure notification_badging (system-owned, cannot be
+//   written by a normal app) + NotificationListener access. This screen
+//   shows real status and deep-links to the correct system page.
+// - Two-line drawer labels / add-icon / rotation: donor prefs with real
+//   consumers in core.
 private object T {
     val margin = 16.dp
     val gap = 12.dp
@@ -73,9 +93,65 @@ private data class PackInfo(val pkg: String, val label: String, val icon: Bitmap
 private fun SettingsScreen() {
     val ctx = LocalContext.current
     val prefs = remember { ThemePrefs.prefs(ctx) }
+    val launcherPrefs = remember { LauncherPrefs.get(ctx) }
     var pack by remember { mutableStateOf(ThemePrefs.iconPack(ctx)) }
     val packs = remember { discoverPacks(ctx.packageManager) }
     val accent = Color(ThemePrefs.accentColor(ctx))
+
+    var mono by remember { mutableStateOf(launcherPrefs.get(LauncherPrefs.THEMED_ICONS)) }
+    var twoLine by remember {
+        mutableStateOf(launcherPrefs.get(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE))
+    }
+    var addIcon by remember {
+        mutableStateOf(LauncherPrefs.getPrefs(ctx).getBoolean("pref_add_icon_to_home", true))
+    }
+    var rotation by remember { mutableStateOf(launcherPrefs.get(LauncherPrefs.ALLOW_ROTATION)) }
+
+    val idp = remember { InvariantDeviceProfile.INSTANCE.get(ctx) }
+    val gridOptions = remember { idp.parseAllGridOptions(ctx) }
+    var gridName by remember {
+        mutableStateOf(
+            gridOptions.firstOrNull {
+                it.numRows == idp.numRows && it.numColumns == idp.numColumns
+            }?.name ?: ""
+        )
+    }
+
+    // Badge status is re-read on every recomposition trigger below.
+    var badgeTick by remember { mutableIntStateOf(0) }
+    val badgeOn = remember(badgeTick) {
+        SettingsCache.INSTANCE.get(ctx).getValue(SettingsCache.NOTIFICATION_BADGING_URI)
+    }
+    val listenerOn = remember(badgeTick) { isListenerEnabled(ctx) }
+
+    var pendingImport by remember { mutableStateOf<LayoutBackup.Parsed?>(null) }
+    var importReport by remember { mutableStateOf<String?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val ok = LayoutBackup.exportTo(ctx, uri)
+            Toast.makeText(
+                ctx,
+                if (ok) "Layout tersimpan" else "Gagal menyimpan layout",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val parsed = LayoutBackup.parse(ctx, uri)
+            if (parsed == null) {
+                Toast.makeText(ctx, "File bukan cadangan SLauncher yang valid", Toast.LENGTH_LONG)
+                    .show()
+            } else {
+                pendingImport = parsed
+            }
+        }
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -90,16 +166,15 @@ private fun SettingsScreen() {
         ) {
             Spacer(Modifier.height(24.dp))
             Text("Pengaturan SLauncher", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = T.ink)
-            Text("Tema dan tampilan layar utama", fontSize = 13.sp, color = T.muted)
+            Text("Tema, layar utama, dan cadangan layout", fontSize = 13.sp, color = T.muted)
             Spacer(Modifier.height(24.dp))
 
-            Section("Tampilan sistem")
+            Section("Tampilan")
             NavRow(
                 "Wallpaper & gaya",
-                "Bentuk ikon, warna, dan ikon bertema dari sistem",
+                "Bentuk ikon dan warna dari sistem",
                 R.drawable.ic_palette, accent,
             ) {
-                // Same picker as long-press home (OptionsPopupView).
                 try {
                     ctx.startActivity(
                         Intent(Intent.ACTION_SET_WALLPAPER)
@@ -108,6 +183,35 @@ private fun SettingsScreen() {
                 } catch (e: Exception) {
                     Toast.makeText(ctx, "Pemilih wallpaper tidak ditemukan", Toast.LENGTH_SHORT)
                         .show()
+                }
+            }
+            HorizontalDivider(color = T.divider)
+            ToggleRow(
+                "Ikon bertema",
+                "Ikon monokrom mengikuti warna sistem",
+                R.drawable.ic_visibility, accent, mono,
+            ) { v ->
+                mono = v
+                launcherPrefs.put(LauncherPrefs.THEMED_ICONS, v)
+            }
+            Spacer(Modifier.height(24.dp))
+
+            Section("Ukuran grid")
+            gridOptions.forEachIndexed { i, opt ->
+                if (i > 0) HorizontalDivider(color = T.divider)
+                SelectRow(
+                    "${opt.numColumns} × ${opt.numRows}",
+                    if (opt.name == gridName) "Dipakai sekarang" else "Ketuk untuk memakai",
+                    R.drawable.ic_apps, accent, opt.name == gridName,
+                ) {
+                    if (opt.name != gridName) {
+                        gridName = opt.name
+                        idp.setCurrentGrid(ctx, opt.name)
+                        Toast.makeText(
+                            ctx, "Grid ${opt.numColumns} × ${opt.numRows} diterapkan",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -133,10 +237,83 @@ private fun SettingsScreen() {
             }
             Spacer(Modifier.height(24.dp))
 
+            Section("Layar utama")
+            NavRow(
+                "Titik notifikasi",
+                when {
+                    !badgeOn -> "Mati di pengaturan sistem"
+                    !listenerOn -> "Perlu izin akses notifikasi"
+                    else -> "Aktif"
+                },
+                R.drawable.ic_touch, accent,
+            ) {
+                badgeTick++
+                val intent = if (badgeOn && !listenerOn) {
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                } else {
+                    Intent("android.settings.NOTIFICATION_SETTINGS")
+                }
+                try {
+                    ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) {
+                    Toast.makeText(ctx, "Pengaturan notifikasi tidak ditemukan", Toast.LENGTH_SHORT)
+                        .show()
+                }
+            }
+            HorizontalDivider(color = T.divider)
+            ToggleRow(
+                "Label drawer 2 baris",
+                "Nama aplikasi panjang tidak terpotong",
+                R.drawable.ic_allapps_search, accent, twoLine,
+            ) { v ->
+                twoLine = v
+                launcherPrefs.put(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE, v)
+                idp.onConfigChanged(ctx)
+            }
+            HorizontalDivider(color = T.divider)
+            ToggleRow(
+                "Tambah ikon aplikasi baru",
+                "Aplikasi baru langsung ke layar utama",
+                R.drawable.ic_launcher_home, accent, addIcon,
+            ) { v ->
+                addIcon = v
+                LauncherPrefs.getPrefs(ctx).edit()
+                    .putBoolean("pref_add_icon_to_home", v).apply()
+            }
+            HorizontalDivider(color = T.divider)
+            ToggleRow(
+                "Putar layar utama",
+                "Ikuti rotasi perangkat",
+                R.drawable.ic_split_horizontal, accent, rotation,
+            ) { v ->
+                rotation = v
+                launcherPrefs.put(LauncherPrefs.ALLOW_ROTATION, v)
+            }
+            Spacer(Modifier.height(24.dp))
+
+            Section("Cadangan layout")
+            NavRow(
+                "Simpan layout",
+                "Home, dock, folder, widget, dan tema",
+                R.drawable.ic_pin, accent,
+            ) {
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+                exportLauncher.launch("slauncher-layout-$stamp.json")
+            }
+            HorizontalDivider(color = T.divider)
+            NavRow(
+                "Pulihkan layout",
+                "Layout sekarang dicadangkan dulu otomatis",
+                R.drawable.ic_widget, accent,
+            ) {
+                importLauncher.launch(arrayOf("application/json", "*/*"))
+            }
+            Spacer(Modifier.height(24.dp))
+
             Section("Lainnya")
             NavRow(
                 "Pengaturan lanjutan",
-                "Badge notifikasi dan opsi bawaan",
+                "Opsi bawaan Launcher3",
                 null, accent,
             ) {
                 ctx.startActivity(
@@ -147,7 +324,57 @@ private fun SettingsScreen() {
             }
             Spacer(Modifier.height(32.dp))
         }
+
+        pendingImport?.let { parsed ->
+            AlertDialog(
+                onDismissRequest = { pendingImport = null },
+                title = { Text("Pulihkan layout?") },
+                text = {
+                    Text(
+                        "Cadangan berisi ${parsed.itemCount} item" +
+                            (parsed.gridLabel?.let { ", grid $it" } ?: "") +
+                            ". Layout sekarang dicadangkan otomatis dan bisa " +
+                            "dipulihkan dari file cadangan terakhir."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingImport = null
+                        importReport = LayoutBackup.importParsed(ctx, parsed)
+                        // Refresh visible state after import.
+                        pack = ThemePrefs.iconPack(ctx)
+                        mono = launcherPrefs.get(LauncherPrefs.THEMED_ICONS)
+                        twoLine = launcherPrefs.get(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE)
+                        badgeTick++
+                    }) { Text("Pulihkan") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingImport = null }) { Text("Batal") }
+                },
+            )
+        }
+        importReport?.let { report ->
+            AlertDialog(
+                onDismissRequest = { importReport = null },
+                title = { Text("Hasil pemulihan") },
+                text = { Text(report) },
+                confirmButton = {
+                    TextButton(onClick = { importReport = null }) { Text("OK") }
+                },
+            )
+        }
     }
+}
+
+private fun isListenerEnabled(ctx: Context): Boolean {
+    val enabled = try {
+        Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners")
+    } catch (e: SecurityException) {
+        null
+    } ?: return false
+    val mine = ComponentName(ctx, NotificationListener::class.java)
+    return enabled.contains(mine.flattenToString()) ||
+        enabled.contains(mine.flattenToShortString())
 }
 
 @Composable
@@ -186,10 +413,48 @@ private fun NavRow(
     ) {
         IconTile(iconRes, accent)
         Spacer(Modifier.width(T.gap))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp, color = T.ink)
-            Text(sub, fontSize = 13.sp, color = T.muted)
+            Text(sub, fontSize = 13.sp, color = T.muted, maxLines = 1)
         }
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    title: String, sub: String, iconRes: Int?, accent: Color,
+    checked: Boolean, onChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(T.row).clickable { onChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(iconRes, accent)
+        Spacer(Modifier.width(T.gap))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, color = T.ink)
+            Text(sub, fontSize = 13.sp, color = T.muted, maxLines = 1)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun SelectRow(
+    title: String, sub: String, iconRes: Int?, accent: Color,
+    selected: Boolean, onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(T.row).clickable { onClick() },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(iconRes, accent)
+        Spacer(Modifier.width(T.gap))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, color = T.ink)
+            Text(sub, fontSize = 13.sp, color = T.muted, maxLines = 1)
+        }
+        if (selected) Icon(Icons.Filled.Check, null, tint = Color.White)
     }
 }
 
