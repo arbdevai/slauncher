@@ -20,9 +20,9 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p artifacts
-          cp build/outputs/apk/debug/*.apk artifacts/SLauncher-v0.1.0-baseline-debug.apk
+          cp build/outputs/apk/debug/*.apk artifacts/SLauncher-v0.1.1-baseline-debug.apk
           ls -lh artifacts/
       - uses: actions/upload-artifact@v4
         with:
-          name: SLauncher-v0.1.0-baseline-debug
+          name: SLauncher-v0.1.1-baseline-debug
           path: artifacts/*.apk
