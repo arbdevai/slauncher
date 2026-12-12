@@ -15,7 +15,11 @@
  */
 package com.android.launcher3.icons;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
+import android.content.pm.LauncherActivityInfo;
+import android.graphics.drawable.Drawable;
 import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
 import android.text.TextUtils;
@@ -25,6 +29,8 @@ import android.util.Log;
 import com.android.launcher3.R;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.util.Themes;
+import com.arbdevai.slauncher.theme.IconPackManager;
+import com.arbdevai.slauncher.theme.ThemePrefs;
 
 import org.xmlpull.v1.XmlPullParser;
 
@@ -67,7 +73,25 @@ public class LauncherIconProvider extends IconProvider {
 
     @Override
     public String getSystemIconState() {
-        return super.getSystemIconState() + (mSupportsIconTheme ? ",with-theme" : ",no-theme");
+        // Icon pack is part of icon state so cache invalidates on change.
+        return super.getSystemIconState() + (mSupportsIconTheme ? ",with-theme" : ",no-theme")
+                + ",pack=" + ThemePrefs.iconPack(mContext);
+    }
+
+    // SLauncher: selected icon pack wins over the app icon; apps missing
+    // from the pack fall back to the normal system-shaped/themed icon.
+    @Override
+    public Drawable getIcon(LauncherActivityInfo info, int iconDpi) {
+        Drawable packIcon = IconPackManager.getPackIcon(
+                mContext, info.getComponentName(), iconDpi);
+        return packIcon != null ? packIcon : super.getIcon(info, iconDpi);
+    }
+
+    @Override
+    public Drawable getIcon(ActivityInfo info, int iconDpi) {
+        Drawable packIcon = IconPackManager.getPackIcon(mContext,
+                new ComponentName(info.packageName, info.name), iconDpi);
+        return packIcon != null ? packIcon : super.getIcon(info, iconDpi);
     }
 
     private Map<String, ThemeData> getThemedIconMap() {
