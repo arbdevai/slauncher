@@ -49,6 +49,7 @@ import com.android.launcher3.R
 import com.android.launcher3.notification.NotificationListener
 import com.android.launcher3.util.SettingsCache
 import com.arbdevai.slauncher.backup.LayoutBackup
+import com.arbdevai.slauncher.theme.BuiltinIconStyles
 import com.arbdevai.slauncher.theme.ThemePrefs
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -118,7 +119,27 @@ private fun SettingsScreen() {
     val prefs = remember { ThemePrefs.prefs(ctx) }
     val launcherPrefs = remember { LauncherPrefs.get(ctx) }
     var pack by remember { mutableStateOf(ThemePrefs.iconPack(ctx)) }
+    var style by remember { mutableStateOf(ThemePrefs.iconStyle(ctx)) }
     val packs = remember { discoverPacks(ctx.packageManager) }
+    // Real installed apps as preview samples; previews render through
+    // the same BuiltinIconStyles engine as home/drawer icons.
+    val samples = remember { sampleAppComponents(ctx) }
+    fun selectStyle(id: String) {
+        style = id
+        pack = ""
+        prefs.edit()
+            .putString(ThemePrefs.KEY_ICON_STYLE, id)
+            .putString(ThemePrefs.KEY_ICON_PACK, "")
+            .apply()
+    }
+    fun selectPack(pkg: String) {
+        pack = pkg
+        style = ""
+        prefs.edit()
+            .putString(ThemePrefs.KEY_ICON_PACK, pkg)
+            .putString(ThemePrefs.KEY_ICON_STYLE, "")
+            .apply()
+    }
     val accent = Color(ThemePrefs.accentColor(ctx))
 
     var mono by remember { mutableStateOf(launcherPrefs.get(LauncherPrefs.THEMED_ICONS)) }
@@ -272,24 +293,61 @@ private fun SettingsScreen() {
             }
             Spacer(Modifier.height(24.dp))
 
-            Section("Paket ikon")
-            PackRow("Bawaan", "Ikon asli aplikasi", null, pack.isEmpty(), T.catGrid) {
-                pack = ""
-                prefs.edit().putString(ThemePrefs.KEY_ICON_PACK, "").apply()
-            }
-            packs.forEach { p ->
-                HorizontalDivider(color = T.divider)
-                PackRow(p.label, p.pkg, p.icon, pack == p.pkg, T.catGrid) {
-                    pack = p.pkg
-                    prefs.edit().putString(ThemePrefs.KEY_ICON_PACK, p.pkg).apply()
-                }
-            }
+            Section("Gaya ikon bawaan")
+            // Before/after proof for the main style, rendered from
+            // real installed apps through the same engine.
+            Text("Sebelum", fontSize = 12.sp, color = T.muted)
+            Spacer(Modifier.height(4.dp))
+            PreviewStrip(rememberPreviewBitmaps(ctx, samples, ""))
+            Spacer(Modifier.height(8.dp))
+            Text("Sesudah S Fresh", fontSize = 12.sp, color = T.muted)
+            Spacer(Modifier.height(4.dp))
+            PreviewStrip(rememberPreviewBitmaps(ctx, samples, BuiltinIconStyles.STYLE_FRESH))
+            Spacer(Modifier.height(T.gap))
+            StyleRow(
+                "Bawaan", "Ikon asli aplikasi tanpa polesan",
+                rememberPreviewBitmaps(ctx, samples, ""),
+                style.isEmpty() && pack.isEmpty(),
+            ) { selectStyle("") }
+            HorizontalDivider(color = T.divider)
+            StyleRow(
+                "S Fresh", "Ikon asli lebih cerah, tile bersih konsisten",
+                rememberPreviewBitmaps(ctx, samples, BuiltinIconStyles.STYLE_FRESH),
+                style == BuiltinIconStyles.STYLE_FRESH,
+            ) { selectStyle(BuiltinIconStyles.STYLE_FRESH) }
+            HorizontalDivider(color = T.divider)
+            StyleRow(
+                "S Volt", "Tile gelap, glyph lime",
+                rememberPreviewBitmaps(ctx, samples, BuiltinIconStyles.STYLE_VOLT),
+                style == BuiltinIconStyles.STYLE_VOLT,
+            ) { selectStyle(BuiltinIconStyles.STYLE_VOLT) }
+            HorizontalDivider(color = T.divider)
+            StyleRow(
+                "S Mono", "Tile terang, glyph hitam",
+                rememberPreviewBitmaps(ctx, samples, BuiltinIconStyles.STYLE_MONO),
+                style == BuiltinIconStyles.STYLE_MONO,
+            ) { selectStyle(BuiltinIconStyles.STYLE_MONO) }
+            HorizontalDivider(color = T.divider)
+            StyleRow(
+                "S Warna", "Tile warna dominan aplikasi, glyph putih",
+                rememberPreviewBitmaps(ctx, samples, BuiltinIconStyles.STYLE_WARNA),
+                style == BuiltinIconStyles.STYLE_WARNA,
+            ) { selectStyle(BuiltinIconStyles.STYLE_WARNA) }
+            Spacer(Modifier.height(24.dp))
+
+            Section("Paket ikon eksternal")
             if (packs.isEmpty()) {
                 Text(
                     "Belum ada paket ikon terpasang.",
                     fontSize = 13.sp, color = T.muted,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
+            }
+            packs.forEachIndexed { i, p ->
+                if (i > 0) HorizontalDivider(color = T.divider)
+                PackRow(p.label, p.pkg, p.icon, pack == p.pkg, T.catGrid) {
+                    selectPack(p.pkg)
+                }
             }
             }
 
@@ -403,6 +461,7 @@ private fun SettingsScreen() {
                         importReport = LayoutBackup.importParsed(ctx, parsed)
                         // Refresh visible state after import.
                         pack = ThemePrefs.iconPack(ctx)
+                        style = ThemePrefs.iconStyle(ctx)
                         mono = launcherPrefs.get(LauncherPrefs.THEMED_ICONS)
                         twoLine = launcherPrefs.get(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE)
                         badgeTick++
@@ -578,6 +637,87 @@ private fun PackRow(
         }
         if (selected) Icon(Icons.Filled.Check, null, tint = Color.White)
     }
+}
+
+@Composable
+private fun PreviewStrip(bitmaps: List<Bitmap>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        bitmaps.forEach { bmp ->
+            Image(bmp.asImageBitmap(), null, Modifier.size(40.dp))
+        }
+    }
+}
+
+@Composable
+private fun StyleRow(
+    title: String, sub: String, previews: List<Bitmap>,
+    selected: Boolean, onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onClick() }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, color = T.ink)
+            Text(sub, fontSize = 13.sp, color = T.muted, maxLines = 1)
+            Spacer(Modifier.height(8.dp))
+            PreviewStrip(previews)
+        }
+        if (selected) Icon(Icons.Filled.Check, null, tint = Color.White)
+    }
+}
+
+@Composable
+private fun rememberPreviewBitmaps(
+    ctx: Context, samples: List<ComponentName>, styleId: String,
+): List<Bitmap> = remember(samples, styleId) {
+    samples.mapNotNull { comp ->
+        try {
+            val base = ctx.packageManager.getActivityIcon(comp)
+            val styled = BuiltinIconStyles.applyStyle(styleId, base, comp.packageName)
+            val bmp = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            styled.setBounds(0, 0, 144, 144)
+            styled.draw(canvas)
+            bmp
+        } catch (e: Exception) {
+            null
+        }
+    }
+}
+
+/** Up to 4 recognizable installed launcher apps for icon previews. */
+private fun sampleAppComponents(ctx: Context): List<ComponentName> {
+    val pm = ctx.packageManager
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    val resolved = try {
+        pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+    } catch (e: Exception) {
+        emptyList()
+    }
+    val byPackage = LinkedHashMap<String, ComponentName>()
+    for (ri in resolved) {
+        val pkg = ri.activityInfo.packageName
+        if (!byPackage.containsKey(pkg)) {
+            byPackage[pkg] = ComponentName(pkg, ri.activityInfo.name)
+        }
+    }
+    val preferred = listOf(
+        "whatsapp", "chrome", "youtube", "instagram", "telegram",
+        "spotify", "gmail", "maps", "camera", "settings",
+    )
+    val picked = mutableListOf<ComponentName>()
+    for (key in preferred) {
+        val hit = byPackage.entries.firstOrNull { it.key.contains(key) }
+        if (hit != null && hit.value !in picked) picked.add(hit.value)
+        if (picked.size == 4) break
+    }
+    for (comp in byPackage.values) {
+        if (picked.size == 4) break
+        if (comp !in picked) picked.add(comp)
+    }
+    return picked
 }
 
 private fun discoverPacks(pm: PackageManager): List<PackInfo> {
