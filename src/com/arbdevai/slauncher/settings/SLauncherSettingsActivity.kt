@@ -51,6 +51,8 @@ import com.android.launcher3.util.SettingsCache
 import com.arbdevai.slauncher.backup.LayoutBackup
 import com.arbdevai.slauncher.theme.BuiltinIconStyles
 import com.arbdevai.slauncher.theme.ThemePrefs
+import com.arbdevai.slauncher.update.SLauncherUpdater
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -506,6 +508,9 @@ private fun SettingsScreen() {
             }
 
             if (page == Page.LAINNYA) {
+            Section("Pembaruan")
+            UpdateSection()
+            Spacer(Modifier.height(24.dp))
             Section("Lainnya")
             NavRow(
                 "Pengaturan lanjutan",
@@ -560,6 +565,119 @@ private fun SettingsScreen() {
                     TextButton(onClick = { importReport = null }) { Text("OK") }
                 },
             )
+        }
+    }
+}
+
+/**
+ * In-app update (GitHub Releases). Auto-checks quietly when this
+ * section first appears; never touches home. Download is streamed
+ * with progress and the APK is verified (package, higher
+ * versionCode, same signing certificate) before install is offered.
+ */
+@Composable
+private fun UpdateSection() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val installed = remember { SLauncherUpdater.installedVersionName(ctx) }
+    var state by remember { mutableStateOf<SLauncherUpdater.State>(SLauncherUpdater.State.Idle) }
+
+    fun check() {
+        if (state is SLauncherUpdater.State.Checking ||
+            state is SLauncherUpdater.State.Downloading
+        ) return
+        state = SLauncherUpdater.State.Checking
+        scope.launch { state = SLauncherUpdater.check(ctx) }
+    }
+    // Quiet auto-check on opening this page.
+    LaunchedEffect(Unit) { check() }
+
+    Row(
+        Modifier.fillMaxWidth().height(T.row),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(R.drawable.ic_update, T.catLainnya)
+        Spacer(Modifier.width(T.gap))
+        Column(Modifier.weight(1f)) {
+            Text("SLauncher $installed", fontSize = 15.sp, color = T.ink)
+            Text(
+                when (val s = state) {
+                    is SLauncherUpdater.State.Idle -> "Versi terpasang"
+                    is SLauncherUpdater.State.Checking -> "Memeriksa pembaruan…"
+                    is SLauncherUpdater.State.UpToDate -> "Sudah versi terbaru"
+                    is SLauncherUpdater.State.Available ->
+                        "Versi ${s.versionName} tersedia"
+                    is SLauncherUpdater.State.Downloading ->
+                        "Mengunduh ${(s.progress * 100).toInt()}%"
+                    is SLauncherUpdater.State.ReadyToInstall ->
+                        "Versi ${s.versionName} siap dipasang"
+                    is SLauncherUpdater.State.Error -> s.message
+                },
+                fontSize = 13.sp,
+                color = if (state is SLauncherUpdater.State.Error) {
+                    Color(0xFFF28B82)
+                } else T.muted,
+            )
+        }
+    }
+
+    when (val s = state) {
+        is SLauncherUpdater.State.Available -> {
+            if (s.notes.isNotBlank()) {
+                Text(
+                    s.notes.take(500),
+                    fontSize = 13.sp, color = T.muted,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            }
+            Button(onClick = {
+                state = SLauncherUpdater.State.Downloading(0f, 0L, s.assetSize)
+                scope.launch {
+                    state = SLauncherUpdater.download(ctx, s) { state = it }
+                }
+            }) { Text("Unduh & pasang") }
+        }
+        is SLauncherUpdater.State.Downloading -> {
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { s.progress.coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                "${s.downloadedBytes / 1_000_000} dari " +
+                    "${s.totalBytes / 1_000_000} MB",
+                fontSize = 12.sp, color = T.muted,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        is SLauncherUpdater.State.ReadyToInstall -> {
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = {
+                if (SLauncherUpdater.canRequestPackageInstalls(ctx)) {
+                    try {
+                        SLauncherUpdater.triggerInstall(ctx, s.apkFile)
+                    } catch (e: Exception) {
+                        state = SLauncherUpdater.State.Error(
+                            "Gagal membuka pemasang: ${e.message}"
+                        )
+                    }
+                } else {
+                    Toast.makeText(
+                        ctx,
+                        "Izinkan pemasangan dari SLauncher, lalu ketuk Pasang lagi",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    SLauncherUpdater.openInstallPermissionSettings(ctx)
+                }
+            }) { Text("Pasang versi ${s.versionName}") }
+        }
+        is SLauncherUpdater.State.Checking -> {
+            Spacer(Modifier.height(8.dp))
+            CircularProgressIndicator(Modifier.size(24.dp))
+        }
+        else -> {
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { check() }) { Text("Cek pembaruan") }
         }
     }
 }
