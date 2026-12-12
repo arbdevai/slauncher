@@ -66,6 +66,7 @@ object LayoutBackup {
         root.put(
             "prefs", JSONObject()
                 .put("iconPack", ThemePrefs.iconPack(ctx))
+                .put("iconStyle", ThemePrefs.iconStyle(ctx))
                 .put("themedIcons", lp.get(LauncherPrefs.THEMED_ICONS))
                 .put("twoLineLabels", lp.get(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE))
                 .put(
@@ -228,7 +229,9 @@ object LayoutBackup {
         val lp = LauncherPrefs.get(ctx)
         root.optJSONObject("prefs")?.let { p ->
             ThemePrefs.prefs(ctx).edit()
-                .putString(ThemePrefs.KEY_ICON_PACK, p.optString("iconPack", "")).apply()
+                .putString(ThemePrefs.KEY_ICON_PACK, p.optString("iconPack", ""))
+                .putString(ThemePrefs.KEY_ICON_STYLE, p.optString("iconStyle", ""))
+                .apply()
             if (p.has("themedIcons")) lp.put(LauncherPrefs.THEMED_ICONS, p.optBoolean("themedIcons"))
             if (p.has("twoLineLabels")) {
                 lp.put(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE, p.optBoolean("twoLineLabels"))
