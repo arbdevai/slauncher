@@ -64,6 +64,27 @@ public final class ThemePrefs {
         return iconSizePercent(c) / 100f;
     }
 
+    public static final String KEY_DRAWER_OPACITY_PERCENT = "drawer_opacity_percent";
+    // Floor 40%: drawer labels are light text on the dark scrim; below
+    // this a bright wallpaper washes them out. 100% = donor opaque.
+    public static final int DRAWER_OPACITY_MIN_PERCENT = 40;
+    public static final int DRAWER_OPACITY_MAX_PERCENT = 100;
+    public static final int DRAWER_OPACITY_DEFAULT_PERCENT = 100;
+
+    /** Drawer (All Apps scrim) background opacity, percent. */
+    public static int drawerOpacityPercent(Context c) {
+        int p = prefs(c).getInt(
+                KEY_DRAWER_OPACITY_PERCENT, DRAWER_OPACITY_DEFAULT_PERCENT);
+        return Math.max(DRAWER_OPACITY_MIN_PERCENT,
+                Math.min(DRAWER_OPACITY_MAX_PERCENT, p));
+    }
+
+    /** Apply drawer opacity to a scrim color's alpha channel. */
+    public static int withDrawerOpacity(Context c, int color) {
+        int alpha = Math.round(255f * drawerOpacityPercent(c) / 100f);
+        return (color & 0x00FFFFFF) | (alpha << 24);
+    }
+
     /** Read-only system accent (dynamic color), for our own settings UI. */
     public static int accentColor(Context c) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
