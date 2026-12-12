@@ -158,11 +158,14 @@ public class LauncherAppState implements SafeCloseable {
             mOnTerminateCallback.add(iconChangeTracker::close);
             MODEL_EXECUTOR.execute(observer::verifyIconChanged);
             LauncherPrefs.get(context).addListener(observer, THEMED_ICONS);
-            // SLauncher: icon-pack change clears icon cache + reloads model
-            // (refreshAndReloadLauncher -> updateIconParams clears DB+mem).
+            // SLauncher: icon-pack/style change clears icon cache +
+            // reloads model (refreshAndReloadLauncher ->
+            // updateIconParams clears DB+mem).
             android.content.SharedPreferences.OnSharedPreferenceChangeListener themeListener =
                     (prefs, key) -> {
-                        if (com.arbdevai.slauncher.theme.ThemePrefs.KEY_ICON_PACK.equals(key)) {
+                        if (com.arbdevai.slauncher.theme.ThemePrefs.KEY_ICON_PACK.equals(key)
+                                || com.arbdevai.slauncher.theme.ThemePrefs.KEY_ICON_STYLE
+                                        .equals(key)) {
                             refreshAndReloadLauncher();
                         }
                     };
