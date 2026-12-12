@@ -44,7 +44,7 @@ android {
                 "src", "src_plugins", "src_ui_overrides", "src_shortcuts_overrides",
                 "src_build_config", "src_flags",
                 "vendor/iconloaderlib/src", "vendor/animationlib/src",
-                "vendor/plugin_core/src",
+                "vendor/plugin_core/src", "vendor/testing-shared/src",
             ]
             res.srcDirs = ["res", "vendor/iconloaderlib/res", "vendor/animationlib/res"]
             proto {
