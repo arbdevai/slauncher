@@ -1168,9 +1168,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         setLayoutParams(mlp);
 
         if (!grid.isVerticalBarLayout() || FeatureFlags.enableResponsiveWorkspace()) {
-            // SLauncher: donor top padding left the search pill floating far
-            // below the status bar (measured ~32dp gap on device). Pull it up
-            // by the header top margin, leaving a 2dp gap.
+            // SLauncher: the DragLayer top margin already carries the
+            // status-bar inset (outermost layer) and the pill content
+            // overlap is 0, so this container top padding is the whole
+            // visual gap below the status bar: all_apps_search_top_gap.
             int gap = getResources().getDimensionPixelSize(R.dimen.all_apps_search_top_gap);
             int pullUp = getResources().getDimensionPixelSize(
                     R.dimen.all_apps_header_top_margin) - gap;
