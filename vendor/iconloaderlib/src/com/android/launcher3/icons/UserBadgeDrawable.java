@@ -16,6 +16,9 @@
 
 package com.android.launcher3.icons;
 
+// SLauncher single-module build: R lives in app namespace.
+import com.android.launcher3.R;
+
 import android.content.Context;
 import android.content.res.Resources;
 import android.content.res.Resources.Theme;
