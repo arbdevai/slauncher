@@ -15,5 +15,6 @@
 -->
 
 <resources>
-    <dimen name="profile_badge_size">24dp</dimen>
+    <!-- profile_badge_size (24dp) defined identically in app res/values/dimens.xml;
+         removed here to avoid duplicate-resource error in single-module build. -->
 </resources>
