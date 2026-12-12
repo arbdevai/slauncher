@@ -363,6 +363,18 @@ public class InvariantDeviceProfile {
         return new InvariantDeviceProfile().initGrid(context, null);
     }
 
+    /** SLauncher: scaled copy of a grid size array (see initGrid). */
+    private static float[] scaledCopy(float[] sizes, float factor) {
+        if (factor == 1f) {
+            return sizes;
+        }
+        float[] copy = new float[sizes.length];
+        for (int i = 0; i < sizes.length; i++) {
+            copy[i] = sizes[i] * factor;
+        }
+        return copy;
+    }
+
     private void initGrid(Context context, Info displayInfo, DisplayOption displayOption,
             @DeviceType int deviceType) {
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
@@ -400,7 +412,13 @@ public class InvariantDeviceProfile {
 
         inlineNavButtonsEndSpacing = closestProfile.inlineNavButtonsEndSpacing;
 
-        iconSize = displayOption.iconSizes;
+        // SLauncher: user icon-size percent scales copies of the
+        // grid's own sizes (never mutating DisplayOption, so repeated
+        // initGrid calls cannot compound). Grid stays the base-size
+        // source of truth; DeviceProfile cell-fit guards still apply.
+        float iconSizeFactor =
+                com.arbdevai.slauncher.theme.ThemePrefs.iconSizeFactor(context);
+        iconSize = scaledCopy(displayOption.iconSizes, iconSizeFactor);
         float maxIconSize = iconSize[0];
         for (int i = 1; i < iconSize.length; i++) {
             maxIconSize = Math.max(maxIconSize, iconSize[i]);
@@ -432,7 +450,7 @@ public class InvariantDeviceProfile {
 
         allAppsCellSize = displayOption.allAppsCellSize;
         allAppsBorderSpaces = displayOption.allAppsBorderSpaces;
-        allAppsIconSize = displayOption.allAppsIconSizes;
+        allAppsIconSize = scaledCopy(displayOption.allAppsIconSizes, iconSizeFactor);
         allAppsIconTextSize = displayOption.allAppsIconTextSizes;
 
         inlineQsb = closestProfile.inlineQsb;
