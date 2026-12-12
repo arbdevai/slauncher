@@ -4,6 +4,9 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Paint;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -48,6 +51,7 @@ import android.os.Build;
  */
 public final class BuiltinIconStyles {
     public static final String STYLE_NONE = "";
+    public static final String STYLE_FRESH = "fresh";
     public static final String STYLE_VOLT = "volt";
     public static final String STYLE_MONO = "mono";
     public static final String STYLE_WARNA = "warna";
@@ -94,7 +98,99 @@ public final class BuiltinIconStyles {
         }
     }
 
+    // S Fresh polish factors (measured, deliberately mild so brand
+    // colors and skin tones do not go neon): saturation x1.18,
+    // contrast x1.06 around mid-grey, brightness +5/255.
+    private static final float FRESH_SATURATION = 1.18f;
+    private static final float FRESH_CONTRAST = 1.06f;
+    private static final float FRESH_BRIGHTNESS = 5f;
+    private static final int FRESH_CLEAN_TILE = 0xFFF7F8FA;
+
+    /**
+     * S Fresh: the original icon stays colored and recognizable,
+     * polished brighter/fresher on a clean consistent tile.
+     * The tile color is sampled from the icon's own edge (its
+     * background), enhanced the same way, so composition and brand
+     * contrast survive; transparent/legacy icons get a clean light
+     * tile. The enhanced icon is inset to ~88% so every app gets the
+     * same breathing room inside the system mask shape.
+     */
+    private static Drawable buildFresh(Drawable base) {
+        Bitmap rendered = render(base);
+        Bitmap enhanced = enhance(rendered);
+        int tile = edgeTileColor(rendered);
+        Drawable fg = new InsetDrawable(new BitmapDrawable(null, enhanced), 0.19f);
+        return new AdaptiveIconDrawable(new ColorDrawable(tile), fg);
+    }
+
+    private static Bitmap enhance(Bitmap src) {
+        ColorMatrix saturation = new ColorMatrix();
+        saturation.setSaturation(FRESH_SATURATION);
+        float t = (1f - FRESH_CONTRAST) / 2f * 255f + FRESH_BRIGHTNESS;
+        ColorMatrix contrast = new ColorMatrix(new float[]{
+                FRESH_CONTRAST, 0, 0, 0, t,
+                0, FRESH_CONTRAST, 0, 0, t,
+                0, 0, FRESH_CONTRAST, 0, t,
+                0, 0, 0, 1, 0,
+        });
+        contrast.preConcat(saturation);
+        Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        paint.setColorFilter(new ColorMatrixColorFilter(contrast));
+        Bitmap out = Bitmap.createBitmap(src.getWidth(), src.getHeight(),
+                Bitmap.Config.ARGB_8888);
+        new Canvas(out).drawBitmap(src, 0, 0, paint);
+        return out;
+    }
+
+    /** Average opaque edge color, enhanced; clean tile if transparent. */
+    private static int edgeTileColor(Bitmap src) {
+        int size = src.getWidth();
+        int[] pixels = new int[size * size];
+        src.getPixels(pixels, 0, size, 0, 0, size, size);
+        long r = 0;
+        long g = 0;
+        long b = 0;
+        int count = 0;
+        int step = Math.max(1, size / 32);
+        for (int x = 0; x < size; x += step) {
+            int[] edge = {pixels[x], pixels[(size - 1) * size + x]};
+            for (int p : edge) {
+                if (Color.alpha(p) > 200) {
+                    r += Color.red(p);
+                    g += Color.green(p);
+                    b += Color.blue(p);
+                    count++;
+                }
+            }
+        }
+        for (int y = 0; y < size; y += step) {
+            int[] edge = {pixels[y * size], pixels[y * size + size - 1]};
+            for (int p : edge) {
+                if (Color.alpha(p) > 200) {
+                    r += Color.red(p);
+                    g += Color.green(p);
+                    b += Color.blue(p);
+                    count++;
+                }
+            }
+        }
+        if (count < 8) {
+            return FRESH_CLEAN_TILE;
+        }
+        int tile = Color.rgb((int) (r / count), (int) (g / count), (int) (b / count));
+        float[] hsv = new float[3];
+        Color.colorToHSV(tile, hsv);
+        // Clean the tile: slightly calmer than the glyph so the icon
+        // pops, and never muddy-dark or blown-out white.
+        hsv[1] = Math.min(hsv[1] * 0.92f, 0.85f);
+        hsv[2] = Math.max(0.35f, Math.min(0.98f, hsv[2] * 1.03f + 0.01f));
+        return Color.HSVToColor(hsv);
+    }
+
     private static Drawable build(String style, Drawable base, String packageName) {
+        if (STYLE_FRESH.equals(style)) {
+            return buildFresh(base);
+        }
         Bitmap rendered = null;
         int bg;
         int glyphColor;
