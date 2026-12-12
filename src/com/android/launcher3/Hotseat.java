@@ -244,7 +244,13 @@ public class Hotseat extends CellLayout implements Insettable {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 
         DeviceProfile dp = mActivity.getDeviceProfile();
-        mQsb.measure(MeasureSpec.makeMeasureSpec(dp.hotseatQsbWidth, MeasureSpec.EXACTLY),
+        // SLauncher: hotseatQsbWidth is only filled for scalable grids
+        // (DeviceProfile.recalculateHotseatWidthAndBorderSpace returns early
+        // otherwise), leaving it 0px on phone grids and the QSB invisible.
+        // Fall back to the workspace width so the pill spans the dock.
+        int qsbWidth = dp.hotseatQsbWidth > 0 ? dp.hotseatQsbWidth
+                : getMeasuredWidth() - dp.workspacePadding.left - dp.workspacePadding.right;
+        mQsb.measure(MeasureSpec.makeMeasureSpec(Math.max(0, qsbWidth), MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(dp.hotseatQsbHeight, MeasureSpec.EXACTLY));
     }
 
