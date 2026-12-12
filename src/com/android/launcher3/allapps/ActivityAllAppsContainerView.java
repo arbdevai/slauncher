@@ -797,9 +797,15 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     protected int getHeaderColor(float blendRatio) {
+        // SLauncher: header protection matches the user drawer opacity
+        // so it stays the same translucency as the scrim behind it
+        // (no opaque band above the search pill), while still covering
+        // scrolling labels exactly as much as the background does.
+        float opacity = com.arbdevai.slauncher.theme.ThemePrefs
+                .drawerOpacityPercent(getContext()) / 100f;
         return ColorUtils.setAlphaComponent(
                 ColorUtils.blendARGB(mScrimColor, mHeaderProtectionColor, blendRatio),
-                (int) (mSearchContainer.getAlpha() * 255));
+                (int) (mSearchContainer.getAlpha() * 255 * opacity));
     }
 
     /**
