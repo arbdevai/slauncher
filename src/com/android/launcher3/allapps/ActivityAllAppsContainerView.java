@@ -1410,9 +1410,17 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             return;
         }
 
-        // Draw header on background panel
-        final float headerBottomNoScale =
+        // Draw header on background panel. SLauncher: without Quickstep
+        // predictions the floating header is near-zero height, so the
+        // protection rect stopped short of the search pill and app labels
+        // showed clipped under it while scrolling. Extend the scrim to
+        // cover the full search container height.
+        float headerBottomNoScale =
                 getHeaderBottom() + getVisibleContainerView().getPaddingTop();
+        if (!isSearchBarFloating() && mSearchContainer != null) {
+            headerBottomNoScale = Math.max(headerBottomNoScale,
+                    getTranslationY() + mSearchContainer.getBottom());
+        }
         final float headerHeightNoScale = headerBottomNoScale - topNoScale;
         final float headerBottomWithScaleOnTablet = topWithScale + headerHeightNoScale * scale;
         final float headerBottomOffset = (getVisibleContainerView().getHeight() * (1 - scale) / 2);
