@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace "com.android.launcher3"
-    compileSdk 34
+    compileSdk 35 // core r75 references ApplicationInfo.isArchived (API 35, runtime-guarded)
 
     defaultConfig {
         applicationId "com.arbdevai.slauncher"
