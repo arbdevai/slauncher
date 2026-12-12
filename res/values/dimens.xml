@@ -101,8 +101,11 @@
     <!-- All Apps -->
     <dimen name="all_apps_starting_vertical_translate">300dp</dimen>
     <dimen name="all_apps_search_bar_field_height">48dp</dimen>
-    <!-- all_apps_search_bar_field_height / 2 -->
-    <dimen name="all_apps_search_bar_content_overlap">24dp</dimen>
+    <!-- SLauncher: donor 24dp shifted the pill down over the content in
+         AppsSearchContainerLayout.onLayout, so the visual gap below the
+         status bar was inset + container padding + 24dp. Zero (like the
+         sw600dp variant) makes the visual gap equal the container padding. -->
+    <dimen name="all_apps_search_bar_content_overlap">0dp</dimen>
     <dimen name="all_apps_search_bar_bottom_padding">30dp</dimen>
     <dimen name="all_apps_empty_search_message_top_offset">40dp</dimen>
     <dimen name="all_apps_search_top_row_extra_height">4dp</dimen>
@@ -110,8 +113,16 @@
     <dimen name="all_apps_header_pill_corner_radius">12dp</dimen>
     <dimen name="all_apps_header_tab_height">48dp</dimen>
     <dimen name="all_apps_tabs_indicator_height">2dp</dimen>
-    <dimen name="all_apps_header_top_margin">33dp</dimen>
-    <!-- SLauncher: gap between status bar and drawer search pill -->
+    <!-- SLauncher: list top margin below the search pill top edge. Layers:
+         this 26dp + RecyclerView top padding 30dp (FloatingHeaderView
+         getMaxTranslation fallback, all_apps_search_bar_bottom_padding)
+         = first row starts 56dp below the pill top = 48dp pill + 8dp gap.
+         Donor 33dp assumed a predictions row we do not have. -->
+    <dimen name="all_apps_header_top_margin">26dp</dimen>
+    <!-- SLauncher: visual gap between status bar and drawer search pill.
+         The DragLayer already carries the status-bar inset as its top
+         margin and the pill content overlap is 0, so this container top
+         padding is the whole visual gap. -->
     <dimen name="all_apps_search_top_gap">2dp</dimen>
     <dimen name="all_apps_header_top_padding">36dp</dimen>
     <!-- Additional top padding to add when Floating Searchbar is enabled. -->
