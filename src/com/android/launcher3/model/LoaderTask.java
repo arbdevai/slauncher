@@ -594,13 +594,15 @@ public class LoaderTask implements Runnable {
                     folder.spanY = 1;
                     continue;
                 }
+                // Migration (v0.5.8): the legacy manual panel-size flag
+                // (options bit 8, written by <= v0.5.7) is ignored and
+                // cleared in memory; the span below is always recomputed
+                // from the contents, so a stale DB span/flag can neither
+                // crash nor keep an oversized/undersized panel. The
+                // cleared options value is persisted on the next DB write
+                // of this folder row.
+                folder.options &= ~(1 << 8);
                 int[] span = FolderInfo.panelSpan(folder.contents.size());
-                if (folder.hasOption(FolderInfo.FLAG_PANEL_USER_SIZED)
-                        && folder.spanX * folder.spanY >= 2
-                        && folder.spanX * folder.spanY * 2 >= folder.contents.size()) {
-                    // Manual resize choice persisted in DB span; keep it.
-                    span = new int[]{folder.spanX, folder.spanY};
-                }
                 boolean placed = false;
                 for (int dy = 0; dy > -span[1] && !placed; dy--) {
                     for (int dx = 0; dx > -span[0] && !placed; dx--) {
