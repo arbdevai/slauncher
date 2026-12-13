@@ -193,23 +193,37 @@ class SummaryWidgetProvider : AppWidgetProvider() {
         )
 
         private fun buildViews(ctx: Context, widthDp: Int, heightDp: Int): RemoteViews {
-            // Layout by actual widget size (options), so content fills
-            // the card at every span instead of stacking at the top.
+            // Style chosen in Settings (default bento); layout adapts
+            // to actual widget size within each style. Strip is a
+            // centered pill at any height; a too-narrow span falls
+            // back to the compact small layout for every style.
+            val style = ThemePrefs.widgetStyle(ctx)
+            val smallSize = widthDp < 250 || heightDp < 120
             val layout = when {
-                widthDp < 250 || heightDp < 120 -> R.layout.widget_summary_small
+                style == ThemePrefs.WIDGET_STYLE_STRIP && widthDp >= 250 ->
+                    R.layout.widget_summary_strip
+                smallSize -> R.layout.widget_summary_small
+                style == ThemePrefs.WIDGET_STYLE_CLASSIC ->
+                    if (heightDp >= 240) R.layout.widget_summary_large
+                    else R.layout.widget_summary
+                style == ThemePrefs.WIDGET_STYLE_DUO ->
+                    R.layout.widget_summary_duo
                 heightDp >= 240 -> R.layout.widget_summary_bento_large
                 else -> R.layout.widget_summary_bento
             }
             val views = RemoteViews(ctx.packageName, layout)
             val small = layout == R.layout.widget_summary_small
-            val dateFmt = if (small) "EEE, d MMM" else "EEEE, d MMMM yyyy"
+            val strip = layout == R.layout.widget_summary_strip
+            val classic = layout == R.layout.widget_summary ||
+                layout == R.layout.widget_summary_large
             val accent = accentColors(ctx)
+            val dateFmt = if (small || strip) "EEE, d MMM" else "EEEE, d MMMM yyyy"
             views.setTextViewText(
                 R.id.widget_date,
                 SimpleDateFormat(dateFmt, Locale("id", "ID")).format(Date())
             )
             views.setTextColor(R.id.widget_date, accent.light)
-            if (!small) {
+            if (!small && !strip) {
                 views.setTextViewText(R.id.widget_greeting, greeting())
             }
 
@@ -224,48 +238,105 @@ class SummaryWidgetProvider : AppWidgetProvider() {
                 !hasLocationPermission(ctx) -> "Ketuk untuk izinkan lokasi"
                 else -> "Memuat cuaca\u2026"
             }
-            if (small) {
-                val line = if (hasWeather) {
-                    if (city != null) "$temp\u00B0 $cond \u00B7 $city"
-                    else "$temp\u00B0 $cond"
-                } else cond
-                views.setTextViewText(R.id.widget_weather_line, line)
-            } else {
-                views.setTextViewText(
-                    R.id.widget_weather_temp,
-                    if (hasWeather) "$temp\u00B0" else "\u2014\u00B0"
-                )
-                views.setTextViewText(R.id.widget_weather_cond, cond)
-                views.setTextViewText(R.id.widget_weather_city, city ?: "")
-                val (pct, charging) = battery(ctx)
-                views.setTextViewText(
-                    R.id.widget_battery,
+            val (pct, charging) = battery(ctx)
+            when {
+                small -> {
+                    val line = if (hasWeather) {
+                        if (city != null) "$temp\u00B0 $cond \u00B7 $city"
+                        else "$temp\u00B0 $cond"
+                    } else cond
+                    views.setTextViewText(R.id.widget_weather_line, line)
+                }
+                strip -> {
+                    views.setTextViewText(
+                        R.id.widget_weather_temp,
+                        if (hasWeather) "$temp\u00B0" else "\u2014\u00B0"
+                    )
+                    views.setTextViewText(
+                        R.id.widget_battery,
+                        if (pct < 0) "\u2014" else "$pct%"
+                    )
+                    views.setTextColor(R.id.widget_battery, accent.light)
+                }
+                else -> {
+                    views.setTextViewText(
+                        R.id.widget_weather_temp,
+                        if (hasWeather) "$temp\u00B0" else "\u2014\u00B0"
+                    )
+                    views.setTextViewText(R.id.widget_weather_cond, cond)
+                    views.setTextViewText(R.id.widget_weather_city, city ?: "")
+                    views.setTextViewText(
+                        R.id.widget_range,
+                        if (hasWeather) {
+                            "${prefs.getInt(KEY_MAX, temp)}\u00B0 / " +
+                                "${prefs.getInt(KEY_MIN, temp)}\u00B0"
+                        } else "\u2014"
+                    )
+                    views.setTextViewText(
+                        R.id.widget_detail,
+                        if (hasWeather) {
+                            "Lembap ${prefs.getInt(KEY_HUMIDITY, 0)}%"
+                        } else ""
+                    )
                     when {
-                        pct < 0 -> "Tidak diketahui"
-                        charging -> "Mengisi"
-                        else -> "Tidak mengisi"
+                        classic -> {
+                            views.setTextViewText(
+                                R.id.widget_battery,
+                                if (pct < 0) "\u2014"
+                                else if (charging) "$pct% \u00B7 Mengisi"
+                                else "$pct%"
+                            )
+                            views.setProgressBar(
+                                R.id.widget_battery_bar, 100,
+                                pct.coerceAtLeast(0), false
+                            )
+                            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                                views.setColorStateList(
+                                    R.id.widget_battery_bar, "setProgressTintList",
+                                    android.content.res.ColorStateList.valueOf(
+                                        accent.light
+                                    )
+                                )
+                            }
+                            if (layout == R.layout.widget_summary_large) {
+                                views.setInt(
+                                    R.id.widget_accent_line, "setBackgroundColor",
+                                    accent.light
+                                )
+                            }
+                        }
+                        layout == R.layout.widget_summary_duo -> {
+                            views.setTextViewText(
+                                R.id.widget_battery,
+                                when {
+                                    pct < 0 -> "Baterai \u2014"
+                                    charging -> "Baterai $pct% \u00B7 Mengisi"
+                                    else -> "Baterai $pct%"
+                                }
+                            )
+                            views.setImageViewBitmap(
+                                R.id.widget_weather_bg, weatherTile(accent)
+                            )
+                        }
+                        else -> { // bento
+                            views.setTextViewText(
+                                R.id.widget_battery,
+                                when {
+                                    pct < 0 -> "Tidak diketahui"
+                                    charging -> "Mengisi"
+                                    else -> "Tidak mengisi"
+                                }
+                            )
+                            views.setImageViewBitmap(
+                                R.id.widget_battery_ring,
+                                batteryRing(pct.coerceAtLeast(0), accent.light)
+                            )
+                            views.setImageViewBitmap(
+                                R.id.widget_weather_bg, weatherTile(accent)
+                            )
+                        }
                     }
-                )
-                views.setImageViewBitmap(
-                    R.id.widget_battery_ring,
-                    batteryRing(pct.coerceAtLeast(0), accent.light)
-                )
-                views.setImageViewBitmap(
-                    R.id.widget_weather_bg, weatherTile(accent)
-                )
-                views.setTextViewText(
-                    R.id.widget_range,
-                    if (hasWeather) {
-                        "${prefs.getInt(KEY_MAX, temp)}\u00B0 / " +
-                            "${prefs.getInt(KEY_MIN, temp)}\u00B0"
-                    } else "\u2014"
-                )
-                views.setTextViewText(
-                    R.id.widget_detail,
-                    if (hasWeather) {
-                        "Lembap ${prefs.getInt(KEY_HUMIDITY, 0)}%"
-                    } else ""
-                )
+                }
             }
 
             // Tap: without location permission the useful destination
@@ -289,7 +360,6 @@ class SummaryWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_root, pending)
             return views
         }
-
 
         // ---- Dynamic accent (follows wallpaper, never locked) ----
 
