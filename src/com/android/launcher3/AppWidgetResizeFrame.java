@@ -632,11 +632,11 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
         // The widget is guaranteed to be attached to the cell layout at this point, thus setting
         // the transition here
         if (FeatureFlags.ENABLE_WIDGET_TRANSITION_FOR_RESIZING.get()
-                && mWidgetView.getLayoutTransition() == null) {
+                && ((ViewGroup) mWidgetView).getLayoutTransition() == null) {
             final LayoutTransition transition = new LayoutTransition();
             transition.setDuration(RESIZE_TRANSITION_DURATION_MS);
             transition.enableTransitionType(LayoutTransition.CHANGING);
-            mWidgetView.setLayoutTransition(transition);
+            ((ViewGroup) mWidgetView).setLayoutTransition(transition);
         }
 
         getSnappedRectRelativeToDragLayer(sTmpRect);
@@ -784,7 +784,7 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
             if (mWidgetView instanceof LauncherAppWidgetHostView) {
                 ((LauncherAppWidgetHostView) mWidgetView).clearCellChildViewPreLayoutListener();
             }
-            mWidgetView.setLayoutTransition(null);
+            ((ViewGroup) mWidgetView).setLayoutTransition(null);
         }
         mDragLayer.removeView(this);
     }
