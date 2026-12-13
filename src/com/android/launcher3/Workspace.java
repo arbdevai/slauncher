@@ -2650,7 +2650,14 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     private void manageFolderFeedback(float distance, DragObject dragObject) {
-        if (distance > mDragTargetLayout.getFolderCreationRadius(mTargetCell)) {
+        // SLauncher: an always-open folder panel spans several cells; the
+        // donor radius is measured from one cell's centre, so drops over
+        // most of the panel were rejected (user video 2026-12-13). Any
+        // point over the panel's cells counts as over the folder.
+        View overView = mDragTargetLayout.getChildAt(mTargetCell[0], mTargetCell[1]);
+        boolean overPanel = overView instanceof FolderIcon
+                && ((FolderIcon) overView).isAlwaysOpenPanel();
+        if (!overPanel && distance > mDragTargetLayout.getFolderCreationRadius(mTargetCell)) {
             if ((mDragMode == DRAG_MODE_ADD_TO_FOLDER
                     || mDragMode == DRAG_MODE_CREATE_FOLDER)) {
                 setDragMode(DRAG_MODE_NONE);
