@@ -2139,16 +2139,6 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                         // in its final location
                         onCompleteRunnable = getWidgetResizeFrameRunnable(options,
                                 (LauncherAppWidgetHostView) cell, dropTargetLayout);
-                    } else if (container != LauncherSettings.Favorites.CONTAINER_HOTSEAT
-                            && cell instanceof FolderIcon
-                            && ((FolderIcon) cell).isAlwaysOpenPanel()) {
-                        // SLauncher: folder panel resizes like a widget.
-                        final CellLayout layout = dropTargetLayout;
-                        onCompleteRunnable = () -> {
-                            if (!isPageInTransition()) {
-                                AppWidgetResizeFrame.showForFolder(cell, layout);
-                            }
-                        };
                     }
                     mLauncher.getModelWriter().modifyItemInDatabase(info, container, screenId,
                             lp.getCellX(), lp.getCellY(), item.spanX, item.spanY);
