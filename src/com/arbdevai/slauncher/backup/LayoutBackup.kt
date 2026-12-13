@@ -13,6 +13,7 @@ import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.arbdevai.slauncher.theme.ThemePrefs
+import com.arbdevai.slauncher.widget.FolderWidgetProvider
 import com.arbdevai.slauncher.widget.SummaryWidgetProvider
 import org.json.JSONArray
 import org.json.JSONObject
@@ -70,6 +71,7 @@ object LayoutBackup {
                 .put("iconStyle", ThemePrefs.iconStyle(ctx))
                 .put("iconSizePercent", ThemePrefs.iconSizePercent(ctx))
                 .put("drawerOpacityPercent", ThemePrefs.drawerOpacityPercent(ctx))
+                .put("folderOpacityPercent", ThemePrefs.folderOpacityPercent(ctx))
                 .put("widgetStyle", ThemePrefs.widgetStyle(ctx))
                 .put("themedIcons", lp.get(LauncherPrefs.THEMED_ICONS))
                 .put("twoLineLabels", lp.get(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE))
@@ -249,6 +251,16 @@ object LayoutBackup {
                     p.optString("widgetStyle", ThemePrefs.WIDGET_STYLE_BENTO)
                 )
                 .putInt(
+                    ThemePrefs.KEY_FOLDER_OPACITY_PERCENT,
+                    p.optInt(
+                        "folderOpacityPercent",
+                        ThemePrefs.FOLDER_OPACITY_DEFAULT_PERCENT
+                    ).coerceIn(
+                        ThemePrefs.FOLDER_OPACITY_MIN_PERCENT,
+                        ThemePrefs.FOLDER_OPACITY_MAX_PERCENT
+                    )
+                )
+                .putInt(
                     ThemePrefs.KEY_DRAWER_OPACITY_PERCENT,
                     p.optInt(
                         "drawerOpacityPercent",
@@ -285,6 +297,7 @@ object LayoutBackup {
         LauncherAppState.getInstance(ctx).model.forceReload()
         // Restored widget style applies to placed Ringkasan widgets.
         SummaryWidgetProvider.updateAll(ctx)
+        FolderWidgetProvider.updateAll(ctx)
 
         val sb = StringBuilder()
         sb.append("$restored item dipulihkan.")
