@@ -26,10 +26,13 @@ import static com.android.launcher3.graphics.IconShape.getShape;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
+import android.animation.ArgbEvaluator;
 import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.animation.TimeInterpolator;
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.util.Property;
@@ -82,7 +85,7 @@ public class FolderAnimationManager {
     private final PreviewItemDrawingParams mTmpParams = new PreviewItemDrawingParams(0, 0, 0);
     private final FolderGridOrganizer mPreviewVerifier;
 
-    private ObjectAnimator mBgColorAnimator;
+    private ValueAnimator mBgColorAnimator;
 
     private DeviceProfile mDeviceProfile;
 
@@ -115,7 +118,7 @@ public class FolderAnimationManager {
     /**
      * Returns the animator that changes the background color.
      */
-    public ObjectAnimator getBgColorAnimator() {
+    public ValueAnimator getBgColorAnimator() {
         return mBgColorAnimator;
     }
 
@@ -181,7 +184,7 @@ public class FolderAnimationManager {
         final int finalColor = Themes.getAttrColor(mContext, R.attr.folderBackgroundColor);
 
         mFolderBackground.mutate();
-        mFolderBackground.setColor(mIsOpening ? initialColor : finalColor);
+        applyFolderGradient(mIsOpening ? initialColor : finalColor);
 
         // Set up the reveal animation that clips the Folder.
         int totalOffsetX = paddingOffsetX + previewItemOffsetX;
@@ -207,7 +210,7 @@ public class FolderAnimationManager {
             play(a, anim);
         }
 
-        mBgColorAnimator = getAnimator(mFolderBackground, "color", initialColor, finalColor);
+        mBgColorAnimator = getBgGradientAnimator(initialColor, finalColor);
         play(a, mBgColorAnimator);
         play(a, getAnimator(mFolder, View.TRANSLATION_X, xDistance, 0f));
         play(a, getAnimator(mFolder, View.TRANSLATION_Y, yDistance, 0f));
@@ -477,9 +480,32 @@ public class FolderAnimationManager {
                 : ObjectAnimator.ofFloat(view, property, v2, v1);
     }
 
-    private ObjectAnimator getAnimator(GradientDrawable drawable, String property, int v1, int v2) {
-        return mIsOpening
-                ? ObjectAnimator.ofArgb(drawable, property, v1, v2)
-                : ObjectAnimator.ofArgb(drawable, property, v2, v1);
+    /**
+     * SLauncher: morph the folder background as the same diagonal
+     * gradient the Ringkasan bento tiles use, instead of the donor's
+     * flat setColor (which would erase the gradient in
+     * round_rect_folder.xml). The morphed color is the gradient center;
+     * start/end are lightened/darkened derivations, alpha preserved.
+     */
+    private ValueAnimator getBgGradientAnimator(int initialColor, int finalColor) {
+        ValueAnimator animator = mIsOpening
+                ? ValueAnimator.ofArgb(initialColor, finalColor)
+                : ValueAnimator.ofArgb(finalColor, initialColor);
+        animator.setEvaluator(new ArgbEvaluator());
+        animator.addUpdateListener(a -> applyFolderGradient((int) a.getAnimatedValue()));
+        return animator;
+    }
+
+    private void applyFolderGradient(int centerColor) {
+        mFolderBackground.setOrientation(GradientDrawable.Orientation.BL_TR);
+        mFolderBackground.setColors(new int[]{
+                shade(centerColor, 1.35f), centerColor, shade(centerColor, 0.72f)});
+    }
+
+    private static int shade(int color, float factor) {
+        return Color.argb(Color.alpha(color),
+                Math.min(255, Math.round(Color.red(color) * factor)),
+                Math.min(255, Math.round(Color.green(color) * factor)),
+                Math.min(255, Math.round(Color.blue(color) * factor)));
     }
 }
