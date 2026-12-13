@@ -16,7 +16,15 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.BatteryManager
 import android.provider.AlarmClock
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import android.widget.RemoteViews
+import com.arbdevai.slauncher.theme.ThemePrefs
 import androidx.core.content.ContextCompat
 import com.android.launcher3.R
 import org.json.JSONObject
@@ -68,7 +76,7 @@ class SummaryWidgetProvider : AppWidgetProvider() {
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
             ACTION_TICK, Intent.ACTION_TIME_CHANGED, Intent.ACTION_DATE_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED -> {
+            Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_WALLPAPER_CHANGED -> {
                 scheduleNext(ctx)
                 val pending = goAsync()
                 refreshAsync(ctx) { pending.finish() }
@@ -189,16 +197,18 @@ class SummaryWidgetProvider : AppWidgetProvider() {
             // the card at every span instead of stacking at the top.
             val layout = when {
                 widthDp < 250 || heightDp < 120 -> R.layout.widget_summary_small
-                heightDp >= 240 -> R.layout.widget_summary_large
-                else -> R.layout.widget_summary
+                heightDp >= 240 -> R.layout.widget_summary_bento_large
+                else -> R.layout.widget_summary_bento
             }
             val views = RemoteViews(ctx.packageName, layout)
             val small = layout == R.layout.widget_summary_small
             val dateFmt = if (small) "EEE, d MMM" else "EEEE, d MMMM yyyy"
+            val accent = accentColors(ctx)
             views.setTextViewText(
                 R.id.widget_date,
                 SimpleDateFormat(dateFmt, Locale("id", "ID")).format(Date())
             )
+            views.setTextColor(R.id.widget_date, accent.light)
             if (!small) {
                 views.setTextViewText(R.id.widget_greeting, greeting())
             }
@@ -230,11 +240,18 @@ class SummaryWidgetProvider : AppWidgetProvider() {
                 val (pct, charging) = battery(ctx)
                 views.setTextViewText(
                     R.id.widget_battery,
-                    if (pct < 0) "\u2014"
-                    else if (charging) "$pct% \u00B7 Mengisi" else "$pct%"
+                    when {
+                        pct < 0 -> "Tidak diketahui"
+                        charging -> "Mengisi"
+                        else -> "Tidak mengisi"
+                    }
                 )
-                views.setProgressBar(
-                    R.id.widget_battery_bar, 100, pct.coerceAtLeast(0), false
+                views.setImageViewBitmap(
+                    R.id.widget_battery_ring,
+                    batteryRing(pct.coerceAtLeast(0), accent.light)
+                )
+                views.setImageViewBitmap(
+                    R.id.widget_weather_bg, weatherTile(accent)
                 )
                 views.setTextViewText(
                     R.id.widget_range,
@@ -246,8 +263,7 @@ class SummaryWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(
                     R.id.widget_detail,
                     if (hasWeather) {
-                        "Lembap ${prefs.getInt(KEY_HUMIDITY, 0)}% \u00B7 " +
-                            "Angin ${prefs.getInt(KEY_WIND, 0)} km/j"
+                        "Lembap ${prefs.getInt(KEY_HUMIDITY, 0)}%"
                     } else ""
                 )
             }
@@ -272,6 +288,129 @@ class SummaryWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, pending)
             return views
+        }
+
+
+        // ---- Dynamic accent (follows wallpaper, never locked) ----
+
+        private data class Accent(val light: Int, val tileStart: Int, val tileEnd: Int)
+
+        /**
+         * Single accent source: ThemePrefs.accentColor() reads the
+         * system dynamic color (system_accent1_600, Wallpaper & style)
+         * with WallpaperColors fallback — the same source settings
+         * uses, no second source of truth. Derived tones:
+         * - light: HSV value raised to >= 0.85, saturation capped 0.55,
+         *   readable as date/ring on the dark tile.
+         * - tileStart: accent darkened (x0.9 steps) until relative
+         *   luminance <= 0.16, i.e. white text contrast >= ~5:1
+         *   (WCAG: (1.05)/(L+0.05)); tileEnd is tileStart x0.55.
+         * A near-gray accent stays gray (neutral), which is the safe
+         * fallback for gray wallpapers.
+         */
+        private fun accentColors(ctx: Context): Accent {
+            val base = ThemePrefs.accentColor(ctx)
+            val hsv = FloatArray(3)
+            Color.colorToHSV(base, hsv)
+            val light = Color.HSVToColor(
+                floatArrayOf(hsv[0], minOf(hsv[1], 0.55f), maxOf(hsv[2], 0.85f))
+            )
+            var start = base
+            var guard = 0
+            while (luminance(start) > 0.16 && guard++ < 40) {
+                start = scaleRgb(start, 0.9f)
+            }
+            return Accent(light, start, scaleRgb(start, 0.55f))
+        }
+
+        private fun scaleRgb(color: Int, f: Float): Int = Color.rgb(
+            (Color.red(color) * f).toInt().coerceIn(0, 255),
+            (Color.green(color) * f).toInt().coerceIn(0, 255),
+            (Color.blue(color) * f).toInt().coerceIn(0, 255)
+        )
+
+        /** WCAG relative luminance. */
+        private fun luminance(color: Int): Double {
+            fun lin(c: Int): Double {
+                val v = c / 255.0
+                return if (v <= 0.03928) v / 12.92
+                else Math.pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * lin(Color.red(color)) +
+                0.7152 * lin(Color.green(color)) +
+                0.0722 * lin(Color.blue(color))
+        }
+
+        // Bitmaps are cached by their inputs; the per-minute tick
+        // re-renders only when percent or accent actually changed.
+        private var ringCacheKey: Long = -1
+        private var ringCache: Bitmap? = null
+        private var tileCacheKey: Long = -1
+        private var tileCache: Bitmap? = null
+
+        /** Battery ring with centered percent (RemoteViews has no conic gradient). */
+        private fun batteryRing(pct: Int, color: Int): Bitmap {
+            val key = (pct.toLong() shl 32) or (color.toLong() and 0xFFFFFFFFL)
+            ringCache?.let { if (key == ringCacheKey) return it }
+            val size = 192
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val stroke = size * 0.11f
+            val rect = RectF(stroke / 2, stroke / 2, size - stroke / 2, size - stroke / 2)
+            val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = stroke
+                this.color = Color.argb(46, 255, 255, 255)
+            }
+            canvas.drawArc(rect, 0f, 360f, false, track)
+            val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = stroke
+                strokeCap = Paint.Cap.ROUND
+                this.color = color
+            }
+            canvas.drawArc(rect, -90f, 360f * pct / 100f, false, arc)
+            val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = Color.WHITE
+                textSize = size * 0.30f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                textAlign = Paint.Align.CENTER
+            }
+            val y = size / 2f - (text.descent() + text.ascent()) / 2f
+            canvas.drawText("$pct%", size / 2f, y, text)
+            ringCacheKey = key
+            ringCache = bmp
+            return bmp
+        }
+
+        /** Weather tile: rounded accent gradient (fitXY in layout). */
+        private fun weatherTile(accent: Accent): Bitmap {
+            val key = (accent.tileStart.toLong() shl 32) or
+                (accent.tileEnd.toLong() and 0xFFFFFFFFL)
+            tileCache?.let { if (key == tileCacheKey) return it }
+            val w = 480
+            val h = 420
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, w.toFloat(), h.toFloat(),
+                    accent.tileStart, accent.tileEnd, Shader.TileMode.CLAMP
+                )
+            }
+            // Radius proportional so fitXY stretch stays ~26dp.
+            canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 72f, 72f, paint)
+            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 3f
+                color = Color.argb(51, 255, 255, 255)
+            }
+            canvas.drawRoundRect(
+                RectF(1.5f, 1.5f, w - 1.5f, h - 1.5f), 72f, 72f, strokePaint
+            )
+            tileCacheKey = key
+            tileCache = bmp
+            return bmp
         }
 
         private fun greeting(): String =
