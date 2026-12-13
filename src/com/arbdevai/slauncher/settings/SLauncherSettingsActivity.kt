@@ -126,6 +126,7 @@ private fun SettingsScreen() {
     var iconSizePercent by remember {
         mutableIntStateOf(ThemePrefs.iconSizePercent(ctx))
     }
+    var widgetStyle by remember { mutableStateOf(ThemePrefs.widgetStyle(ctx)) }
     var drawerOpacity by remember {
         mutableIntStateOf(ThemePrefs.drawerOpacityPercent(ctx))
     }
@@ -359,6 +360,42 @@ private fun SettingsScreen() {
                     locationLauncher.launch(
                         android.Manifest.permission.ACCESS_COARSE_LOCATION
                     )
+                }
+            }
+            HorizontalDivider(color = T.divider)
+            Text(
+                "Gaya widget",
+                fontSize = 15.sp, color = T.ink,
+            )
+            Text(
+                "Warna aksen mengikuti wallpaper",
+                fontSize = 13.sp, color = T.muted,
+            )
+            listOf(
+                Triple(ThemePrefs.WIDGET_STYLE_BENTO, "Bento",
+                    "Empat ubin: jam, cuaca, baterai, suhu") to R.drawable.ic_widget,
+                Triple(ThemePrefs.WIDGET_STYLE_CLASSIC, "Klasik",
+                    "Satu kartu seperti versi sebelumnya") to R.drawable.ic_select_windows,
+                Triple(ThemePrefs.WIDGET_STYLE_DUO, "Dua Ubin",
+                    "Ubin jam besar dan ubin cuaca") to R.drawable.ic_split_vertical,
+                Triple(ThemePrefs.WIDGET_STYLE_STRIP, "Strip",
+                    "Satu baris ramping: jam, cuaca, baterai") to R.drawable.ic_two_lines,
+            ).forEachIndexed { i, (item, icon) ->
+                if (i > 0) HorizontalDivider(color = T.divider)
+                SelectRow(item.second, item.third, icon, T.catTampilan,
+                    widgetStyle == item.first) {
+                    if (widgetStyle != item.first) {
+                        widgetStyle = item.first
+                        prefs.edit()
+                            .putString(ThemePrefs.KEY_WIDGET_STYLE, item.first)
+                            .apply()
+                        // Applies to already-placed widgets immediately.
+                        SummaryWidgetProvider.updateAll(ctx)
+                        Toast.makeText(
+                            ctx, "Gaya widget ${item.second} diterapkan",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
                 }
             }
             Text(
