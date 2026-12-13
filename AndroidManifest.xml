@@ -204,6 +204,31 @@
                 android:resource="@xml/widget_summary_info" />
         </receiver>
 
+        <!-- SLauncher Folder: always-open compact folder panel. -->
+        <receiver
+            android:name="com.arbdevai.slauncher.widget.FolderWidgetProvider"
+            android:label="@string/widget_folder_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.WALLPAPER_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_folder_info" />
+        </receiver>
+
+        <activity
+            android:name="com.arbdevai.slauncher.widget.FolderWidgetConfigActivity"
+            android:label="Isi panel folder"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:exported="true"
+            android:autoRemoveFromRecents="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- In-app update APK hand-off to the system installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"
