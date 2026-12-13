@@ -113,6 +113,25 @@ polesan S Fresh untuk aplikasi populer, dipetakan lewat `appfilter.xml`
 — jalur paket eksternal di SLauncher sudah mendukung format itu, dan
 pengguna launcher lain bisa ikut memakainya.
 
+## Widget Ringkasan (v0.5.0)
+
+Widget bawaan **SLauncher Ringkasan**: jam besar, tanggal bahasa
+Indonesia, baterai + status mengisi, dan cuaca saat ini (suhu,
+kondisi, kota). Tambah lewat tekan lama home → Widget → SLauncher
+Ringkasan; ukuran target 4×2, bisa diubah mulai 3×2. Kartu gelap
+semi-transparan membulat (fake-glass, tanpa blur realtime). Ketuk
+widget membuka aplikasi Jam; bila izin lokasi belum diberikan,
+ketukan membuka Pengaturan SLauncher untuk mengizinkannya.
+
+Cuaca dari [Open-Meteo](https://open-meteo.com) (gratis, tanpa API
+key) berdasarkan lokasi kasar terakhir; izin lokasi diminta di
+Pengaturan SLauncher → Tampilan → Widget Ringkasan. Tanpa izin,
+widget tetap menampilkan jam/tanggal/baterai. Cuaca di-cache 30
+menit; jam memakai TextClock (sistem yang menggambar ulang tiap
+menit tanpa membangunkan proses), tanggal/baterai diperbarui alarm
+inexact per menit yang boleh di-batch Doze. Tidak ada service
+permanen.
+
 ## Pembaruan dalam aplikasi (v0.4.2)
 
 CI menerbitkan satu GitHub Release per versi (tag `vX.Y.Z`, asset
