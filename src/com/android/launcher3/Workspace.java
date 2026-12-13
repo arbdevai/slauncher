@@ -1882,9 +1882,16 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         return (aboveShortcut && willBecomeShortcut);
     }
 
+    private boolean isOverFolderPanel(CellLayout target, int[] targetCell) {
+        View v = target.getChildAt(targetCell[0], targetCell[1]);
+        return v instanceof FolderIcon && ((FolderIcon) v).isAlwaysOpenPanel();
+    }
+
     boolean willAddToExistingUserFolder(ItemInfo dragInfo, CellLayout target, int[] targetCell,
                                         float distance) {
-        if (distance > target.getFolderCreationRadius(targetCell)) return false;
+        // Panel spans several cells; donor radius is from one cell centre.
+        if (!isOverFolderPanel(target, targetCell)
+                && distance > target.getFolderCreationRadius(targetCell)) return false;
         View dropOverView = target.getChildAt(targetCell[0], targetCell[1]);
         return willAddToExistingUserFolder(dragInfo, dropOverView);
 
@@ -1967,7 +1974,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
     boolean addToExistingFolderIfNecessary(View newView, CellLayout target, int[] targetCell,
             float distance, DragObject d, boolean external) {
-        if (distance > target.getFolderCreationRadius(targetCell)) return false;
+        if (!isOverFolderPanel(target, targetCell)
+                && distance > target.getFolderCreationRadius(targetCell)) return false;
 
         View dropOverView = target.getChildAt(targetCell[0], targetCell[1]);
         if (!mAddToExistingFolderOnDrop) return false;
