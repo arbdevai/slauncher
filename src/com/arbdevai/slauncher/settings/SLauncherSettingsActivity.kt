@@ -343,7 +343,7 @@ private fun SettingsScreen() {
             Section("Folder")
             ToggleRow(
                 "Folder selalu terbuka",
-                "Folder tampil sebagai panel compact tanpa nama",
+                "Folder tampil sebagai panel besar tanpa nama, ukuran mengikuti isi",
                 R.drawable.ic_apps, T.catTampilan, folderAlwaysOpen,
             ) { v ->
                 folderAlwaysOpen = v
