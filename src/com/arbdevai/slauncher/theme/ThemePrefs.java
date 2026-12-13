@@ -93,12 +93,19 @@ public final class ThemePrefs {
     public static final int FOLDER_OPACITY_MAX_PERCENT = 100;
     public static final int FOLDER_OPACITY_DEFAULT_PERCENT = 85;
 
-    /** Folder panel (popup + always-open folder widget) opacity. */
+    /** Folder panel (popup + always-open built-in folder) opacity. */
     public static int folderOpacityPercent(Context c) {
         int p = prefs(c).getInt(
                 KEY_FOLDER_OPACITY_PERCENT, FOLDER_OPACITY_DEFAULT_PERCENT);
         return Math.max(FOLDER_OPACITY_MIN_PERCENT,
                 Math.min(FOLDER_OPACITY_MAX_PERCENT, p));
+    }
+
+    public static final String KEY_FOLDER_ALWAYS_OPEN = "folder_always_open";
+
+    /** Built-in folders render always-open as compact panels (default). */
+    public static boolean folderAlwaysOpen(Context c) {
+        return prefs(c).getBoolean(KEY_FOLDER_ALWAYS_OPEN, true);
     }
 
     /** Scale a color's alpha by the folder opacity setting. */
