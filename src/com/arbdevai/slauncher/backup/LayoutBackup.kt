@@ -13,7 +13,6 @@ import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.arbdevai.slauncher.theme.ThemePrefs
-import com.arbdevai.slauncher.widget.FolderWidgetProvider
 import com.arbdevai.slauncher.widget.SummaryWidgetProvider
 import org.json.JSONArray
 import org.json.JSONObject
@@ -297,7 +296,6 @@ object LayoutBackup {
         LauncherAppState.getInstance(ctx).model.forceReload()
         // Restored widget style applies to placed Ringkasan widgets.
         SummaryWidgetProvider.updateAll(ctx)
-        FolderWidgetProvider.updateAll(ctx)
 
         val sb = StringBuilder()
         sb.append("$restored item dipulihkan.")
