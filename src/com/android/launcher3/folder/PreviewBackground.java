@@ -171,7 +171,9 @@ public class PreviewBackground extends DelegatedCellDrawing {
         // (ThemePrefs), low alpha highlight; donor attr was colorPrimary
         // (near-black in the dark theme, invisible) and stroke was off.
         mStrokeColor = (ThemePrefs.accentColor(context) & 0x00FFFFFF) | (0x59 << 24);
-        mBgColor = ta.getColor(R.styleable.FolderIconPreview_folderPreviewColor, 0);
+        // SLauncher: closed preview follows the folder opacity setting.
+        mBgColor = ThemePrefs.withFolderOpacity(context,
+                ta.getColor(R.styleable.FolderIconPreview_folderPreviewColor, 0));
         ta.recycle();
 
         DeviceProfile grid = activity.getDeviceProfile();
