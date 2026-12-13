@@ -256,7 +256,7 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
             return;
         }
         mFolderName.setVisibility(GONE);
-        int max = mInfo.spanX * mInfo.spanY;
+        int max = 12; // panel capacity, not reserved cells (2x1 span holds 4 icons)
         LayoutInflater inflater = LayoutInflater.from(getContext());
         for (int i = 0; i < Math.min(max, mInfo.contents.size()); i++) {
             WorkspaceItemInfo info = mInfo.contents.get(i);
@@ -396,7 +396,9 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         final int itemType = item.itemType;
         return ((itemType == LauncherSettings.Favorites.ITEM_TYPE_APPLICATION ||
                 itemType == LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT) &&
-                item != mInfo && !mFolder.isOpen());
+                item != mInfo && !mFolder.isOpen()
+                && (!isAlwaysOpenPanel() || mInfo.contents.size() < 12
+                        || mInfo.contents.contains(item)));
     }
 
     public boolean acceptDrop(ItemInfo dragInfo) {
@@ -786,27 +788,24 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
     }
 
     /**
-     * Compact panel bounds: exactly fits the icon grid (62dp cells + 10dp
-     * padding), centred in the reserved grid span. Grid cells are far
-     * taller than an icon, so stretching the panel over the whole span
-     * left the bottom half empty (user video 2026-12-13).
+     * Panel bounds fill the reserved grid span (small inset), so manual
+     * resize visibly changes the panel. v0.5.6 drew a compact box centred
+     * in the span, so dragging the resize frame changed the span but not
+     * the picture (user report 2026-12-13).
      */
     private int panelVisualColumns() {
-        int count = Math.max(1, mInfo.contents.size());
-        return Math.min(count, Math.max(FolderInfo.panelColumns(count), mInfo.spanX));
+        int count = Math.max(1, mPanelChildren.size());
+        int cols = Math.max(1, mInfo.spanX);
+        // Tall narrow panel: keep icons in fewer columns.
+        if (mInfo.spanY > mInfo.spanX) cols = Math.min(cols, 2);
+        return Math.min(count, cols);
     }
 
     private Rect panelBounds() {
         float density = getResources().getDisplayMetrics().density;
-        int pad = Math.round(10 * density);
-        int cell = Math.round(62 * density);
-        int cols = panelVisualColumns();
-        int rows = (int) Math.ceil((double) Math.max(1, mPanelChildren.size()) / cols);
-        int w = Math.min(getWidth(), cols * cell + 2 * pad);
-        int h = Math.min(getHeight(), rows * cell + 2 * pad);
-        int x = (getWidth() - w) / 2;
-        int y = (getHeight() - h) / 2;
-        return new Rect(x, y, x + w, y + h);
+        int inset = Math.round(4 * density);
+        return new Rect(inset, inset, Math.max(inset, getWidth() - inset),
+                Math.max(inset, getHeight() - inset));
     }
 
     @Override
@@ -815,16 +814,18 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         if (!isAlwaysOpenPanel() || mPanelChildren.isEmpty()) return;
         float density = getResources().getDisplayMetrics().density;
         int pad = Math.round(10 * density);
-        int cell = Math.round(62 * density);
         int cols = panelVisualColumns();
+        int rows = (int) Math.ceil((double) mPanelChildren.size() / cols);
         Rect bounds = panelBounds();
+        int cellW = Math.max(1, (bounds.width() - 2 * pad) / cols);
+        int cellH = Math.max(1, (bounds.height() - 2 * pad) / rows);
         for (int i = 0; i < mPanelChildren.size(); i++) {
             BubbleTextView child = mPanelChildren.get(i);
-            int x = bounds.left + pad + (i % cols) * cell;
-            int y = bounds.top + pad + (i / cols) * cell;
-            child.measure(MeasureSpec.makeMeasureSpec(cell, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(cell, MeasureSpec.EXACTLY));
-            child.layout(x, y, x + cell, y + cell);
+            int x = bounds.left + pad + (i % cols) * cellW;
+            int y = bounds.top + pad + (i / cols) * cellH;
+            child.measure(MeasureSpec.makeMeasureSpec(cellW, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(cellH, MeasureSpec.EXACTLY));
+            child.layout(x, y, x + cellW, y + cellH);
         }
     }
 
