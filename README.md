@@ -164,31 +164,34 @@ buka/tutup donor dipertahankan (warna latar di-morph sebagai
 gradasi, bukan warna datar). Pratinjau folder tertutup sebesar ikon
 aplikasi dengan mini ikon lebih besar dan stroke aksen yang sama.
 
-## Folder selalu terbuka + transparansi folder (v0.5.5, poles v0.5.6-v0.5.7)
+## Folder selalu terbuka + transparansi folder (v0.5.5, panel besar v0.5.8)
 
 Folder **bawaan** di home selalu tampil terbuka sebagai panel
-compact **tanpa nama folder dan tanpa label nama aplikasi** —
-folder yang sama, isi yang sama, posisi yang sama; seret aplikasi
-masuk/keluar seperti folder biasa, ketuk ikon langsung membuka
-aplikasi, ketuk latar panel membuka popup folder (rename/edit isi
-tetap di sana). Panel mengisi span grid-nya dan ikon menata ulang
-mengikuti ukuran panel, reservasi grid mengikuti isi (2-4 aplikasi 2x1,
-5-6 aplikasi 3x1, 7-9 aplikasi 3x2, 10+ aplikasi 4x2);
-penempatan digeser kiri/atas bila perlu agar muat, dan bila tidak
-ada ruang bebas folder tetap popup biasa 1x1. Drop aplikasi ke
-seluruh area panel diterima masuk folder dengan sorotan aksen.
+**besar** seperti folder popup, **tanpa nama folder dan tanpa label
+nama aplikasi** — folder yang sama, isi yang sama, posisi yang sama;
+seret aplikasi masuk/keluar seperti folder biasa, ketuk ikon
+langsung membuka aplikasi, ketuk latar panel membuka popup folder
+(rename/edit isi tetap di sana). Ikon anak seukuran ikon di dalam
+folder popup (ikon home + 8%, sekitar 60,5dp bila ikon home 56dp)
+dengan jarak lega (sel target ikon + 36dp lebar, ikon + 28dp
+tinggi; panel 4 aplikasi sekitar 193x177dp).
 
-Panel bisa di-resize manual seperti widget: tekan lama panel,
-lepas, lalu seret handle resize yang muncul. Ukuran pilihan
-tersimpan dan dihormati saat load; perhitungan otomatis hanya
-ukuran awal. Bila isi bertambah melebihi kapasitas ukuran
-pilihan, panel membesar seperlunya. Kapasitas panel 12 aplikasi;
-menambah aplikasi berurutan ke panel selalu diterima sampai batas
-itu dan panel membesar otomatis bila perlu.
-Folder di dock tetap popup (dock satu baris). Toggle di
-Pengaturan → Tampilan → Folder → "Folder selalu terbuka"
-(default aktif). Flow widget folder v0.5.4 sudah dihapus total —
-satu sistem folder saja.
+Ukuran panel **selalu otomatis mengikuti isi** — tidak ada resize
+manual (fitur resize panel v0.5.7 dihapus total di v0.5.8; ukuran
+pilihan lama di database diabaikan dan panel kembali ke ukuran
+otomatis). Reservasi grid mengikuti isi: 2 aplikasi 2x1, 3-4
+aplikasi 2x2, 5-6 aplikasi 3x2, 7-9 aplikasi 3x3, 10-12 aplikasi
+4x3; penempatan digeser kiri/atas bila perlu agar muat, dan bila
+tidak ada ruang bebas folder tetap popup biasa 1x1. Isi bertambah
+panel membesar saat itu juga, isi berkurang panel menyusut; tinggal
+1 aplikasi folder bubar menjadi ikon aplikasi itu. Drop aplikasi
+ke seluruh area panel diterima masuk folder dengan sorotan aksen,
+kapasitas panel 12 aplikasi, menambah aplikasi berurutan selalu
+diterima sampai batas itu. Tekan lama panel hanya untuk
+menyeret/memindah panel (tidak ada handle resize). Folder di dock
+tetap popup (dock satu baris). Toggle di Pengaturan → Tampilan →
+Folder → "Folder selalu terbuka" (default aktif). Flow widget
+folder v0.5.4 sudah dihapus total — satu sistem folder saja.
 
 Transparansi folder diatur di Pengaturan → Tampilan → Folder:
 kepekatan latar 40–100% langkah 5% (default 85%), berlaku untuk
