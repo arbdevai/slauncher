@@ -51,6 +51,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.celllayout.DelegatedCellDrawing;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.ActivityContext;
+import com.arbdevai.slauncher.theme.ThemePrefs;
 
 /**
  * This object represents a FolderIcon preview background. It stores drawing / measurement
@@ -59,7 +60,8 @@ import com.android.launcher3.views.ActivityContext;
 public class PreviewBackground extends DelegatedCellDrawing {
 
     private static final boolean DRAW_SHADOW = false;
-    private static final boolean DRAW_STROKE = false;
+    // SLauncher: thin accent stroke, same surface language as bento tiles.
+    private static final boolean DRAW_STROKE = true;
 
     @VisibleForTesting protected static final int CONSUMPTION_ANIMATION_DURATION = 100;
 
@@ -165,7 +167,10 @@ public class PreviewBackground extends DelegatedCellDrawing {
 
         TypedArray ta = context.getTheme().obtainStyledAttributes(R.styleable.FolderIconPreview);
         mDotColor = Themes.getAttrColor(context, R.attr.notificationDotColor);
-        mStrokeColor = ta.getColor(R.styleable.FolderIconPreview_folderIconBorderColor, 0);
+        // SLauncher: stroke from the same dynamic accent as the widget
+        // (ThemePrefs), low alpha highlight; donor attr was colorPrimary
+        // (near-black in the dark theme, invisible) and stroke was off.
+        mStrokeColor = (ThemePrefs.accentColor(context) & 0x00FFFFFF) | (0x59 << 24);
         mBgColor = ta.getColor(R.styleable.FolderIconPreview_folderPreviewColor, 0);
         ta.recycle();
 
