@@ -1482,7 +1482,12 @@ public class DeviceProfile {
 
         float invIconSizeDp = inv.iconSize[mTypeIndex];
         float invIconTextSizeDp = inv.iconTextSize[mTypeIndex];
-        folderChildIconSizePx = Math.max(1, pxFromDp(invIconSizeDp, mMetrics, scale));
+        // SLauncher: folder children slightly larger than the home icon
+        // (donor used the same size in a tighter cell, which read as
+        // small/old next to the bento widget). The fit check in
+        // updateAvailableFolderCellDimensions still shrinks the whole
+        // folder via scale when it would overflow the screen.
+        folderChildIconSizePx = Math.max(1, pxFromDp(invIconSizeDp * 1.08f, mMetrics, scale));
         folderChildTextSizePx = pxFromSp(invIconTextSizeDp, mMetrics, scale);
         folderLabelTextSizePx = Math.max(minLabelTextSize,
                 (int) (folderChildTextSizePx * folderLabelTextScale));
