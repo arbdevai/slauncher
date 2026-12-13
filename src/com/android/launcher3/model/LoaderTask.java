@@ -595,6 +595,11 @@ public class LoaderTask implements Runnable {
                     continue;
                 }
                 int[] span = FolderInfo.panelSpan(folder.contents.size());
+                if (folder.hasOption(FolderInfo.FLAG_PANEL_USER_SIZED)
+                        && folder.spanX >= span[0] && folder.spanY >= 1) {
+                    // Manual resize choice persisted in DB span; keep it.
+                    span = new int[]{folder.spanX, folder.spanY};
+                }
                 boolean placed = false;
                 for (int dy = 0; dy > -span[1] && !placed; dy--) {
                     for (int dx = 0; dx > -span[0] && !placed; dx--) {
