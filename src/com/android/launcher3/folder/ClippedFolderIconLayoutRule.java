@@ -5,8 +5,11 @@ public class ClippedFolderIconLayoutRule {
     public static final int MAX_NUM_ITEMS_IN_PREVIEW = 4;
     private static final int MIN_NUM_ITEMS_IN_PREVIEW = 2;
 
-    private static final float MIN_SCALE = 0.44f;
-    private static final float MAX_SCALE = 0.51f;
+    // SLauncher: larger preview minis (donor 0.44/0.51 read as tiny).
+    // At 4 items the mini edge stays inside the preview clip
+    // (ICON_OVERLAP_FACTOR) on the user's 5x5 grid.
+    private static final float MIN_SCALE = 0.48f;
+    private static final float MAX_SCALE = 0.55f;
     private static final float MAX_RADIUS_DILATION = 0.25f;
     // The max amount of overlap the preview items can go outside of the background bounds.
     public static final float ICON_OVERLAP_FACTOR = 1 + (MAX_RADIUS_DILATION / 2f);
