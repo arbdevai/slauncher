@@ -191,14 +191,28 @@ public class FolderInfo extends ItemInfo {
         void onItemsChanged(boolean animate);
     }
 
-    /** Grid span for the always-open compact panel, by content count. */
+    /**
+     * Grid span reserved for the always-open compact panel, by content count.
+     * Grid cells are much taller than wide (icon + label), so the panel
+     * reserves fewer rows than its visual icon rows: the drawn panel is
+     * compact (see FolderIcon) and centred in the reserved span. Reserving
+     * one row per icon row made a 3-app panel two full cells tall with the
+     * bottom half empty (user video 2026-12-13).
+     */
     public static int[] panelSpan(int count) {
         if (count <= 1) return new int[]{1, 1};
-        if (count == 2) return new int[]{2, 1};
-        if (count <= 4) return new int[]{2, 2};
-        if (count <= 6) return new int[]{3, 2};
-        if (count <= 9) return new int[]{3, 3};
-        return new int[]{4, 3};
+        if (count <= 4) return new int[]{2, 1};
+        if (count <= 6) return new int[]{3, 1};
+        if (count <= 9) return new int[]{3, 2};
+        return new int[]{4, 2};
+    }
+
+    /** Visual icon columns inside the compact panel, by content count. */
+    public static int panelColumns(int count) {
+        if (count <= 1) return 1;
+        if (count <= 4) return 2;
+        if (count <= 9) return 3;
+        return 4;
     }
 
     public boolean hasOption(int optionFlag) {
