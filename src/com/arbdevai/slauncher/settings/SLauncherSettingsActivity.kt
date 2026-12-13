@@ -52,6 +52,7 @@ import com.arbdevai.slauncher.backup.LayoutBackup
 import com.arbdevai.slauncher.theme.BuiltinIconStyles
 import com.arbdevai.slauncher.theme.ThemePrefs
 import com.arbdevai.slauncher.update.SLauncherUpdater
+import com.arbdevai.slauncher.widget.FolderWidgetProvider
 import com.arbdevai.slauncher.widget.SummaryWidgetProvider
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -129,6 +130,9 @@ private fun SettingsScreen() {
     var widgetStyle by remember { mutableStateOf(ThemePrefs.widgetStyle(ctx)) }
     var drawerOpacity by remember {
         mutableIntStateOf(ThemePrefs.drawerOpacityPercent(ctx))
+    }
+    var folderOpacity by remember {
+        mutableIntStateOf(ThemePrefs.folderOpacityPercent(ctx))
     }
     val packs = remember { discoverPacks(ctx.packageManager) }
     // Real installed apps as preview samples; previews render through
@@ -333,6 +337,46 @@ private fun SettingsScreen() {
                 Spacer(Modifier.weight(1f))
                 Text("100%", fontSize = 12.sp, color = T.muted)
             }
+            Spacer(Modifier.height(24.dp))
+            Section("Folder")
+            Text(
+                "Kepekatan latar folder $folderOpacity%",
+                fontSize = 15.sp, color = T.ink,
+            )
+            Text(
+                "Untuk folder terbuka dan panel folder selalu terbuka; " +
+                    "makin kecil makin tembus wallpaper",
+                fontSize = 13.sp, color = T.muted,
+            )
+            Slider(
+                value = folderOpacity.toFloat(),
+                onValueChange = { folderOpacity = it.toInt() },
+                onValueChangeFinished = {
+                    prefs.edit()
+                        .putInt(ThemePrefs.KEY_FOLDER_OPACITY_PERCENT, folderOpacity)
+                        .apply()
+                    // Panel folder widget repaints now; the popup folder
+                    // reads the setting on every open.
+                    FolderWidgetProvider.updateAll(ctx)
+                    Toast.makeText(
+                        ctx, "Latar folder $folderOpacity% diterapkan",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+                valueRange = ThemePrefs.FOLDER_OPACITY_MIN_PERCENT.toFloat()..
+                    ThemePrefs.FOLDER_OPACITY_MAX_PERCENT.toFloat(),
+                steps = 11,
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Text("40%", fontSize = 12.sp, color = T.muted)
+                Spacer(Modifier.weight(1f))
+                Text("100%", fontSize = 12.sp, color = T.muted)
+            }
+            Text(
+                "Panel folder selalu terbuka: tekan lama home, pilih Widget, " +
+                    "lalu SLauncher Folder. Ketuk panel untuk mengubah isinya.",
+                fontSize = 13.sp, color = T.muted,
+            )
             Spacer(Modifier.height(24.dp))
             Section("Widget Ringkasan")
             NavRow(
