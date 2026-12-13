@@ -238,7 +238,7 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         return icon;
     }
 
-    /** SLauncher: desktop folder rendered always open as a compact panel. */
+    /** SLauncher: desktop folder rendered always open as a large panel. */
     public boolean isAlwaysOpenPanel() {
         return mInfo != null
                 && mInfo.container == LauncherSettings.Favorites.CONTAINER_DESKTOP
@@ -256,14 +256,21 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
             return;
         }
         mFolderName.setVisibility(GONE);
-        int max = 12; // panel capacity, not reserved cells (2x1 span holds 4 icons)
+        int max = 12; // panel capacity (see FolderInfo.panelSpan)
         LayoutInflater inflater = LayoutInflater.from(getContext());
         for (int i = 0; i < Math.min(max, mInfo.contents.size()); i++) {
             WorkspaceItemInfo info = mInfo.contents.get(i);
+            // Same layout as folder-popup children: DISPLAY_FOLDER, so the
+            // icon is folderChildIconSizePx (home icon + 8%, ~60.5dp when
+            // the home icon is 56dp), themed/icon-pack aware, with badge.
+            // The label is hidden (alpha 0) and takes no layout space:
+            // centering is done explicitly in onLayout.
             BubbleTextView child = (BubbleTextView) inflater.inflate(
-                    R.layout.app_icon, this, false);
+                    R.layout.folder_application, this, false);
             child.applyFromWorkspaceItem(info);
             child.setTextVisibility(false);
+            child.setCenterVertically(false);
+            child.setCompoundDrawablePadding(0);
             child.setOnClickListener(mActivity.getItemOnClickListener());
             child.setOnLongClickListener(v -> mFolder != null
                     && mFolder.startDrag(v, new DragOptions()));
@@ -320,8 +327,12 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         boolean placed = false;
         int newX = lp.getCellX();
         int newY = lp.getCellY();
-        for (int dy = -span[1] + 1; dy < span[1] && !placed; dy++) {
-            for (int dx = -span[0] + 1; dx < span[0] && !placed; dx++) {
+        // Try the current anchor first, then anchors shifted left/up by
+        // increasing distance, so the panel only moves when it must.
+        for (int dist = 0; dist < span[0] + span[1] - 1 && !placed; dist++) {
+            for (int dy = -Math.min(dist, span[1] - 1); dy <= 0 && !placed; dy++) {
+                int dx = -(dist + dy);
+                if (dx < -(span[0] - 1) || dx > 0) continue;
                 int x = lp.getCellX() + dx;
                 int y = lp.getCellY() + dy;
                 if (x < 0 || y < 0 || x + span[0] > cl.getCountX()
@@ -779,20 +790,42 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         }
     }
 
-    /** Panel bounds fill the reserved grid span (small inset). */
     private int panelVisualColumns() {
         int count = Math.max(1, mPanelChildren.size());
-        int cols = Math.max(1, mInfo.spanX);
-        // Tall narrow panel: keep icons in fewer columns.
-        if (mInfo.spanY > mInfo.spanX) cols = Math.min(cols, 2);
+        // Columns follow the contents (FolderInfo.panelColumns), capped by
+        // the reserved span when the panel could not grow (no free cells).
+        int cols = Math.min(FolderInfo.panelColumns(count),
+                Math.max(1, mInfo.spanX));
         return Math.min(count, cols);
     }
 
+    /**
+     * Panel bounds are sized by the contents, like the folder popup, and
+     * centred in the reserved grid span (v0.5.8 panel besar). Each icon
+     * cell targets icon + 36dp wide (18dp breathing room per side, wider
+     * than the popup's 14dp cell padding) and icon + 28dp tall (14dp per
+     * side, no label), capped by the span minus a 4dp inset. On the
+     * user's grid (56dp home icon, folder child ~60.5dp) a 4-app panel
+     * is about 193x177dp in its 2x2 span; a 2-app panel about 193x89dp.
+     */
     private Rect panelBounds() {
         float density = getResources().getDisplayMetrics().density;
         int inset = Math.round(4 * density);
-        return new Rect(inset, inset, Math.max(inset, getWidth() - inset),
-                Math.max(inset, getHeight() - inset));
+        int maxW = Math.max(1, getWidth() - 2 * inset);
+        int maxH = Math.max(1, getHeight() - 2 * inset);
+        if (!isAlwaysOpenPanel() || mPanelChildren.isEmpty()) {
+            return new Rect(inset, inset, inset + maxW, inset + maxH);
+        }
+        int cols = panelVisualColumns();
+        int rows = (int) Math.ceil((double) mPanelChildren.size() / cols);
+        int iconPx = mActivity.getDeviceProfile().folderChildIconSizePx;
+        int cellTargetW = iconPx + Math.round(36 * density);
+        int cellTargetH = iconPx + Math.round(28 * density);
+        int w = Math.min(maxW, cols * cellTargetW);
+        int h = Math.min(maxH, rows * cellTargetH);
+        int x = (getWidth() - w) / 2;
+        int y = (getHeight() - h) / 2;
+        return new Rect(x, y, x + w, y + h);
     }
 
     @Override
@@ -800,16 +833,29 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         super.onLayout(changed, left, top, right, bottom);
         if (!isAlwaysOpenPanel() || mPanelChildren.isEmpty()) return;
         float density = getResources().getDisplayMetrics().density;
-        int pad = Math.round(10 * density);
         int cols = panelVisualColumns();
         int rows = (int) Math.ceil((double) mPanelChildren.size() / cols);
         Rect bounds = panelBounds();
-        int cellW = Math.max(1, (bounds.width() - 2 * pad) / cols);
-        int cellH = Math.max(1, (bounds.height() - 2 * pad) / rows);
+        int cellW = Math.max(1, bounds.width() / cols);
+        int cellH = Math.max(1, bounds.height() / rows);
+        int iconPx = mActivity.getDeviceProfile().folderChildIconSizePx;
+        // Only shrink when the reserved span could not grow to fit the
+        // contents (no free cells); normally the icon stays full size.
+        int fitPx = Math.min(cellW, cellH) - Math.round(12 * density);
+        float iconScale = fitPx >= iconPx ? 1f
+                : Math.max(0.5f, (float) fitPx / iconPx);
         for (int i = 0; i < mPanelChildren.size(); i++) {
             BubbleTextView child = mPanelChildren.get(i);
-            int x = bounds.left + pad + (i % cols) * cellW;
-            int y = bounds.top + pad + (i / cols) * cellH;
+            int x = bounds.left + (i % cols) * cellW;
+            int y = bounds.top + (i / cols) * cellH;
+            // Centre the (label-less) icon in its cell.
+            child.setPadding(child.getPaddingLeft(),
+                    Math.max(0, (cellH - iconPx) / 2),
+                    child.getPaddingRight(), 0);
+            child.setPivotX(cellW / 2f);
+            child.setPivotY(cellH / 2f);
+            child.setScaleX(iconScale);
+            child.setScaleY(iconScale);
             child.measure(MeasureSpec.makeMeasureSpec(cellW, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(cellH, MeasureSpec.EXACTLY));
             child.layout(x, y, x + cellW, y + cellH);
