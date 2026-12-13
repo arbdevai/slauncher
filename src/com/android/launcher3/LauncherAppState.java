@@ -165,7 +165,9 @@ public class LauncherAppState implements SafeCloseable {
                     (prefs, key) -> {
                         if (com.arbdevai.slauncher.theme.ThemePrefs.KEY_ICON_PACK.equals(key)
                                 || com.arbdevai.slauncher.theme.ThemePrefs.KEY_ICON_STYLE
-                                        .equals(key)) {
+                                        .equals(key)
+                                || com.arbdevai.slauncher.theme.ThemePrefs
+                                        .KEY_FOLDER_ALWAYS_OPEN.equals(key)) {
                             refreshAndReloadLauncher();
                         }
                     };
