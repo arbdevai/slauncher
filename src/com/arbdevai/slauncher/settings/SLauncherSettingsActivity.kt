@@ -133,6 +133,9 @@ private fun SettingsScreen() {
     var folderOpacity by remember {
         mutableIntStateOf(ThemePrefs.folderOpacityPercent(ctx))
     }
+    var folderAlwaysOpen by remember {
+        mutableStateOf(ThemePrefs.folderAlwaysOpen(ctx))
+    }
     val packs = remember { discoverPacks(ctx.packageManager) }
     // Real installed apps as preview samples; previews render through
     // the same BuiltinIconStyles engine as home/drawer icons.
@@ -338,12 +341,22 @@ private fun SettingsScreen() {
             }
             Spacer(Modifier.height(24.dp))
             Section("Folder")
+            ToggleRow(
+                "Folder selalu terbuka",
+                "Folder tampil sebagai panel compact tanpa nama",
+                R.drawable.ic_apps, T.catTampilan, folderAlwaysOpen,
+            ) { v ->
+                folderAlwaysOpen = v
+                prefs.edit()
+                    .putBoolean(ThemePrefs.KEY_FOLDER_ALWAYS_OPEN, v)
+                    .apply()
+            }
             Text(
                 "Kepekatan latar folder $folderOpacity%",
                 fontSize = 15.sp, color = T.ink,
             )
             Text(
-                "Untuk folder terbuka dan panel folder selalu terbuka; " +
+                "Untuk panel folder selalu terbuka dan folder popup; " +
                     "makin kecil makin tembus wallpaper",
                 fontSize = 13.sp, color = T.muted,
             )
@@ -354,8 +367,8 @@ private fun SettingsScreen() {
                     prefs.edit()
                         .putInt(ThemePrefs.KEY_FOLDER_OPACITY_PERCENT, folderOpacity)
                         .apply()
-                    // Panel folder widget repaints now; the popup folder
-                    // reads the setting on every open.
+                    // Popup folder reads the setting on every open; the
+                    // always-open panel repaints on next model reload.
                     Toast.makeText(
                         ctx, "Latar folder $folderOpacity% diterapkan",
                         Toast.LENGTH_SHORT,
@@ -371,8 +384,9 @@ private fun SettingsScreen() {
                 Text("100%", fontSize = 12.sp, color = T.muted)
             }
             Text(
-                "Panel folder selalu terbuka: tekan lama home, pilih Widget, " +
-                    "lalu SLauncher Folder. Ketuk panel untuk mengubah isinya.",
+                "Folder di home langsung tampil terbuka; seret aplikasi " +
+                    "masuk atau keluar seperti folder biasa. Folder di dock " +
+                    "tetap popup.",
                 fontSize = 13.sp, color = T.muted,
             )
             Spacer(Modifier.height(24.dp))
