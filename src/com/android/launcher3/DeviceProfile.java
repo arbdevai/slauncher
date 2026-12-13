@@ -1242,7 +1242,10 @@ public class DeviceProfile {
         updateHotseatSizes(iconSizePx);
 
         // Folder icon
-        folderIconSizePx = IconNormalizer.getNormalizedCircleSize(iconSizePx);
+        // SLauncher: preview tile is the same size as an app icon
+        // (donor normalized it to ~91% for a circle, which read as a
+        // small old tile next to squircle icons and the bento widget).
+        folderIconSizePx = iconSizePx;
         folderIconOffsetYPx = (iconSizePx - folderIconSizePx) / 2;
 
         // Update widget padding:
