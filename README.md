@@ -113,19 +113,35 @@ polesan S Fresh untuk aplikasi populer, dipetakan lewat `appfilter.xml`
 — jalur paket eksternal di SLauncher sudah mendukung format itu, dan
 pengguna launcher lain bisa ikut memakainya.
 
-## Widget Ringkasan (v0.5.1)
+## Widget Ringkasan (v0.5.2)
 
 Widget bawaan **SLauncher Ringkasan**: jam besar, tanggal bahasa
 Indonesia, baterai + status mengisi, dan cuaca saat ini (suhu,
 kondisi, kota). Tambah lewat tekan lama home → Widget → SLauncher
 Ringkasan; ukuran target 4×2, bisa di-resize horizontal+vertikal
-mulai 2×1. Layout menyesuaikan ukuran (kecil: jam+tanggal+cuaca
-ringkas; 4×2: jam kiri, cuaca kanan, chip baterai+suhu; besar:
-detail kelembapan/angin), ikon cuaca mengikuti kondisi, nama
-tempat dipendekkan (Kecamatan/Kabupaten dibuang). Kartu gelap
-semi-transparan membulat (fake-glass, tanpa blur realtime). Ketuk
-widget membuka aplikasi Jam; bila izin lokasi belum diberikan,
-ketukan membuka Pengaturan SLauncher untuk mengizinkannya.
+mulai 2×1. Ikon cuaca mengikuti kondisi, nama tempat dipendekkan
+(Kecamatan/Kabupaten dibuang). Ketuk widget membuka aplikasi Jam;
+bila izin lokasi belum diberikan, ketukan membuka Pengaturan
+SLauncher untuk mengizinkannya.
+
+Empat gaya, dipilih di Pengaturan SLauncher → Tampilan → Widget
+Ringkasan dan langsung berlaku ke widget yang sudah terpasang
+(pilihan ikut cadangan layout):
+
+- **Bento** (default): empat ubin — jam/tanggal, cuaca, baterai
+  cincin persen, suhu hari ini.
+- **Klasik**: satu kartu seperti v0.5.1, jam kiri cuaca kanan,
+  chip baterai + suhu.
+- **Dua Ubin**: ubin jam besar dan ubin cuaca.
+- **Strip**: satu baris ramping berisi jam, tanggal, cuaca, baterai.
+
+Semua gaya adaptif terhadap ukuran widget (span kecil memakai
+layout ringkas jam + tanggal + cuaca). Warna aksen **mengikuti
+wallpaper** lewat dynamic color sistem (Wallpaper & gaya): ubin
+cuaca, tanggal, dan cincin/bar baterai diturunkan dari aksen
+sistem, digelapkan seperlunya agar teks putih tetap kontras —
+tidak ada warna yang dikunci. Aksen dibaca ulang pada refresh
+per menit dan saat wallpaper berubah.
 
 Cuaca dari [Open-Meteo](https://open-meteo.com) (gratis, tanpa API
 key) berdasarkan lokasi kasar terakhir; izin lokasi diminta di
