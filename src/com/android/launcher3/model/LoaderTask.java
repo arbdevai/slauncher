@@ -571,7 +571,7 @@ public class LoaderTask implements Runnable {
     }
 
     /**
-     * SLauncher: built-in folders always open as compact panels. Give each
+     * SLauncher: built-in folders always open as large panels. Give each
      * desktop folder the grid span its contents need, shifting the anchor
      * left/up when that makes it fit; if no placement is free the folder
      * keeps span 1x1 and behaves as a normal popup folder. Dock folders
