@@ -15,6 +15,9 @@
          the verified APK to the system installer. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Ringkasan widget weather (Open-Meteo); coarse only, asked
+         from SLauncher settings, widget works without it. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     
     <permission
@@ -183,6 +186,22 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- SLauncher Ringkasan widget (clock/date/battery/weather). -->
+        <receiver
+            android:name="com.arbdevai.slauncher.widget.SummaryWidgetProvider"
+            android:label="@string/widget_summary_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_summary_info" />
+        </receiver>
 
         <!-- In-app update APK hand-off to the system installer. -->
         <provider
