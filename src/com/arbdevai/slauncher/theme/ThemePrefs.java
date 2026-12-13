@@ -85,6 +85,28 @@ public final class ThemePrefs {
         return (color & 0x00FFFFFF) | (alpha << 24);
     }
 
+    public static final String KEY_FOLDER_OPACITY_PERCENT = "folder_opacity_percent";
+    // Floor 40% like the drawer: folder labels are light text on the
+    // dark panel; below this a bright wallpaper washes them out.
+    // Default 85% = the v0.5.3 bento-tile gradient alpha (0xD9).
+    public static final int FOLDER_OPACITY_MIN_PERCENT = 40;
+    public static final int FOLDER_OPACITY_MAX_PERCENT = 100;
+    public static final int FOLDER_OPACITY_DEFAULT_PERCENT = 85;
+
+    /** Folder panel (popup + always-open folder widget) opacity. */
+    public static int folderOpacityPercent(Context c) {
+        int p = prefs(c).getInt(
+                KEY_FOLDER_OPACITY_PERCENT, FOLDER_OPACITY_DEFAULT_PERCENT);
+        return Math.max(FOLDER_OPACITY_MIN_PERCENT,
+                Math.min(FOLDER_OPACITY_MAX_PERCENT, p));
+    }
+
+    /** Scale a color's alpha by the folder opacity setting. */
+    public static int withFolderOpacity(Context c, int color) {
+        int alpha = Math.round(255f * folderOpacityPercent(c) / 100f);
+        return (color & 0x00FFFFFF) | (alpha << 24);
+    }
+
     public static final String KEY_WIDGET_STYLE = "widget_style";
     public static final String WIDGET_STYLE_BENTO = "bento";
     public static final String WIDGET_STYLE_CLASSIC = "classic";
