@@ -300,10 +300,11 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
     }
 
     /**
-     * Resize the panel span when contents change, if the new span fits at
-     * (or shifted from) the current anchor; otherwise keep the old span.
+     * Fit the panel span to its contents when they change, if the new span
+     * fits at (or shifted left/up from) the current anchor; otherwise keep
+     * the old span. Panel size is always automatic (v0.5.8).
      */
-    private void maybeResizePanel() {
+    private void fitPanelSpanToContents() {
         if (mInfo == null || mInfo.container
                 != LauncherSettings.Favorites.CONTAINER_DESKTOP
                 || !com.arbdevai.slauncher.theme.ThemePrefs.folderAlwaysOpen(getContext())
@@ -312,15 +313,6 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
             return;
         }
         int[] span = FolderInfo.panelSpan(mInfo.contents.size());
-        if (mInfo.hasOption(FolderInfo.FLAG_PANEL_USER_SIZED)) {
-            // Respect the user's manual size; only grow when contents no
-            // longer fit (each reserved row holds two icon rows).
-            int capacity = mInfo.spanX * mInfo.spanY * 2;
-            if (mInfo.contents.size() <= capacity) {
-                rebuildPanelChildren();
-                return;
-            }
-        }
         if (span[0] == mInfo.spanX && span[1] == mInfo.spanY) return;
         CellLayout cl = (CellLayout) getParent().getParent();
         CellLayoutLayoutParams lp = (CellLayoutLayoutParams) getLayoutParams();
@@ -787,12 +779,7 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         }
     }
 
-    /**
-     * Panel bounds fill the reserved grid span (small inset), so manual
-     * resize visibly changes the panel. v0.5.6 drew a compact box centred
-     * in the span, so dragging the resize frame changed the span but not
-     * the picture (user report 2026-12-13).
-     */
+    /** Panel bounds fill the reserved grid span (small inset). */
     private int panelVisualColumns() {
         int count = Math.max(1, mPanelChildren.size());
         int cols = Math.max(1, mInfo.spanX);
@@ -892,7 +879,7 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
 
     @Override
     public void onAdd(WorkspaceItemInfo item, int rank) {
-        maybeResizePanel();
+        fitPanelSpanToContents();
         rebuildPanelChildren();
         updatePreviewItems(false);
         boolean wasDotted = mDotInfo.hasDot();
@@ -906,7 +893,7 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
 
     @Override
     public void onRemove(List<WorkspaceItemInfo> items) {
-        maybeResizePanel();
+        fitPanelSpanToContents();
         rebuildPanelChildren();
         updatePreviewItems(false);
         boolean wasDotted = mDotInfo.hasDot();
