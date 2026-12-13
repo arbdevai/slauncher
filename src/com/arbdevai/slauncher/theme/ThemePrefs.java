@@ -103,7 +103,7 @@ public final class ThemePrefs {
 
     public static final String KEY_FOLDER_ALWAYS_OPEN = "folder_always_open";
 
-    /** Built-in folders render always-open as compact panels (default). */
+    /** Built-in folders render always-open as large panels (default). */
     public static boolean folderAlwaysOpen(Context c) {
         return prefs(c).getBoolean(KEY_FOLDER_ALWAYS_OPEN, true);
     }
