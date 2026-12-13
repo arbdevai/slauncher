@@ -52,7 +52,6 @@ import com.arbdevai.slauncher.backup.LayoutBackup
 import com.arbdevai.slauncher.theme.BuiltinIconStyles
 import com.arbdevai.slauncher.theme.ThemePrefs
 import com.arbdevai.slauncher.update.SLauncherUpdater
-import com.arbdevai.slauncher.widget.FolderWidgetProvider
 import com.arbdevai.slauncher.widget.SummaryWidgetProvider
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -357,7 +356,6 @@ private fun SettingsScreen() {
                         .apply()
                     // Panel folder widget repaints now; the popup folder
                     // reads the setting on every open.
-                    FolderWidgetProvider.updateAll(ctx)
                     Toast.makeText(
                         ctx, "Latar folder $folderOpacity% diterapkan",
                         Toast.LENGTH_SHORT,
