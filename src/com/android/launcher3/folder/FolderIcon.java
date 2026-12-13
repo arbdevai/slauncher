@@ -312,6 +312,15 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
             return;
         }
         int[] span = FolderInfo.panelSpan(mInfo.contents.size());
+        if (mInfo.hasOption(FolderInfo.FLAG_PANEL_USER_SIZED)) {
+            // Respect the user's manual size; only grow when contents no
+            // longer fit (each reserved row holds two icon rows).
+            int capacity = mInfo.spanX * mInfo.spanY * 2;
+            if (mInfo.contents.size() <= capacity) {
+                rebuildPanelChildren();
+                return;
+            }
+        }
         if (span[0] == mInfo.spanX && span[1] == mInfo.spanY) return;
         CellLayout cl = (CellLayout) getParent().getParent();
         CellLayoutLayoutParams lp = (CellLayoutLayoutParams) getLayoutParams();
@@ -782,11 +791,16 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
      * taller than an icon, so stretching the panel over the whole span
      * left the bottom half empty (user video 2026-12-13).
      */
+    private int panelVisualColumns() {
+        int count = Math.max(1, mInfo.contents.size());
+        return Math.min(count, Math.max(FolderInfo.panelColumns(count), mInfo.spanX));
+    }
+
     private Rect panelBounds() {
         float density = getResources().getDisplayMetrics().density;
         int pad = Math.round(10 * density);
         int cell = Math.round(62 * density);
-        int cols = FolderInfo.panelColumns(mInfo.contents.size());
+        int cols = panelVisualColumns();
         int rows = (int) Math.ceil((double) Math.max(1, mPanelChildren.size()) / cols);
         int w = Math.min(getWidth(), cols * cell + 2 * pad);
         int h = Math.min(getHeight(), rows * cell + 2 * pad);
@@ -802,7 +816,7 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         float density = getResources().getDisplayMetrics().density;
         int pad = Math.round(10 * density);
         int cell = Math.round(62 * density);
-        int cols = FolderInfo.panelColumns(mInfo.contents.size());
+        int cols = panelVisualColumns();
         Rect bounds = panelBounds();
         for (int i = 0; i < mPanelChildren.size(); i++) {
             BubbleTextView child = mPanelChildren.get(i);
