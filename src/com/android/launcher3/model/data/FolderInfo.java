@@ -192,22 +192,27 @@ public class FolderInfo extends ItemInfo {
     }
 
     /**
-     * Grid span reserved for the always-open compact panel, by content count.
-     * Grid cells are much taller than wide (icon + label), so the panel
-     * reserves fewer rows than its visual icon rows: the drawn panel is
-     * compact (see FolderIcon) and centred in the reserved span. Reserving
-     * one row per icon row made a 3-app panel two full cells tall with the
-     * bottom half empty (user video 2026-12-13).
+     * Grid span reserved for the always-open panel, by content count
+     * (v0.5.8, panel besar otomatis mengikuti isi; no manual sizing).
+     * One reserved grid row per visual icon row, so child icons render at
+     * folder-popup size (folderChildIconSizePx = home icon + 8%, about
+     * 60.5dp on the user's 56dp-icon 5x5 grid) with roomy spacing instead
+     * of the crammed two-icon-rows-per-cell panel of v0.5.7:
+     * 2 apps 2x1, 3-4 apps 2x2, 5-6 apps 3x2, 7-9 apps 3x3,
+     * 10-12 apps 4x3. Panel capacity is 12; counts above that (only
+     * reachable with the panel disabled) keep the 4x3 span and show the
+     * first 12 icons, the rest stay in the popup.
      */
     public static int[] panelSpan(int count) {
         if (count <= 1) return new int[]{1, 1};
-        if (count <= 4) return new int[]{2, 1};
-        if (count <= 6) return new int[]{3, 1};
-        if (count <= 9) return new int[]{3, 2};
-        return new int[]{4, 2};
+        if (count == 2) return new int[]{2, 1};
+        if (count <= 4) return new int[]{2, 2};
+        if (count <= 6) return new int[]{3, 2};
+        if (count <= 9) return new int[]{3, 3};
+        return new int[]{4, 3};
     }
 
-    /** Visual icon columns inside the compact panel, by content count. */
+    /** Visual icon columns inside the panel, by content count. */
     public static int panelColumns(int count) {
         if (count <= 1) return 1;
         if (count <= 4) return 2;
