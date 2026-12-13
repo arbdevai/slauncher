@@ -152,6 +152,18 @@ menit tanpa membangunkan proses), tanggal/baterai diperbarui alarm
 inexact per menit yang boleh di-batch Doze. Tidak ada service
 permanen.
 
+## Folder (v0.5.3)
+
+Folder memakai bahasa permukaan yang sama dengan ubin bento widget
+Ringkasan: sudut membulat radius 26, latar gelap semi-transparan
+gradasi diagonal, stroke tipis berwarna aksen dinamis mengikuti
+wallpaper (sumber yang sama dengan widget, `ThemePrefs.accentColor`).
+Ikon di dalam folder sedikit lebih besar dari ikon home dengan
+padding sel lebih lega; judul folder tetap bisa diedit, animasi
+buka/tutup donor dipertahankan (warna latar di-morph sebagai
+gradasi, bukan warna datar). Pratinjau folder tertutup sebesar ikon
+aplikasi dengan mini ikon lebih besar dan stroke aksen yang sama.
+
 ## Pembaruan dalam aplikasi (v0.4.2)
 
 CI menerbitkan satu GitHub Release per versi (tag `vX.Y.Z`, asset
