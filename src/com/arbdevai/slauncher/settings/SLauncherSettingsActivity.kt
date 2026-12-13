@@ -52,6 +52,7 @@ import com.arbdevai.slauncher.backup.LayoutBackup
 import com.arbdevai.slauncher.theme.BuiltinIconStyles
 import com.arbdevai.slauncher.theme.ThemePrefs
 import com.arbdevai.slauncher.update.SLauncherUpdater
+import com.arbdevai.slauncher.widget.SummaryWidgetProvider
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -194,6 +195,26 @@ private fun SettingsScreen() {
             ).show()
         }
     }
+    // Ringkasan widget weather: coarse location only. Status is
+    // re-read after the permission dialog via locTick.
+    var locTick by remember { mutableIntStateOf(0) }
+    val locGranted = remember(locTick) {
+        SummaryWidgetProvider.hasLocationPermission(ctx)
+    }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        locTick++
+        if (granted) {
+            SummaryWidgetProvider.updateAll(ctx)
+            Toast.makeText(ctx, "Lokasi cuaca diizinkan", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(
+                ctx, "Tanpa izin, widget tetap tampil tanpa cuaca",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -311,6 +332,39 @@ private fun SettingsScreen() {
                 Spacer(Modifier.weight(1f))
                 Text("100%", fontSize = 12.sp, color = T.muted)
             }
+            Spacer(Modifier.height(24.dp))
+            Section("Widget Ringkasan")
+            NavRow(
+                "Lokasi untuk cuaca widget",
+                if (locGranted) "Diizinkan · ketuk untuk mengelola izin"
+                else "Belum diizinkan · ketuk untuk mengizinkan",
+                R.drawable.ic_location, T.catTampilan,
+            ) {
+                if (locGranted) {
+                    // Revoking is a system decision; deep-link there.
+                    try {
+                        ctx.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:" + ctx.packageName),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (e: Exception) {
+                        Toast.makeText(
+                            ctx, "Halaman izin tidak ditemukan",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                } else {
+                    locationLauncher.launch(
+                        android.Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                }
+            }
+            Text(
+                "Tambah widget: tekan lama home → Widget → SLauncher Ringkasan",
+                fontSize = 13.sp, color = T.muted,
+            )
             }
 
             if (page == Page.GRID) {
