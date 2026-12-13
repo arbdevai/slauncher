@@ -13,6 +13,7 @@ import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.arbdevai.slauncher.theme.ThemePrefs
+import com.arbdevai.slauncher.widget.SummaryWidgetProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -69,6 +70,7 @@ object LayoutBackup {
                 .put("iconStyle", ThemePrefs.iconStyle(ctx))
                 .put("iconSizePercent", ThemePrefs.iconSizePercent(ctx))
                 .put("drawerOpacityPercent", ThemePrefs.drawerOpacityPercent(ctx))
+                .put("widgetStyle", ThemePrefs.widgetStyle(ctx))
                 .put("themedIcons", lp.get(LauncherPrefs.THEMED_ICONS))
                 .put("twoLineLabels", lp.get(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE))
                 .put(
@@ -242,6 +244,10 @@ object LayoutBackup {
                         ThemePrefs.ICON_SIZE_MAX_PERCENT
                     )
                 )
+                .putString(
+                    ThemePrefs.KEY_WIDGET_STYLE,
+                    p.optString("widgetStyle", ThemePrefs.WIDGET_STYLE_BENTO)
+                )
                 .putInt(
                     ThemePrefs.KEY_DRAWER_OPACITY_PERCENT,
                     p.optInt(
@@ -277,6 +283,8 @@ object LayoutBackup {
             idp.onConfigChanged(ctx)
         }
         LauncherAppState.getInstance(ctx).model.forceReload()
+        // Restored widget style applies to placed Ringkasan widgets.
+        SummaryWidgetProvider.updateAll(ctx)
 
         val sb = StringBuilder()
         sb.append("$restored item dipulihkan.")
