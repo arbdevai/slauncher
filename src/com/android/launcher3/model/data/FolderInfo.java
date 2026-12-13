@@ -191,6 +191,16 @@ public class FolderInfo extends ItemInfo {
         void onItemsChanged(boolean animate);
     }
 
+    /** Grid span for the always-open compact panel, by content count. */
+    public static int[] panelSpan(int count) {
+        if (count <= 1) return new int[]{1, 1};
+        if (count == 2) return new int[]{2, 1};
+        if (count <= 4) return new int[]{2, 2};
+        if (count <= 6) return new int[]{3, 2};
+        if (count <= 9) return new int[]{3, 3};
+        return new int[]{4, 3};
+    }
+
     public boolean hasOption(int optionFlag) {
         return (options & optionFlag) != 0;
     }
