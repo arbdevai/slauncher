@@ -482,4 +482,8 @@
     <!-- Strings for bubble bar -->
     <!-- content description for the overflow bubble [CHAR_LIMIT=none] -->
     <string name="bubble_bar_overflow_description">Overflow</string>
+
+    <!-- SLauncher Ringkasan widget -->
+    <string name="widget_summary_name">SLauncher Ringkasan</string>
+    <string name="widget_summary_desc">Jam, tanggal, baterai, dan cuaca</string>
 </resources>
