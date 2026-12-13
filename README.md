@@ -164,6 +164,25 @@ buka/tutup donor dipertahankan (warna latar di-morph sebagai
 gradasi, bukan warna datar). Pratinjau folder tertutup sebesar ikon
 aplikasi dengan mini ikon lebih besar dan stroke aksen yang sama.
 
+## Folder selalu terbuka + transparansi folder (v0.5.4)
+
+Folder donor menempati satu sel grid; item multi-sel di Launcher3
+adalah widget, jadi panel selalu terbuka dibuat sebagai widget
+**SLauncher Folder** (jalur bersih yang sama dengan Ringkasan,
+resize mengikuti grid). Cara pakai: tekan lama home → Widget →
+SLauncher Folder → pilih maksimal 12 aplikasi (urutan = urutan
+ketuk) → Simpan. Panel tampil compact **tanpa judul dan tanpa
+label nama** — hanya ikon rapat (sel 64dp, tetap akurat diketuk)
+di panel membulat radius 26 sekelas ubin bento, ikon mengikuti
+paket ikon/gaya terpilih. Ketuk ikon membuka aplikasi; ketuk latar
+panel membuka lagi pemilih isi. Aplikasi yang ter-uninstall tidak
+digambar (tetap tersimpan, muncul lagi bila diinstal ulang).
+
+Transparansi folder diatur di Pengaturan → Tampilan → Folder:
+kepekatan latar 40–100% langkah 5% (default 85%, tampilan v0.5.3),
+berlaku untuk folder popup terbuka, pratinjau tertutup, dan panel
+selalu terbuka; ikut cadangan layout.
+
 ## Pembaruan dalam aplikasi (v0.4.2)
 
 CI menerbitkan satu GitHub Release per versi (tag `vX.Y.Z`, asset
