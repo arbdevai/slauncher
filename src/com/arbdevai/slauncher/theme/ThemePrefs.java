@@ -85,6 +85,22 @@ public final class ThemePrefs {
         return (color & 0x00FFFFFF) | (alpha << 24);
     }
 
+    public static final String KEY_WIDGET_STYLE = "widget_style";
+    public static final String WIDGET_STYLE_BENTO = "bento";
+    public static final String WIDGET_STYLE_CLASSIC = "classic";
+    public static final String WIDGET_STYLE_DUO = "duo";
+    public static final String WIDGET_STYLE_STRIP = "strip";
+
+    /** Ringkasan widget style id; bento is the default since v0.5.2. */
+    public static String widgetStyle(Context c) {
+        String v = prefs(c).getString(KEY_WIDGET_STYLE, WIDGET_STYLE_BENTO);
+        if (WIDGET_STYLE_CLASSIC.equals(v) || WIDGET_STYLE_DUO.equals(v)
+                || WIDGET_STYLE_STRIP.equals(v)) {
+            return v;
+        }
+        return WIDGET_STYLE_BENTO;
+    }
+
     /** Read-only system accent (dynamic color), for our own settings UI. */
     public static int accentColor(Context c) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
