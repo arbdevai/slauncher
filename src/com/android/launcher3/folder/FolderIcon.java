@@ -328,8 +328,8 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         boolean placed = false;
         int newX = lp.getCellX();
         int newY = lp.getCellY();
-        for (int dy = 0; dy > -span[1] && !placed; dy--) {
-            for (int dx = 0; dx > -span[0] && !placed; dx--) {
+        for (int dy = -span[1] + 1; dy < span[1] && !placed; dy++) {
+            for (int dx = -span[0] + 1; dx < span[0] && !placed; dx++) {
                 int x = lp.getCellX() + dx;
                 int y = lp.getCellY() + dy;
                 if (x < 0 || y < 0 || x + span[0] > cl.getCountX()
