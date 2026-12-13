@@ -76,7 +76,7 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
     private final View[] mDragHandles = new View[HANDLE_COUNT];
     private final List<Rect> mSystemGestureExclusionRects = new ArrayList<>(HANDLE_COUNT);
 
-    private View mWidgetView;
+    private LauncherAppWidgetHostView mWidgetView;
     private CellLayout mCellLayout;
     private DragLayer mDragLayer;
     private ImageButton mReconfigureButton;
@@ -223,49 +223,6 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
         frame.post(() -> frame.snapToWidget(false));
     }
 
-    /** SLauncher: resize frame for an always-open folder panel, like a widget. */
-    public static void showForFolder(View folderView, CellLayout cellLayout) {
-        Launcher launcher = Launcher.getLauncher(cellLayout.getContext());
-        AbstractFloatingView.closeAllOpenViews(launcher);
-        DragLayer dl = launcher.getDragLayer();
-        AppWidgetResizeFrame frame = (AppWidgetResizeFrame) launcher.getLayoutInflater()
-                .inflate(R.layout.app_widget_resize_frame, dl, false);
-        frame.setupForFolder(folderView, cellLayout, dl);
-        ((DragLayer.LayoutParams) frame.getLayoutParams()).customPosition = true;
-        dl.addView(frame);
-        frame.mIsOpen = true;
-        frame.post(() -> frame.snapToWidget(false));
-    }
-
-    private void setupForFolder(View folderView, CellLayout cellLayout, DragLayer dragLayer) {
-        mCellLayout = cellLayout;
-        mWidgetView = folderView;
-        mDragLayer = dragLayer;
-        com.android.launcher3.model.data.FolderInfo info =
-                (com.android.launcher3.model.data.FolderInfo) folderView.getTag();
-        // Minimum is one cell each way (panel product stays >= 2 via the
-        // span clamp in resizeWidgetIfNeeded); locking min width to the
-        // auto span made shrinking impossible and felt like no resize.
-        mMinHSpan = 2;
-        mMinVSpan = 1;
-        InvariantDeviceProfile idp = LauncherAppState.getIDP(cellLayout.getContext());
-        mMaxHSpan = idp.numColumns;
-        mMaxVSpan = idp.numRows;
-        mVerticalResizeActive = mMaxVSpan > 1;
-        mHorizontalResizeActive = mMaxHSpan > 1;
-        if (!mHorizontalResizeActive) {
-            mDragHandles[INDEX_LEFT].setVisibility(GONE);
-            mDragHandles[INDEX_RIGHT].setVisibility(GONE);
-        }
-        mReconfigureButton = (ImageButton) findViewById(R.id.widget_reconfigure_button);
-        CellLayoutLayoutParams lp = (CellLayoutLayoutParams) folderView.getLayoutParams();
-        lp.cellHSpan = info.spanX;
-        lp.cellVSpan = info.spanY;
-        lp.isLockedToGrid = true;
-        mCellLayout.markCellsAsUnoccupiedForView(folderView);
-        setOnKeyListener(this);
-    }
-
     private void setupForWidget(LauncherAppWidgetHostView widgetView, CellLayout cellLayout,
             DragLayer dragLayer) {
         mCellLayout = cellLayout;
@@ -302,7 +259,7 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
             mReconfigureButton.setOnClickListener(view -> {
                 mLauncher.setWaitingForResult(
                         PendingRequestArgs.forWidgetInfo(
-                                ((LauncherAppWidgetHostView) mWidgetView).getAppWidgetId(),
+                                mWidgetView.getAppWidgetId(),
                                 // Widget add handler is null since we're reconfiguring an existing
                                 // widget.
                                 /* widgetHandler= */ null,
@@ -311,7 +268,7 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
                         .getAppWidgetHolder()
                         .startConfigActivity(
                                 mLauncher,
-                                ((LauncherAppWidgetHostView) mWidgetView).getAppWidgetId(),
+                                mWidgetView.getAppWidgetId(),
                                 ActivityCodes.REQUEST_RECONFIGURE_APPWIDGET);
             });
             if (!hasSeenReconfigurableWidgetEducationTip()) {
@@ -325,7 +282,7 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
         }
 
         if (FeatureFlags.ENABLE_WIDGET_TRANSITION_FOR_RESIZING.get()) {
-            ((LauncherAppWidgetHostView) mWidgetView).setCellChildViewPreLayoutListener(mCellChildViewPreLayoutListener);
+            mWidgetView.setCellChildViewPreLayoutListener(mCellChildViewPreLayoutListener);
             mWidgetViewOldRect.set(mWidgetView.getLeft(), mWidgetView.getTop(),
                     mWidgetView.getRight(),
                     mWidgetView.getBottom());
@@ -527,20 +484,8 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
             mRunningVInc += vSpanDelta;
             mRunningHInc += hSpanDelta;
 
-            if (mWidgetView.getTag()
-                    instanceof com.android.launcher3.model.data.FolderInfo) {
-                com.android.launcher3.model.data.FolderInfo fi =
-                        (com.android.launcher3.model.data.FolderInfo) mWidgetView.getTag();
-                fi.spanX = spanX;
-                fi.spanY = spanY;
-                fi.cellX = cellX;
-                fi.cellY = cellY;
-            }
             if (!onDismiss) {
-                if (mWidgetView instanceof LauncherAppWidgetHostView) {
-                    WidgetSizes.updateWidgetSizeRanges(
-                            (LauncherAppWidgetHostView) mWidgetView, mLauncher, spanX, spanY);
-                }
+                WidgetSizes.updateWidgetSizeRanges(mWidgetView, mLauncher, spanX, spanY);
             }
         }
         mWidgetView.requestLayout();
@@ -552,30 +497,6 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
 
         // We are done with resizing the widget. Save the widget size & position to LauncherModel
         resizeWidgetIfNeeded(true);
-        if (mWidgetView.getTag()
-                instanceof com.android.launcher3.model.data.FolderInfo) {
-            com.android.launcher3.model.data.FolderInfo folderInfo =
-                    (com.android.launcher3.model.data.FolderInfo) mWidgetView.getTag();
-            CellLayoutLayoutParams lp =
-                    (CellLayoutLayoutParams) mWidgetView.getLayoutParams();
-            folderInfo.spanX = lp.cellHSpan;
-            folderInfo.spanY = lp.cellVSpan;
-            folderInfo.cellX = lp.useTmpCoords ? lp.getTmpCellX() : lp.getCellX();
-            folderInfo.cellY = lp.useTmpCoords ? lp.getTmpCellY() : lp.getCellY();
-            lp.setCellX(folderInfo.cellX);
-            lp.setCellY(folderInfo.cellY);
-            lp.useTmpCoords = false;
-            // setupForFolder unmarked occupancy; restore it or later drops
-            // and panels overlap this panel (user screenshot 2026-12-13).
-            mCellLayout.markCellsAsOccupiedForView(mWidgetView);
-            folderInfo.setOption(
-                    com.android.launcher3.model.data.FolderInfo.FLAG_PANEL_USER_SIZED,
-                    true, mLauncher.getModelWriter());
-            mLauncher.getModelWriter().modifyItemInDatabase(folderInfo,
-                    folderInfo.container, folderInfo.screenId,
-                    folderInfo.cellX, folderInfo.cellY, lp.cellHSpan, lp.cellVSpan);
-            mWidgetView.requestLayout();
-        }
         mLauncher.getStatsLogManager()
                 .logger()
                 .withInstanceId(logInstanceId)
@@ -601,8 +522,7 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
      * relative to the {@link DragLayer}.
      */
     private void getSnappedRectRelativeToDragLayer(@NonNull Rect out) {
-        float scale = mWidgetView instanceof LauncherAppWidgetHostView
-                ? ((LauncherAppWidgetHostView) mWidgetView).getScaleToFit() : 1f;
+        float scale = mWidgetView.getScaleToFit();
         if (FeatureFlags.ENABLE_WIDGET_TRANSITION_FOR_RESIZING.get()) {
             getViewRectRelativeToDragLayer(out);
         } else {
@@ -648,11 +568,11 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
         // The widget is guaranteed to be attached to the cell layout at this point, thus setting
         // the transition here
         if (FeatureFlags.ENABLE_WIDGET_TRANSITION_FOR_RESIZING.get()
-                && ((ViewGroup) mWidgetView).getLayoutTransition() == null) {
+                && mWidgetView.getLayoutTransition() == null) {
             final LayoutTransition transition = new LayoutTransition();
             transition.setDuration(RESIZE_TRANSITION_DURATION_MS);
             transition.enableTransitionType(LayoutTransition.CHANGING);
-            ((ViewGroup) mWidgetView).setLayoutTransition(transition);
+            mWidgetView.setLayoutTransition(transition);
         }
 
         getSnappedRectRelativeToDragLayer(sTmpRect);
@@ -797,10 +717,8 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
     @Override
     protected void handleClose(boolean animate) {
         if (FeatureFlags.ENABLE_WIDGET_TRANSITION_FOR_RESIZING.get()) {
-            if (mWidgetView instanceof LauncherAppWidgetHostView) {
-                ((LauncherAppWidgetHostView) mWidgetView).clearCellChildViewPreLayoutListener();
-            }
-            ((ViewGroup) mWidgetView).setLayoutTransition(null);
+            mWidgetView.clearCellChildViewPreLayoutListener();
+            mWidgetView.setLayoutTransition(null);
         }
         mDragLayer.removeView(this);
     }
