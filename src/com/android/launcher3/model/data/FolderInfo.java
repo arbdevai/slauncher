@@ -96,6 +96,9 @@ public class FolderInfo extends ItemInfo {
 
     public static final String EXTRA_FOLDER_SUGGESTIONS = "suggest";
 
+    /** SLauncher: panel span was chosen by manual resize; respect it on load. */
+    public static final int FLAG_PANEL_USER_SIZED = 1 << 8;
+
     public int options;
 
     public FolderNameInfos suggestedFolderNames;
