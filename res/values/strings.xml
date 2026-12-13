@@ -486,6 +486,4 @@
     <!-- SLauncher Ringkasan widget -->
     <string name="widget_summary_name">SLauncher Ringkasan</string>
     <string name="widget_summary_desc">Jam, tanggal, baterai, dan cuaca</string>
-    <string name="widget_folder_name">SLauncher Folder</string>
-    <string name="widget_folder_desc">Panel folder selalu terbuka, compact tanpa nama</string>
 </resources>
