@@ -243,15 +243,16 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
         mDragLayer = dragLayer;
         com.android.launcher3.model.data.FolderInfo info =
                 (com.android.launcher3.model.data.FolderInfo) folderView.getTag();
-        int[] minSpan = com.android.launcher3.model.data.FolderInfo
-                .panelSpan(info.contents.size());
-        mMinHSpan = minSpan[0];
+        // Minimum is one cell each way (panel product stays >= 2 via the
+        // span clamp in resizeWidgetIfNeeded); locking min width to the
+        // auto span made shrinking impossible and felt like no resize.
+        mMinHSpan = 2;
         mMinVSpan = 1;
         InvariantDeviceProfile idp = LauncherAppState.getIDP(cellLayout.getContext());
         mMaxHSpan = idp.numColumns;
         mMaxVSpan = idp.numRows;
         mVerticalResizeActive = mMaxVSpan > 1;
-        mHorizontalResizeActive = mMaxHSpan > mMinHSpan;
+        mHorizontalResizeActive = mMaxHSpan > 1;
         if (!mHorizontalResizeActive) {
             mDragHandles[INDEX_LEFT].setVisibility(GONE);
             mDragHandles[INDEX_RIGHT].setVisibility(GONE);
@@ -526,6 +527,15 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
             mRunningVInc += vSpanDelta;
             mRunningHInc += hSpanDelta;
 
+            if (mWidgetView.getTag()
+                    instanceof com.android.launcher3.model.data.FolderInfo) {
+                com.android.launcher3.model.data.FolderInfo fi =
+                        (com.android.launcher3.model.data.FolderInfo) mWidgetView.getTag();
+                fi.spanX = spanX;
+                fi.spanY = spanY;
+                fi.cellX = cellX;
+                fi.cellY = cellY;
+            }
             if (!onDismiss) {
                 if (mWidgetView instanceof LauncherAppWidgetHostView) {
                     WidgetSizes.updateWidgetSizeRanges(
@@ -550,14 +560,20 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
                     (CellLayoutLayoutParams) mWidgetView.getLayoutParams();
             folderInfo.spanX = lp.cellHSpan;
             folderInfo.spanY = lp.cellVSpan;
-            folderInfo.cellX = lp.getCellX();
-            folderInfo.cellY = lp.getCellY();
+            folderInfo.cellX = lp.useTmpCoords ? lp.getTmpCellX() : lp.getCellX();
+            folderInfo.cellY = lp.useTmpCoords ? lp.getTmpCellY() : lp.getCellY();
+            lp.setCellX(folderInfo.cellX);
+            lp.setCellY(folderInfo.cellY);
+            lp.useTmpCoords = false;
+            // setupForFolder unmarked occupancy; restore it or later drops
+            // and panels overlap this panel (user screenshot 2026-12-13).
+            mCellLayout.markCellsAsOccupiedForView(mWidgetView);
             folderInfo.setOption(
                     com.android.launcher3.model.data.FolderInfo.FLAG_PANEL_USER_SIZED,
                     true, mLauncher.getModelWriter());
             mLauncher.getModelWriter().modifyItemInDatabase(folderInfo,
                     folderInfo.container, folderInfo.screenId,
-                    lp.getCellX(), lp.getCellY(), lp.cellHSpan, lp.cellVSpan);
+                    folderInfo.cellX, folderInfo.cellY, lp.cellHSpan, lp.cellVSpan);
             mWidgetView.requestLayout();
         }
         mLauncher.getStatsLogManager()
