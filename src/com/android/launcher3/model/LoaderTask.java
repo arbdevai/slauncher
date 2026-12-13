@@ -567,6 +567,87 @@ public class LoaderTask implements Runnable {
                 }
             }
         }
+        applyAlwaysOpenFolderSpans();
+    }
+
+    /**
+     * SLauncher: built-in folders always open as compact panels. Give each
+     * desktop folder the grid span its contents need, shifting the anchor
+     * left/up when that makes it fit; if no placement is free the folder
+     * keeps span 1x1 and behaves as a normal popup folder. Dock folders
+     * stay popup (hotseat is one row). Recomputed every load, so the DB
+     * span is only a cache of the last placement.
+     */
+    private void applyAlwaysOpenFolderSpans() {
+        boolean alwaysOpen = com.arbdevai.slauncher.theme.ThemePrefs
+                .folderAlwaysOpen(mApp.getContext());
+        int cols = mApp.getInvariantDeviceProfile().numColumns;
+        int rows = mApp.getInvariantDeviceProfile().numRows;
+        synchronized (mBgDataModel) {
+            for (FolderInfo folder : mBgDataModel.folders) {
+                if (folder.itemType == ITEM_TYPE_APP_PAIR
+                        || folder.container != Favorites.CONTAINER_DESKTOP) {
+                    continue;
+                }
+                if (!alwaysOpen) {
+                    folder.spanX = 1;
+                    folder.spanY = 1;
+                    continue;
+                }
+                int[] span = FolderInfo.panelSpan(folder.contents.size());
+                boolean placed = false;
+                for (int dy = 0; dy > -span[1] && !placed; dy--) {
+                    for (int dx = 0; dx > -span[0] && !placed; dx--) {
+                        int x = folder.cellX + dx;
+                        int y = folder.cellY + dy;
+                        if (x < 0 || y < 0 || x + span[0] > cols || y + span[1] > rows) {
+                            continue;
+                        }
+                        if (isRegionFree(folder, x, y, span[0], span[1])) {
+                            folder.cellX = x;
+                            folder.cellY = y;
+                            folder.spanX = span[0];
+                            folder.spanY = span[1];
+                            placed = true;
+                        }
+                    }
+                }
+                if (!placed) {
+                    folder.spanX = 1;
+                    folder.spanY = 1;
+                }
+            }
+        }
+    }
+
+    private boolean isRegionFree(FolderInfo self, int x, int y, int spanX, int spanY) {
+        for (com.android.launcher3.model.data.ItemInfo item : mBgDataModel.workspaceItems) {
+            if (item == self || item.container != Favorites.CONTAINER_DESKTOP
+                    || item.screenId != self.screenId) {
+                continue;
+            }
+            if (rectsOverlap(x, y, spanX, spanY,
+                    item.cellX, item.cellY, item.spanX, item.spanY)) {
+                return false;
+            }
+        }
+        for (com.android.launcher3.model.data.LauncherAppWidgetInfo item
+                : mBgDataModel.appWidgets) {
+            if (item.container != Favorites.CONTAINER_DESKTOP
+                    || item.screenId != self.screenId) {
+                continue;
+            }
+            if (rectsOverlap(x, y, spanX, spanY,
+                    item.cellX, item.cellY, item.spanX, item.spanY)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean rectsOverlap(int x1, int y1, int w1, int h1,
+            int x2, int y2, int w2, int h2) {
+        return x1 < x2 + w2 && x2 < x1 + w1 && y1 < y2 + h2 && y2 < y1 + h1;
     }
 
     private void tryLoadWorkspaceIconsInBulk(
