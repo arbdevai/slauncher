@@ -139,6 +139,7 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
 
     // SLauncher always-open panel: child icon views, no labels/title.
     private final ArrayList<BubbleTextView> mPanelChildren = new ArrayList<>();
+    private boolean mPanelDragHighlight;
 
     private float mScaleForReorderBounce = 1f;
 
@@ -287,8 +288,14 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         float radius = 26 * getResources().getDisplayMetrics().density;
         bg.setCornerRadius(radius);
         int accent = com.arbdevai.slauncher.theme.ThemePrefs.accentColor(c);
-        bg.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)),
-                (accent & 0x00FFFFFF) | 0x59000000);
+        if (mPanelDragHighlight) {
+            bg.setStroke(Math.max(2, Math.round(2.5f
+                    * getResources().getDisplayMetrics().density)),
+                    (accent & 0x00FFFFFF) | 0xFF000000);
+        } else {
+            bg.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)),
+                    (accent & 0x00FFFFFF) | 0x59000000);
+        }
         return bg;
     }
 
@@ -397,6 +404,11 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
 
     public void onDragEnter(ItemInfo dragInfo) {
         if (mFolder.isDestroyed() || !willAcceptItem(dragInfo)) return;
+        if (isAlwaysOpenPanel()) {
+            mPanelDragHighlight = true;
+            invalidate();
+            return;
+        }
         CellLayoutLayoutParams lp = (CellLayoutLayoutParams) getLayoutParams();
         CellLayout cl = (CellLayout) getParent().getParent();
 
@@ -443,6 +455,10 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
     }
 
     public void onDragExit() {
+        if (mPanelDragHighlight) {
+            mPanelDragHighlight = false;
+            invalidate();
+        }
         mBackground.animateToRest();
         mOpenAlarm.cancelAlarm();
     }
@@ -712,9 +728,9 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
     @Override
     protected void dispatchDraw(Canvas canvas) {
         if (isAlwaysOpenPanel()) {
-            int inset = Math.round(4 * getResources().getDisplayMetrics().density);
+            Rect bounds = panelBounds();
             GradientDrawable bg = panelBackground();
-            bg.setBounds(inset, inset, getWidth() - inset, getHeight() - inset);
+            bg.setBounds(bounds);
             bg.draw(canvas);
             super.dispatchDraw(canvas);
             return;
@@ -760,22 +776,41 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         }
     }
 
+    /**
+     * Compact panel bounds: exactly fits the icon grid (62dp cells + 10dp
+     * padding), centred in the reserved grid span. Grid cells are far
+     * taller than an icon, so stretching the panel over the whole span
+     * left the bottom half empty (user video 2026-12-13).
+     */
+    private Rect panelBounds() {
+        float density = getResources().getDisplayMetrics().density;
+        int pad = Math.round(10 * density);
+        int cell = Math.round(62 * density);
+        int cols = FolderInfo.panelColumns(mInfo.contents.size());
+        int rows = (int) Math.ceil((double) Math.max(1, mPanelChildren.size()) / cols);
+        int w = Math.min(getWidth(), cols * cell + 2 * pad);
+        int h = Math.min(getHeight(), rows * cell + 2 * pad);
+        int x = (getWidth() - w) / 2;
+        int y = (getHeight() - h) / 2;
+        return new Rect(x, y, x + w, y + h);
+    }
+
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         if (!isAlwaysOpenPanel() || mPanelChildren.isEmpty()) return;
-        int pad = Math.round(10 * getResources().getDisplayMetrics().density);
-        int cols = mInfo.spanX;
-        int rows = mInfo.spanY;
-        int cellW = (getWidth() - 2 * pad) / cols;
-        int cellH = (getHeight() - 2 * pad) / rows;
+        float density = getResources().getDisplayMetrics().density;
+        int pad = Math.round(10 * density);
+        int cell = Math.round(62 * density);
+        int cols = FolderInfo.panelColumns(mInfo.contents.size());
+        Rect bounds = panelBounds();
         for (int i = 0; i < mPanelChildren.size(); i++) {
             BubbleTextView child = mPanelChildren.get(i);
-            int x = pad + (i % cols) * cellW;
-            int y = pad + (i / cols) * cellH;
-            child.measure(MeasureSpec.makeMeasureSpec(cellW, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(cellH, MeasureSpec.EXACTLY));
-            child.layout(x, y, x + cellW, y + cellH);
+            int x = bounds.left + pad + (i % cols) * cell;
+            int y = bounds.top + pad + (i / cols) * cell;
+            child.measure(MeasureSpec.makeMeasureSpec(cell, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(cell, MeasureSpec.EXACTLY));
+            child.layout(x, y, x + cell, y + cell);
         }
     }
 
