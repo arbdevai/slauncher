@@ -164,24 +164,26 @@ buka/tutup donor dipertahankan (warna latar di-morph sebagai
 gradasi, bukan warna datar). Pratinjau folder tertutup sebesar ikon
 aplikasi dengan mini ikon lebih besar dan stroke aksen yang sama.
 
-## Folder selalu terbuka + transparansi folder (v0.5.4)
+## Folder selalu terbuka + transparansi folder (v0.5.5)
 
-Folder donor menempati satu sel grid; item multi-sel di Launcher3
-adalah widget, jadi panel selalu terbuka dibuat sebagai widget
-**SLauncher Folder** (jalur bersih yang sama dengan Ringkasan,
-resize mengikuti grid). Cara pakai: tekan lama home → Widget →
-SLauncher Folder → pilih maksimal 12 aplikasi (urutan = urutan
-ketuk) → Simpan. Panel tampil compact **tanpa judul dan tanpa
-label nama** — hanya ikon rapat (sel 64dp, tetap akurat diketuk)
-di panel membulat radius 26 sekelas ubin bento, ikon mengikuti
-paket ikon/gaya terpilih. Ketuk ikon membuka aplikasi; ketuk latar
-panel membuka lagi pemilih isi. Aplikasi yang ter-uninstall tidak
-digambar (tetap tersimpan, muncul lagi bila diinstal ulang).
+Folder **bawaan** di home selalu tampil terbuka sebagai panel
+compact **tanpa nama folder dan tanpa label nama aplikasi** —
+folder yang sama, isi yang sama, posisi yang sama; seret aplikasi
+masuk/keluar seperti folder biasa, ketuk ikon langsung membuka
+aplikasi, ketuk latar panel membuka popup folder (rename/edit isi
+tetap di sana). Panel menempati sel grid mengikuti isi (2 aplikasi
+2x1, 3-4 aplikasi 2x2, 5-6 aplikasi 3x2, 7-9 aplikasi 3x3, 10+
+aplikasi 4x3); penempatan digeser kiri/atas bila perlu agar muat,
+dan bila tidak ada ruang bebas folder tetap popup biasa 1x1.
+Folder di dock tetap popup (dock satu baris). Toggle di
+Pengaturan → Tampilan → Folder → "Folder selalu terbuka"
+(default aktif). Flow widget folder v0.5.4 sudah dihapus total —
+satu sistem folder saja.
 
 Transparansi folder diatur di Pengaturan → Tampilan → Folder:
-kepekatan latar 40–100% langkah 5% (default 85%, tampilan v0.5.3),
-berlaku untuk folder popup terbuka, pratinjau tertutup, dan panel
-selalu terbuka; ikut cadangan layout.
+kepekatan latar 40–100% langkah 5% (default 85%), berlaku untuk
+panel selalu terbuka, folder popup terbuka, dan pratinjau tertutup;
+ikut cadangan layout.
 
 ## Pembaruan dalam aplikasi (v0.4.2)
 
