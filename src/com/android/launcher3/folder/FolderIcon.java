@@ -32,6 +32,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Looper;
 import android.util.AttributeSet;
 import android.util.Property;
@@ -52,6 +53,7 @@ import com.android.launcher3.CellLayout;
 import com.android.launcher3.CheckLongPressHelper;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.DropTarget.DragObject;
+import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.OnAlarmListener;
@@ -134,6 +136,9 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
     private Animator mDotScaleAnim;
 
     private Rect mTouchArea = new Rect();
+
+    // SLauncher always-open panel: child icon views, no labels/title.
+    private final ArrayList<BubbleTextView> mPanelChildren = new ArrayList<>();
 
     private float mScaleForReorderBounce = 1f;
 
@@ -227,8 +232,120 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         icon.updatePreviewItems(false);
 
         folderInfo.addListener(icon);
+        icon.rebuildPanelChildren();
 
         return icon;
+    }
+
+    /** SLauncher: desktop folder rendered always open as a compact panel. */
+    public boolean isAlwaysOpenPanel() {
+        return mInfo != null
+                && mInfo.container == LauncherSettings.Favorites.CONTAINER_DESKTOP
+                && mInfo.spanX * mInfo.spanY > 1
+                && com.arbdevai.slauncher.theme.ThemePrefs.folderAlwaysOpen(getContext());
+    }
+
+    private void rebuildPanelChildren() {
+        for (BubbleTextView child : mPanelChildren) {
+            removeView(child);
+        }
+        mPanelChildren.clear();
+        if (!isAlwaysOpenPanel()) {
+            if (mFolderName != null) mFolderName.setVisibility(VISIBLE);
+            return;
+        }
+        mFolderName.setVisibility(GONE);
+        int max = mInfo.spanX * mInfo.spanY;
+        LayoutInflater inflater = LayoutInflater.from(getContext());
+        for (int i = 0; i < Math.min(max, mInfo.contents.size()); i++) {
+            WorkspaceItemInfo info = mInfo.contents.get(i);
+            BubbleTextView child = (BubbleTextView) inflater.inflate(
+                    R.layout.app_icon, this, false);
+            child.applyFromWorkspaceItem(info);
+            child.setTextVisibility(false);
+            child.setOnClickListener(mActivity.getItemOnClickListener());
+            child.setOnLongClickListener(v -> mFolder != null
+                    && mFolder.startDrag(v, new DragOptions()));
+            mPanelChildren.add(child);
+            addView(child);
+        }
+        requestLayout();
+        invalidate();
+    }
+
+    private GradientDrawable panelBackground() {
+        android.content.Context c = getContext();
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{
+                        com.arbdevai.slauncher.theme.ThemePrefs.withFolderOpacity(
+                                c, 0xFF2A2E33),
+                        com.arbdevai.slauncher.theme.ThemePrefs.withFolderOpacity(
+                                c, 0xFF1B1E22),
+                        com.arbdevai.slauncher.theme.ThemePrefs.withFolderOpacity(
+                                c, 0xFF121417)});
+        float radius = 26 * getResources().getDisplayMetrics().density;
+        bg.setCornerRadius(radius);
+        int accent = com.arbdevai.slauncher.theme.ThemePrefs.accentColor(c);
+        bg.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)),
+                (accent & 0x00FFFFFF) | 0x59000000);
+        return bg;
+    }
+
+    /**
+     * Resize the panel span when contents change, if the new span fits at
+     * (or shifted from) the current anchor; otherwise keep the old span.
+     */
+    private void maybeResizePanel() {
+        if (mInfo == null || mInfo.container
+                != LauncherSettings.Favorites.CONTAINER_DESKTOP
+                || !com.arbdevai.slauncher.theme.ThemePrefs.folderAlwaysOpen(getContext())
+                || !(getParent() instanceof ViewGroup)
+                || !(getParent().getParent() instanceof CellLayout)) {
+            return;
+        }
+        int[] span = FolderInfo.panelSpan(mInfo.contents.size());
+        if (span[0] == mInfo.spanX && span[1] == mInfo.spanY) return;
+        CellLayout cl = (CellLayout) getParent().getParent();
+        CellLayoutLayoutParams lp = (CellLayoutLayoutParams) getLayoutParams();
+        cl.markCellsAsUnoccupiedForView(this);
+        boolean placed = false;
+        int newX = lp.getCellX();
+        int newY = lp.getCellY();
+        for (int dy = 0; dy > -span[1] && !placed; dy--) {
+            for (int dx = 0; dx > -span[0] && !placed; dx--) {
+                int x = lp.getCellX() + dx;
+                int y = lp.getCellY() + dy;
+                if (x < 0 || y < 0 || x + span[0] > cl.getCountX()
+                        || y + span[1] > cl.getCountY()) {
+                    continue;
+                }
+                if (cl.isRegionVacant(x, y, span[0], span[1])) {
+                    newX = x;
+                    newY = y;
+                    placed = true;
+                }
+            }
+        }
+        if (placed) {
+            lp.setCellX(newX);
+            lp.setCellY(newY);
+            lp.cellHSpan = span[0];
+            lp.cellVSpan = span[1];
+            mInfo.cellX = newX;
+            mInfo.cellY = newY;
+            Launcher launcher = Launcher.getLauncher(getContext());
+            if (launcher != null) {
+                launcher.getModelWriter().modifyItemInDatabase(mInfo, mInfo.container,
+                        mInfo.screenId, newX, newY, span[0], span[1]);
+            } else {
+                mInfo.spanX = span[0];
+                mInfo.spanY = span[1];
+            }
+        }
+        cl.markCellsAsOccupiedForView(this);
+        rebuildPanelChildren();
+        requestLayout();
     }
 
     public void animateBgShadowAndStroke() {
@@ -285,7 +402,7 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
 
         mBackground.animateToAccept(cl, lp.getCellX(), lp.getCellY());
         mOpenAlarm.setOnAlarmListener(mOnOpenListener);
-        if (SPRING_LOADING_ENABLED &&
+        if (SPRING_LOADING_ENABLED && !isAlwaysOpenPanel() &&
                 ((dragInfo instanceof WorkspaceItemFactory)
                         || (dragInfo instanceof WorkspaceItemInfo)
                         || (dragInfo instanceof PendingAddShortcutInfo))) {
@@ -594,6 +711,14 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        if (isAlwaysOpenPanel()) {
+            int inset = Math.round(4 * getResources().getDisplayMetrics().density);
+            GradientDrawable bg = panelBackground();
+            bg.setBounds(inset, inset, getWidth() - inset, getHeight() - inset);
+            bg.draw(canvas);
+            super.dispatchDraw(canvas);
+            return;
+        }
         super.dispatchDraw(canvas);
 
         if (!mBackgroundIsVisible) return;
@@ -636,8 +761,28 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
     }
 
     @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (!isAlwaysOpenPanel() || mPanelChildren.isEmpty()) return;
+        int pad = Math.round(10 * getResources().getDisplayMetrics().density);
+        int cols = mInfo.spanX;
+        int rows = mInfo.spanY;
+        int cellW = (getWidth() - 2 * pad) / cols;
+        int cellH = (getHeight() - 2 * pad) / rows;
+        for (int i = 0; i < mPanelChildren.size(); i++) {
+            BubbleTextView child = mPanelChildren.get(i);
+            int x = pad + (i % cols) * cellW;
+            int y = pad + (i / cols) * cellH;
+            child.measure(MeasureSpec.makeMeasureSpec(cellW, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(cellH, MeasureSpec.EXACTLY));
+            child.layout(x, y, x + cellW, y + cellH);
+        }
+    }
+
+    @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        boolean shouldCenterIcon = mActivity.getDeviceProfile().iconCenterVertically;
+        boolean shouldCenterIcon = !isAlwaysOpenPanel()
+                && mActivity.getDeviceProfile().iconCenterVertically;
         if (shouldCenterIcon) {
             int iconSize = mActivity.getDeviceProfile().iconSizePx;
             Paint.FontMetrics fm = mFolderName.getPaint().getFontMetrics();
@@ -676,6 +821,7 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
 
     @Override
     public void onItemsChanged(boolean animate) {
+        rebuildPanelChildren();
         updatePreviewItems(animate);
         invalidate();
         requestLayout();
@@ -696,6 +842,8 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
 
     @Override
     public void onAdd(WorkspaceItemInfo item, int rank) {
+        maybeResizePanel();
+        rebuildPanelChildren();
         updatePreviewItems(false);
         boolean wasDotted = mDotInfo.hasDot();
         mDotInfo.addDotInfo(mActivity.getDotInfoForItem(item));
@@ -708,6 +856,8 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
 
     @Override
     public void onRemove(List<WorkspaceItemInfo> items) {
+        maybeResizePanel();
+        rebuildPanelChildren();
         updatePreviewItems(false);
         boolean wasDotted = mDotInfo.hasDot();
         items.stream().map(mActivity::getDotInfoForItem).forEach(mDotInfo::subtractDotInfo);
