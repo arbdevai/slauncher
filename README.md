@@ -164,15 +164,15 @@ buka/tutup donor dipertahankan (warna latar di-morph sebagai
 gradasi, bukan warna datar). Pratinjau folder tertutup sebesar ikon
 aplikasi dengan mini ikon lebih besar dan stroke aksen yang sama.
 
-## Folder selalu terbuka + transparansi folder (v0.5.5, poles v0.5.6)
+## Folder selalu terbuka + transparansi folder (v0.5.5, poles v0.5.6-v0.5.7)
 
 Folder **bawaan** di home selalu tampil terbuka sebagai panel
 compact **tanpa nama folder dan tanpa label nama aplikasi** —
 folder yang sama, isi yang sama, posisi yang sama; seret aplikasi
 masuk/keluar seperti folder biasa, ketuk ikon langsung membuka
 aplikasi, ketuk latar panel membuka popup folder (rename/edit isi
-tetap di sana). Panel digambar compact persis seukuran isi ikonnya
-(sel ikon 62dp), reservasi grid mengikuti isi (2-4 aplikasi 2x1,
+tetap di sana). Panel mengisi span grid-nya dan ikon menata ulang
+mengikuti ukuran panel, reservasi grid mengikuti isi (2-4 aplikasi 2x1,
 5-6 aplikasi 3x1, 7-9 aplikasi 3x2, 10+ aplikasi 4x2);
 penempatan digeser kiri/atas bila perlu agar muat, dan bila tidak
 ada ruang bebas folder tetap popup biasa 1x1. Drop aplikasi ke
@@ -182,8 +182,9 @@ Panel bisa di-resize manual seperti widget: tekan lama panel,
 lepas, lalu seret handle resize yang muncul. Ukuran pilihan
 tersimpan dan dihormati saat load; perhitungan otomatis hanya
 ukuran awal. Bila isi bertambah melebihi kapasitas ukuran
-pilihan, panel membesar seperlunya. Minimum resize mengikuti
-isi agar ikon tidak terpotong.
+pilihan, panel membesar seperlunya. Kapasitas panel 12 aplikasi;
+menambah aplikasi berurutan ke panel selalu diterima sampai batas
+itu dan panel membesar otomatis bila perlu.
 Folder di dock tetap popup (dock satu baris). Toggle di
 Pengaturan → Tampilan → Folder → "Folder selalu terbuka"
 (default aktif). Flow widget folder v0.5.4 sudah dihapus total —
