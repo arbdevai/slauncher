@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Resize note (v0.5.1): maxResizeWidth/Height are intentionally
+     ABSENT. Launcher3 computes minSpan as the max over supported
+     profiles (portrait+landscape) and maxSpan as the min over them;
+     the old maxResize 360x220 made minSpan == maxSpan in both axes
+     on a 5x5 grid, so AppWidgetResizeFrame hid all handles and the
+     widget could not be resized at all. Without maxResize, maxSpan
+     is the full grid. minResize 140x40 => minSpan 2x1, target 4x2. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="180dp"
-    android:minHeight="110dp"
+    android:minHeight="80dp"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
-    android:minResizeWidth="180dp"
-    android:minResizeHeight="110dp"
-    android:maxResizeWidth="360dp"
-    android:maxResizeHeight="220dp"
+    android:minResizeWidth="140dp"
+    android:minResizeHeight="40dp"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/widget_summary"
