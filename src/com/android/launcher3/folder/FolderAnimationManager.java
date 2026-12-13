@@ -40,6 +40,7 @@ import android.view.View;
 import android.view.animation.AnimationUtils;
 
 import com.android.launcher3.BubbleTextView;
+import com.arbdevai.slauncher.theme.ThemePrefs;
 import com.android.launcher3.CellLayout;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.R;
@@ -180,8 +181,12 @@ public class FolderAnimationManager {
         final float yDistance = initialY - lp.y;
 
         // Set up the Folder background.
-        final int initialColor = Themes.getAttrColor(mContext, R.attr.folderPreviewColor);
-        final int finalColor = Themes.getAttrColor(mContext, R.attr.folderBackgroundColor);
+        // SLauncher: folder opacity setting scales both morph colors;
+        // read fresh on every open so the slider applies immediately.
+        final int initialColor = ThemePrefs.withFolderOpacity(mContext,
+                Themes.getAttrColor(mContext, R.attr.folderPreviewColor));
+        final int finalColor = ThemePrefs.withFolderOpacity(mContext,
+                Themes.getAttrColor(mContext, R.attr.folderBackgroundColor));
 
         mFolderBackground.mutate();
         applyFolderGradient(mIsOpening ? initialColor : finalColor);
