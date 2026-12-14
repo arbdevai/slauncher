@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Target 2x2. maxResize sengaja ABSENT (pelajaran v0.5.1:
+     maxResize membuat minSpan == maxSpan di grid 5x5 sehingga
+     handle resize hilang). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="150dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="80dp"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:initialLayout="@layout/widget_current"
+    android:description="@string/widget_current_desc"
+    android:updatePeriodMillis="0" />
