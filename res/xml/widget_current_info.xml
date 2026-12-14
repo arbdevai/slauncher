@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Target 2x2. maxResize sengaja ABSENT (pelajaran v0.5.1:
-     maxResize membuat minSpan == maxSpan di grid 5x5 sehingga
-     handle resize hilang). -->
+<!-- Target 2x2, minimum nyata 1x1: minResize 60x60 membuat
+     minSpan 1x1 (sebelumnya 110x80 mengunci minSpan 2 kolom
+     sehingga tidak bisa lebih kecil). Layout responsif: mini
+     1x1, tegak 1x2, strip 2x1, penuh 2x2, lebar 3x2/4x2.
+     maxResize sengaja ABSENT (pelajaran v0.5.1: maxResize membuat
+     minSpan == maxSpan di grid 5x5 sehingga handle resize hilang). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="150dp"
-    android:minHeight="110dp"
+    android:minWidth="70dp"
+    android:minHeight="70dp"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
-    android:minResizeWidth="110dp"
-    android:minResizeHeight="80dp"
+    android:minResizeWidth="60dp"
+    android:minResizeHeight="60dp"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/widget_current"
