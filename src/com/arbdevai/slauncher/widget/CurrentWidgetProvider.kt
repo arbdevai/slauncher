@@ -115,7 +115,7 @@ class CurrentWidgetProvider : AppWidgetProvider() {
             val statusText: String
         )
 
-        // ---- Realtime loop (1 detik, hanya layar nyala) ----
+        // ---- Realtime loop (polling 100 ms, hanya layar nyala) ----
 
         private val handler = Handler(Looper.getMainLooper())
         private var loopRunning = false
@@ -180,10 +180,10 @@ class CurrentWidgetProvider : AppWidgetProvider() {
 
         // ---- Data ----
 
+        private val batteryFilter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+
         fun read(ctx: Context): Reading {
-            val sticky = ctx.registerReceiver(
-                null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-            )
+            val sticky = ctx.registerReceiver(null, batteryFilter)
             val level = sticky?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val scale = sticky?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
             val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
@@ -359,7 +359,7 @@ class CurrentWidgetProvider : AppWidgetProvider() {
         /**
          * Cincin arus (penuh = RING_FULL_MA) dengan Watt besar dan
          * persen kecil di tengah. Di-cache per nilai tampil, jadi
-         * tick 1 detik tidak menggambar ulang bila tidak berubah.
+         * polling 100 ms tidak menggambar ulang bila tidak berubah.
          */
         private fun ringBitmap(r: Reading, accent: Int): Bitmap {
             val wattTenth = if (r.available) Math.round(r.watt * 10) else -1
