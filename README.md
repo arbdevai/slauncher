@@ -152,13 +152,14 @@ menit tanpa membangunkan proses), tanggal/baterai diperbarui alarm
 inexact per menit yang boleh di-batch Doze. Tidak ada service
 permanen.
 
-## Widget Arus (v0.5.9)
+## Widget Arus (v0.5.10)
 
 Widget bawaan **SLauncher Arus**, terpisah dari Ringkasan: arus
 baterai **mA** dan daya **Watt** realtime. Tambah lewat tekan lama
-home → Widget → SLauncher Arus; ukuran target 2×2, bisa di-resize
-horizontal+vertikal mulai sekitar 2×1 (span kecil memakai layout
-ringkas). Desain cincin Watt: cincin kiri menunjukkan proporsi
+home → Widget → SLauncher Arus; ukuran target 2×2 dan bisa
+di-resize fleksibel horizontal+vertikal: mini 1×1, tegak 1×2,
+strip 2×1, penuh 2×2, lebar 3×2/4×2 — tiap ukuran memakai layout
+responsif sendiri (cincin + mA selalu terbaca, tidak terpotong). Desain cincin Watt: cincin kiri menunjukkan proporsi
 arus terhadap skala penuh **3000 mA** dengan Watt besar dan persen
 baterai di tengahnya; kanan status (MENGISI/PENUH/TERHUBUNG/
 PEMAKAIAN), arus bertanda (+ mengisi, − pemakaian, ribuan titik),
@@ -174,15 +175,14 @@ Watt = arus × voltase. Bila sensor tidak tersedia atau selalu 0
 saat tidak penuh, widget menampilkan "Arus tidak tersedia", bukan
 angka palsu.
 
-**Realtime:** sensor di-polling tiap **100 ms** selama layar nyala
-dan widget terpasang, tanpa smoothing/perataan; tampilan hanya
-digambar ulang bila nilai berubah, dan polling berhenti total saat
-layar mati lalu langsung jalan lagi saat layar nyala. Seberapa
-cepat angka berubah mengikuti fuel gauge HP — di banyak perangkat
-nilai sensor arus hanya berganti sekitar tiap 1 detik, jadi
-polling 100 ms memastikan perubahan tampil paling telat 100 ms
-setelah sensor berubah, bukan mengklaim sensornya berubah
-secepat itu.
+**Realtime terbaca:** sensor di-polling tiap **500 ms**
+(2x/detik) selama layar nyala dan widget terpasang, tanpa
+smoothing/perataan — interval 100 ms sebelumnya terbukti terlalu
+cepat untuk dibaca mata. Tampilan hanya digambar ulang bila nilai
+berubah, dan polling berhenti total saat layar mati lalu langsung
+jalan lagi saat layar nyala. Seberapa cepat angka berubah
+mengikuti fuel gauge HP; polling 500 ms memastikan perubahan
+tampil paling telat 500 ms setelah sensor berubah.
 
 ## Folder (v0.5.3)
 
