@@ -152,6 +152,38 @@ menit tanpa membangunkan proses), tanggal/baterai diperbarui alarm
 inexact per menit yang boleh di-batch Doze. Tidak ada service
 permanen.
 
+## Widget Arus (v0.5.9)
+
+Widget bawaan **SLauncher Arus**, terpisah dari Ringkasan: arus
+baterai **mA** dan daya **Watt** realtime. Tambah lewat tekan lama
+home → Widget → SLauncher Arus; ukuran target 2×2, bisa di-resize
+horizontal+vertikal mulai sekitar 2×1 (span kecil memakai layout
+ringkas). Desain cincin Watt: cincin kiri menunjukkan proporsi
+arus terhadap skala penuh **3000 mA** dengan Watt besar dan persen
+baterai di tengahnya; kanan status (MENGISI/PENUH/TERHUBUNG/
+PEMAKAIAN), arus bertanda (+ mengisi, − pemakaian, ribuan titik),
+dan voltase · suhu (desimal koma). Warna aksen mengikuti wallpaper
+(sumber yang sama dengan Ringkasan, `ThemePrefs.accentColor`),
+tidak ada warna yang dikunci. Ketuk widget membuka pengaturan
+baterai sistem. Ikut cadangan layout seperti widget lain (provider
++ span tersimpan; setelah import mungkin perlu persetujuan bind).
+
+Arus dibaca dari sensor `BATTERY_PROPERTY_CURRENT_NOW`; tanda
+ditentukan status cas (konvensi tanda sensor beda antar vendor),
+Watt = arus × voltase. Bila sensor tidak tersedia atau selalu 0
+saat tidak penuh, widget menampilkan "Arus tidak tersedia", bukan
+angka palsu.
+
+**Realtime:** sensor di-polling tiap **100 ms** selama layar nyala
+dan widget terpasang, tanpa smoothing/perataan; tampilan hanya
+digambar ulang bila nilai berubah, dan polling berhenti total saat
+layar mati lalu langsung jalan lagi saat layar nyala. Seberapa
+cepat angka berubah mengikuti fuel gauge HP — di banyak perangkat
+nilai sensor arus hanya berganti sekitar tiap 1 detik, jadi
+polling 100 ms memastikan perubahan tampil paling telat 100 ms
+setelah sensor berubah, bukan mengklaim sensornya berubah
+secepat itu.
+
 ## Folder (v0.5.3)
 
 Folder memakai bahasa permukaan yang sama dengan ubin bento widget
