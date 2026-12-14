@@ -12,5 +12,6 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/widget_current"
+    android:previewImage="@drawable/widget_current_preview"
     android:description="@string/widget_current_desc"
     android:updatePeriodMillis="0" />
