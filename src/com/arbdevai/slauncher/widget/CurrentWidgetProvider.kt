@@ -272,9 +272,19 @@ class CurrentWidgetProvider : AppWidgetProvider() {
         private fun buildViews(
             ctx: Context, r: Reading, accent: Int, widthDp: Int, heightDp: Int
         ): RemoteViews {
-            val small = widthDp < 170 || heightDp < 110
-            val layout = if (small) R.layout.widget_current_small
-            else R.layout.widget_current
+            // Layout responsif per rentang ukuran (dp dari options):
+            // mini 1x1 (w<=110,h<=130), tegak 1x2 (w<=110,h>130),
+            // strip 2x1 (w>110,h<=130), lebar 3x2/4x2 (w>=250),
+            // penuh 2x2 selain itu. Semua memakai id yang sama.
+            val layout = when {
+                widthDp <= 110 && heightDp <= 130 ->
+                    R.layout.widget_current_mini
+                widthDp <= 110 -> R.layout.widget_current_tall
+                heightDp <= 130 -> R.layout.widget_current_strip
+                widthDp >= 250 -> R.layout.widget_current_wide
+                widthDp < 170 -> R.layout.widget_current_small
+                else -> R.layout.widget_current
+            }
             val views = RemoteViews(ctx.packageName, layout)
             views.setImageViewBitmap(R.id.current_bg, backgroundBitmap(accent))
             views.setImageViewBitmap(R.id.current_ring, ringBitmap(r, accent))
