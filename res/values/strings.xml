@@ -486,4 +486,6 @@
     <!-- SLauncher Ringkasan widget -->
     <string name="widget_summary_name">SLauncher Ringkasan</string>
     <string name="widget_summary_desc">Jam, tanggal, baterai, dan cuaca</string>
+    <string name="widget_current_name">SLauncher Arus</string>
+    <string name="widget_current_desc">Arus baterai mA dan daya Watt</string>
 </resources>
