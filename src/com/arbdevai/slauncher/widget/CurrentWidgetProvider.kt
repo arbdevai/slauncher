@@ -1,15 +1,30 @@
 package com.arbdevai.slauncher.widget
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
 import android.os.BatteryManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
 import com.android.launcher3.R
+import com.arbdevai.slauncher.theme.ThemePrefs
 import java.util.Locale
 import kotlin.math.abs
 
@@ -26,24 +41,69 @@ import kotlin.math.abs
  * - Watt = |arus A| x voltase V, satu desimal.
  * - Sensor tidak tersedia (Integer.MIN_VALUE) atau 0 terus-menerus
  *   saat tidak penuh ditampilkan jujur, bukan angka palsu.
+ *
+ * Realtime (koreksi user 2026-12-15): nilai sensor ditampilkan apa
+ * adanya, TANPA smoothing/perataan dan tanpa jeda buatan. Loop
+ * Handler mem-polling sensor tiap 100 ms selama layar nyala dan
+ * widget terpasang, dan RemoteViews hanya diperbarui bila nilai
+ * tampil berubah (tidak membuang IPC untuk angka yang sama);
+ * berhenti total saat layar mati (receiver SCREEN_OFF), langsung
+ * jalan lagi saat layar nyala (SCREEN_ON). AlarmManager tidak
+ * dipakai karena alarm inexact dibatch sistem dan alarm exact
+ * butuh izin khusus — keduanya membuat angka telat.
+ *
+ * Batas jujurnya: seberapa cepat angka berubah mengikuti fuel
+ * gauge HP. BATTERY_PROPERTY_CURRENT_NOW di banyak perangkat hanya
+ * berganti nilai sekitar tiap 1 detik (sebagian lebih cepat,
+ * sebagian beberapa detik); polling 100 ms memastikan perubahan
+ * sensor tampil paling telat 100 ms setelah sensor berubah, tanpa
+ * mengklaim sensornya sendiri berubah secepat itu. Beban polling
+ * 10x/detik adalah satu query properti baterai ringan; gambar
+ * ulang hanya terjadi saat nilai berubah dan bitmap cincin/latar
+ * di-cache. Cincin penuh = 3000 mA (skala dinyatakan di README).
  */
 class CurrentWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        paint(ctx)
+        ensureLoop(ctx)
+    }
+
+    override fun onEnabled(ctx: Context) {
+        ensureLoop(ctx)
+    }
+
+    override fun onDisabled(ctx: Context) {
+        stopLoop()
     }
 
     override fun onAppWidgetOptionsChanged(
         ctx: Context, mgr: AppWidgetManager, id: Int, newOptions: Bundle
     ) {
-        paint(ctx)
+        paint(ctx, force = true)
+    }
+
+    override fun onReceive(ctx: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_POWER_CONNECTED,
+            Intent.ACTION_POWER_DISCONNECTED,
+            Intent.ACTION_WALLPAPER_CHANGED -> {
+                paint(ctx, force = true)
+                ensureLoop(ctx)
+            }
+            else -> super.onReceive(ctx, intent)
+        }
     }
 
     companion object {
         private val ID_LOCALE = Locale("id", "ID")
+        private const val ZERO_STREAK_LIMIT = 50 // 50 x 100 ms = 5 detik
+        private var zeroStreak = 0
 
         /** Skala cincin: arus sebesar ini = cincin penuh. */
         const val RING_FULL_MA = 3000
+
+        /** Interval polling realtime saat layar nyala: 100 ms. */
+        private const val TICK_MS = 100L
 
         data class Reading(
             val available: Boolean,
@@ -54,6 +114,71 @@ class CurrentWidgetProvider : AppWidgetProvider() {
             val percent: Int,       // -1 tidak diketahui
             val statusText: String
         )
+
+        // ---- Realtime loop (1 detik, hanya layar nyala) ----
+
+        private val handler = Handler(Looper.getMainLooper())
+        private var loopRunning = false
+        private var screenReceiverRegistered = false
+        private var appCtx: Context? = null
+
+        private val tick = object : Runnable {
+            override fun run() {
+                val ctx = appCtx ?: run { loopRunning = false; return }
+                if (!isInteractive(ctx) || widgetIds(ctx).isEmpty()) {
+                    loopRunning = false
+                    return
+                }
+                paint(ctx)
+                handler.postDelayed(this, TICK_MS)
+            }
+        }
+
+        private val screenReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_ON -> ensureLoop(context)
+                    Intent.ACTION_SCREEN_OFF -> stopLoop()
+                }
+            }
+        }
+
+        private fun isInteractive(ctx: Context): Boolean =
+            ctx.getSystemService(PowerManager::class.java)?.isInteractive == true
+
+        private fun widgetIds(ctx: Context): IntArray =
+            AppWidgetManager.getInstance(ctx).getAppWidgetIds(
+                ComponentName(ctx, CurrentWidgetProvider::class.java)
+            )
+
+        private fun ensureLoop(ctx: Context) {
+            val app = ctx.applicationContext
+            appCtx = app
+            if (!screenReceiverRegistered) {
+                val filter = IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_SCREEN_OFF)
+                }
+                ContextCompat.registerReceiver(
+                    app, screenReceiver, filter,
+                    ContextCompat.RECEIVER_NOT_EXPORTED
+                )
+                screenReceiverRegistered = true
+            }
+            paint(app, force = true)
+            if (!loopRunning && isInteractive(app) && widgetIds(app).isNotEmpty()) {
+                loopRunning = true
+                handler.removeCallbacks(tick)
+                handler.postDelayed(tick, TICK_MS)
+            }
+        }
+
+        private fun stopLoop() {
+            handler.removeCallbacks(tick)
+            loopRunning = false
+        }
+
+        // ---- Data ----
 
         fun read(ctx: Context): Reading {
             val sticky = ctx.registerReceiver(
@@ -86,6 +211,17 @@ class CurrentWidgetProvider : AppWidgetProvider() {
                 return Reading(false, 0, 0.0, volt, tempC, percent, statusText)
             }
             val magnitudeMa = abs(microAmp) / 1000
+            // Sensor yang selalu 0 (saat tidak penuh) = tidak
+            // tersedia di perangkat ini; jangan tampilkan 0 palsu.
+            // Penuh memang arus mendekati 0, jadi dikecualikan.
+            if (magnitudeMa == 0 && !full) {
+                zeroStreak++
+                if (zeroStreak >= ZERO_STREAK_LIMIT) {
+                    return Reading(false, 0, 0.0, volt, tempC, percent, statusText)
+                }
+            } else {
+                zeroStreak = 0
+            }
             val signedMa = if (charging || full || plugged != 0) {
                 magnitudeMa
             } else {
@@ -105,26 +241,44 @@ class CurrentWidgetProvider : AppWidgetProvider() {
         fun formatOneDecimal(v: Double): String =
             String.format(ID_LOCALE, "%.1f", v)
 
-        fun paint(ctx: Context) {
+        // ---- Tampilan ----
+
+        private var lastSignature: String? = null
+
+        fun paint(ctx: Context, force: Boolean = false) {
             val mgr = AppWidgetManager.getInstance(ctx)
-            val ids = mgr.getAppWidgetIds(
-                ComponentName(ctx, CurrentWidgetProvider::class.java)
-            )
+            val ids = widgetIds(ctx)
             if (ids.isEmpty()) return
             val r = read(ctx)
+            val accent = accentLight(ctx)
+            // Polling 100 ms, tapi RemoteViews hanya dikirim ulang
+            // bila nilai yang tampil benar-benar berubah.
+            val signature = listOf(
+                ids.joinToString(","), r.available, r.milliAmp,
+                Math.round(r.watt * 10), Math.round(r.volt * 10),
+                Math.round(r.tempC * 10), r.percent, r.statusText, accent
+            ).joinToString("|")
+            if (!force && signature == lastSignature) return
+            lastSignature = signature
             for (id in ids) {
                 val opts = mgr.getAppWidgetOptions(id)
                 val w = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180)
                 val h = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
-                mgr.updateAppWidget(id, buildViews(ctx, r, w, h))
+                mgr.updateAppWidget(id, buildViews(ctx, r, accent, w, h))
             }
         }
 
         private fun buildViews(
-            ctx: Context, r: Reading, widthDp: Int, heightDp: Int
+            ctx: Context, r: Reading, accent: Int, widthDp: Int, heightDp: Int
         ): RemoteViews {
-            val views = RemoteViews(ctx.packageName, R.layout.widget_current)
+            val small = widthDp < 170 || heightDp < 110
+            val layout = if (small) R.layout.widget_current_small
+            else R.layout.widget_current
+            val views = RemoteViews(ctx.packageName, layout)
+            views.setImageViewBitmap(R.id.current_bg, backgroundBitmap(accent))
+            views.setImageViewBitmap(R.id.current_ring, ringBitmap(r, accent))
             views.setTextViewText(R.id.current_status, r.statusText)
+            views.setTextColor(R.id.current_status, accent)
             if (r.available) {
                 views.setTextViewText(
                     R.id.current_ma, "${formatMa(r.milliAmp)} mA"
@@ -141,7 +295,121 @@ class CurrentWidgetProvider : AppWidgetProvider() {
                     if (r.percent >= 0) "Baterai ${r.percent}%" else ""
                 )
             }
+            // Ketuk: pengaturan baterai sistem (intent publik aman).
+            val tap = Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val pending = PendingIntent.getActivity(
+                ctx, 7, tap,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.current_root, pending)
             return views
+        }
+
+        /**
+         * Aksen dinamis mengikuti wallpaper (sumber yang sama dengan
+         * Ringkasan: ThemePrefs.accentColor), diterangkan agar terbaca
+         * di kartu gelap. Tidak ada warna yang dikunci.
+         */
+        private fun accentLight(ctx: Context): Int {
+            val hsv = FloatArray(3)
+            Color.colorToHSV(ThemePrefs.accentColor(ctx), hsv)
+            return Color.HSVToColor(
+                floatArrayOf(hsv[0], minOf(hsv[1], 0.55f), maxOf(hsv[2], 0.85f))
+            )
+        }
+
+        private var bgCacheKey: Int = 0
+        private var bgCache: Bitmap? = null
+
+        /** Kartu gradasi gelap bento radius 26 + stroke aksen. */
+        private fun backgroundBitmap(accent: Int): Bitmap {
+            bgCache?.let { if (accent == bgCacheKey) return it }
+            val w = 480
+            val h = 360
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, w.toFloat(), h.toFloat(),
+                    Color.argb(217, 42, 46, 51),
+                    Color.argb(204, 18, 20, 23),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 72f, 72f, paint)
+            val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 3f
+                color = Color.argb(
+                    140, Color.red(accent), Color.green(accent), Color.blue(accent)
+                )
+            }
+            canvas.drawRoundRect(
+                RectF(1.5f, 1.5f, w - 1.5f, h - 1.5f), 72f, 72f, stroke
+            )
+            bgCacheKey = accent
+            bgCache = bmp
+            return bmp
+        }
+
+        private var ringCacheKey: Long = -1
+        private var ringCache: Bitmap? = null
+
+        /**
+         * Cincin arus (penuh = RING_FULL_MA) dengan Watt besar dan
+         * persen kecil di tengah. Di-cache per nilai tampil, jadi
+         * tick 1 detik tidak menggambar ulang bila tidak berubah.
+         */
+        private fun ringBitmap(r: Reading, accent: Int): Bitmap {
+            val wattTenth = if (r.available) Math.round(r.watt * 10) else -1
+            val fractionBucket = if (r.available) {
+                (abs(r.milliAmp).coerceAtMost(RING_FULL_MA) * 100 / RING_FULL_MA)
+            } else 0
+            val key = (wattTenth shl 40) or
+                (fractionBucket.toLong() shl 32) or
+                ((r.percent + 1).toLong() shl 24) or
+                (accent.toLong() and 0xFFFFFFL)
+            ringCache?.let { if (key == ringCacheKey) return it }
+            val size = 256
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val stroke = size * 0.10f
+            val rect = RectF(stroke / 2, stroke / 2, size - stroke / 2, size - stroke / 2)
+            val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = stroke
+                color = Color.argb(46, 255, 255, 255)
+            }
+            canvas.drawArc(rect, 0f, 360f, false, track)
+            if (fractionBucket > 0) {
+                val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = stroke
+                    strokeCap = Paint.Cap.ROUND
+                    color = accent
+                }
+                canvas.drawArc(rect, -90f, 360f * fractionBucket / 100f, false, arc)
+            }
+            val wattText = if (r.available) "${formatOneDecimal(r.watt)} W" else "\u2014 W"
+            val wattPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = size * 0.21f
+                typeface = Typeface.DEFAULT_BOLD
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(wattText, size / 2f, size * 0.52f, wattPaint)
+            if (r.percent >= 0) {
+                val pctPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(191, 255, 255, 255)
+                    textSize = size * 0.13f
+                    textAlign = Paint.Align.CENTER
+                }
+                canvas.drawText("${r.percent}%", size / 2f, size * 0.68f, pctPaint)
+            }
+            ringCacheKey = key
+            ringCache = bmp
+            return bmp
         }
     }
 }
