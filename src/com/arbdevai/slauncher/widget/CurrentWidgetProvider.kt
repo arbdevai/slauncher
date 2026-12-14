@@ -42,9 +42,10 @@ import kotlin.math.abs
  * - Sensor tidak tersedia (Integer.MIN_VALUE) atau 0 terus-menerus
  *   saat tidak penuh ditampilkan jujur, bukan angka palsu.
  *
- * Realtime (koreksi user 2026-12-15): nilai sensor ditampilkan apa
- * adanya, TANPA smoothing/perataan dan tanpa jeda buatan. Loop
- * Handler mem-polling sensor tiap 100 ms selama layar nyala dan
+ * Realtime terbaca (koreksi user 2026-12-15): polling 100 ms
+ * terbukti terlalu cepat untuk dibaca mata. Nilai sensor kini
+ * ditampilkan apa adanya TANPA smoothing/perataan, diperbarui
+ * tiap 500 ms (2x/detik) selama layar nyala dan
  * widget terpasang, dan RemoteViews hanya diperbarui bila nilai
  * tampil berubah (tidak membuang IPC untuk angka yang sama);
  * berhenti total saat layar mati (receiver SCREEN_OFF), langsung
@@ -55,10 +56,10 @@ import kotlin.math.abs
  * Batas jujurnya: seberapa cepat angka berubah mengikuti fuel
  * gauge HP. BATTERY_PROPERTY_CURRENT_NOW di banyak perangkat hanya
  * berganti nilai sekitar tiap 1 detik (sebagian lebih cepat,
- * sebagian beberapa detik); polling 100 ms memastikan perubahan
- * sensor tampil paling telat 100 ms setelah sensor berubah, tanpa
- * mengklaim sensornya sendiri berubah secepat itu. Beban polling
- * 10x/detik adalah satu query properti baterai ringan; gambar
+ * sebagian beberapa detik); polling 500 ms memastikan perubahan
+ * sensor tampil paling telat 500 ms setelah sensor berubah dan
+ * cukup lambat untuk dibaca, tanpa mengklaim sensornya sendiri
+ * berubah secepat itu. Beban polling 2x/detik ringan; gambar
  * ulang hanya terjadi saat nilai berubah dan bitmap cincin/latar
  * di-cache. Cincin penuh = 3000 mA (skala dinyatakan di README).
  */
@@ -96,14 +97,14 @@ class CurrentWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private val ID_LOCALE = Locale("id", "ID")
-        private const val ZERO_STREAK_LIMIT = 50 // 50 x 100 ms = 5 detik
+        private const val ZERO_STREAK_LIMIT = 10 // 10 x 500 ms = 5 detik
         private var zeroStreak = 0
 
         /** Skala cincin: arus sebesar ini = cincin penuh. */
         const val RING_FULL_MA = 3000
 
-        /** Interval polling realtime saat layar nyala: 100 ms. */
-        private const val TICK_MS = 100L
+        /** Interval polling saat layar nyala: 500 ms (terbaca mata). */
+        private const val TICK_MS = 500L
 
         data class Reading(
             val available: Boolean,
@@ -115,7 +116,7 @@ class CurrentWidgetProvider : AppWidgetProvider() {
             val statusText: String
         )
 
-        // ---- Realtime loop (polling 100 ms, hanya layar nyala) ----
+        // ---- Loop 500 ms, hanya layar nyala ----
 
         private val handler = Handler(Looper.getMainLooper())
         private var loopRunning = false
@@ -251,7 +252,7 @@ class CurrentWidgetProvider : AppWidgetProvider() {
             if (ids.isEmpty()) return
             val r = read(ctx)
             val accent = accentLight(ctx)
-            // Polling 100 ms, tapi RemoteViews hanya dikirim ulang
+            // Polling 500 ms, RemoteViews hanya dikirim ulang
             // bila nilai yang tampil benar-benar berubah.
             val signature = listOf(
                 ids.joinToString(","), r.available, r.milliAmp,
@@ -359,7 +360,7 @@ class CurrentWidgetProvider : AppWidgetProvider() {
         /**
          * Cincin arus (penuh = RING_FULL_MA) dengan Watt besar dan
          * persen kecil di tengah. Di-cache per nilai tampil, jadi
-         * polling 100 ms tidak menggambar ulang bila tidak berubah.
+         * polling 500 ms tidak menggambar ulang bila tidak berubah.
          */
         private fun ringBitmap(r: Reading, accent: Int): Bitmap {
             val wattTenth = if (r.available) Math.round(r.watt * 10) else -1
