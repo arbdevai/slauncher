@@ -205,6 +205,22 @@
         </receiver>
 
 
+        <!-- SLauncher Arus widget (arus baterai mA + Watt). -->
+        <receiver
+            android:name="com.arbdevai.slauncher.widget.CurrentWidgetProvider"
+            android:label="@string/widget_current_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.WALLPAPER_CHANGED" />
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_current_info" />
+        </receiver>
+
         <!-- In-app update APK hand-off to the system installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"
