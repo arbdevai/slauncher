@@ -46,6 +46,7 @@ import androidx.annotation.Nullable;
 
 import com.android.launcher3.icons.BitmapInfo.Extender;
 import com.android.launcher3.util.FlagOp;
+import com.arbdevai.slauncher.theme.IconPackManager;
 import com.android.launcher3.util.UserIconInfo;
 
 import java.lang.annotation.Retention;
@@ -326,7 +327,14 @@ public class BaseIconFactory implements AutoCloseable {
         }
 
         float scale;
-        if (shrinkNonAdaptiveIcons && !(icon instanceof AdaptiveIconDrawable)) {
+        if (icon instanceof IconPackManager.FinalIconDrawable) {
+            // SLauncher: a pack tile / masking composite is already a
+            // finished icon. Never wrap it in a white adaptive tile,
+            // shrink it by LEGACY_ICON_SCALE, or cut it with the system
+            // mask; only the visible-area normalization applies, the
+            // same scale class adaptive icons get.
+            scale = getNormalizer().getScale(icon, outIconBounds, null, null);
+        } else if (shrinkNonAdaptiveIcons && !(icon instanceof AdaptiveIconDrawable)) {
             EmptyWrapper foreground = new EmptyWrapper();
             AdaptiveIconDrawable dr = new AdaptiveIconDrawable(
                     new ColorDrawable(mWrapperBackgroundColor), foreground);
