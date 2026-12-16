@@ -75,9 +75,12 @@ public class LauncherIconProvider extends IconProvider {
     @Override
     public String getSystemIconState() {
         // Icon pack/style are part of icon state so cache invalidates
-        // on change.
+        // on change. The pack stamp (v0.5.12) covers updating the
+        // selected pack APK itself: same package name, new version, so
+        // name alone left stale icons after a pack update.
         return super.getSystemIconState() + (mSupportsIconTheme ? ",with-theme" : ",no-theme")
                 + ",pack=" + ThemePrefs.iconPack(mContext)
+                + ",packStamp=" + IconPackManager.packStamp(mContext)
                 + ",style=" + ThemePrefs.iconStyle(mContext)
                 // Masking marker (v0.5.11): unmapped apps under a pack
                 // with iconback/iconmask now render masked, so icons

@@ -176,6 +176,54 @@ public class LauncherAppState implements SafeCloseable {
             mOnTerminateCallback.add(() ->
                     com.arbdevai.slauncher.theme.ThemePrefs.prefs(mContext)
                             .unregisterOnSharedPreferenceChangeListener(themeListener));
+            // SLauncher (v0.5.12): updating the selected icon pack APK
+            // keeps its package name, and the donor package-changed path
+            // only refreshes that package's own icon, so every other
+            // app kept the old pack's bitmap. Watch for the selected
+            // pack itself changing and run the same cache-clear +
+            // model reload a pack switch already triggers.
+            LauncherApps.Callback packChangeCallback = new LauncherApps.Callback() {
+                @Override
+                public void onPackageAdded(String packageName, UserHandle user) {
+                    onIconPackPackageChanged(packageName);
+                }
+
+                @Override
+                public void onPackageChanged(String packageName, UserHandle user) {
+                    onIconPackPackageChanged(packageName);
+                }
+
+                @Override
+                public void onPackageRemoved(String packageName, UserHandle user) {
+                    onIconPackPackageChanged(packageName);
+                }
+
+                @Override
+                public void onPackagesAvailable(String[] packageNames, UserHandle user,
+                        boolean replacing) {
+                    for (String packageName : packageNames) {
+                        onIconPackPackageChanged(packageName);
+                    }
+                }
+
+                @Override
+                public void onPackagesUnavailable(String[] packageNames, UserHandle user,
+                        boolean replacing) {
+                    if (!replacing) {
+                        for (String packageName : packageNames) {
+                            onIconPackPackageChanged(packageName);
+                        }
+                    }
+                }
+
+                @Override
+                public void onShortcutsChanged(String packageName,
+                        java.util.List<android.content.pm.ShortcutInfo> shortcuts,
+                        UserHandle user) {
+                }
+            };
+            launcherApps.registerCallback(packChangeCallback, MODEL_EXECUTOR.getHandler());
+            mOnTerminateCallback.add(() -> launcherApps.unregisterCallback(packChangeCallback));
             mOnTerminateCallback.add(
                     () -> LauncherPrefs.get(mContext).removeListener(observer, THEMED_ICONS));
 
@@ -225,6 +273,32 @@ public class LauncherAppState implements SafeCloseable {
 
     private void onPrivateSpaceHideWhenLockChanged(boolean isPrivateSpaceHideOnLockEnabled) {
         mModel.forceReload();
+    }
+
+    /**
+     * Selected icon pack was installed/updated/removed while the
+     * launcher is running. The pack stamp in getSystemIconState()
+     * changes with the pack's version, so comparing against the stored
+     * icon state tells a real pack change from a component toggle that
+     * also fires onPackageChanged. On a real change, clear the icon
+     * cache and reload the model (same path as switching packs) so all
+     * apps re-render from the new pack, not just the pack's own icon.
+     */
+    private void onIconPackPackageChanged(String packageName) {
+        String pack = com.arbdevai.slauncher.theme.ThemePrefs.iconPack(mContext);
+        if (pack.isEmpty() || !pack.equals(packageName)) {
+            return;
+        }
+        // Bypass the stamp throttle: this callback is the proof the
+        // pack just changed, a cached stamp would hide the update and
+        // the reload below would re-render from the old resources.
+        com.arbdevai.slauncher.theme.IconPackManager.invalidateStampCache();
+        String iconState = mIconProvider.getSystemIconState();
+        if (iconState.equals(LauncherPrefs.get(mContext).get(ICON_STATE))) {
+            return;
+        }
+        refreshAndReloadLauncher();
+        LauncherPrefs.get(mContext).put(ICON_STATE, iconState);
     }
 
     private void refreshAndReloadLauncher() {

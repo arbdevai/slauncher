@@ -135,6 +135,20 @@ dengan kunci pack + komponen (plus dpi dan waktu update aplikasi),
 dan nama pack masuk `getSystemIconState()`, jadi ganti pack tidak
 menampilkan sisa masking pack lama.
 
+### Update pack terpilih (v0.5.12)
+
+Memperbarui APK pack yang sedang terpilih (nama package sama, versi
+baru) sekarang langsung berlaku tanpa ganti-ganti pack: stamp pack
+(`longVersionCode` + waktu update terakhir) ikut kunci muat ulang
+`IconPackManager` dan `getSystemIconState()`, dan perubahan package
+pack terpilih memicu clear cache ikon + reload model yang sama
+seperti ganti pack. Sebelumnya ikon aplikasi lain tetap memakai
+bitmap pack versi lama sampai pack diganti manual atau launcher
+dimulai ulang. Query stamp di-throttle 1 detik agar muat ikon massal
+tidak membanjiri PackageManager; callback perubahan package
+membatalkan throttle itu. Pack yang terhapus/gagal di-query jatuh
+aman ke ikon bawaan seperti sebelumnya.
+
 Fase berikut: APK icon pack terpisah (S Fresh Pack) yang
 drawable-nya memakai arah squircle gradasi jenuh + glyph putih
 tebal untuk aplikasi populer, dipetakan lewat `appfilter.xml`

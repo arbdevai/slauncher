@@ -2,6 +2,8 @@ package com.arbdevai.slauncher.theme;
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.os.SystemClock;
 import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
 import android.graphics.Bitmap;
@@ -52,6 +54,13 @@ import java.util.Map;
  * bitmap like any other icon; the pack name is part of
  * LauncherIconProvider.getSystemIconState(), so switching packs
  * invalidates that cache and no stale masked icon survives.
+ *
+ * Pack updates (v0.5.12): updating the selected pack APK keeps the same
+ * package name, so name alone cannot tell old from new. A pack stamp
+ * (longVersionCode + lastUpdateTime, see {@link #packStamp}) is part of
+ * both the reload check here and getSystemIconState(), so a same-package
+ * pack update reloads resources/appfilter and invalidates the donor
+ * cache exactly like switching packs does.
  */
 public final class IconPackManager {
     private static final String TAG = "SLauncherIconPack";
@@ -63,7 +72,18 @@ public final class IconPackManager {
     private static final int MASK_SIZE = 256;
     private static final float DEFAULT_SCALE = 1f;
 
+    // How long a queried pack stamp may be reused. ensureLoaded() runs
+    // per icon during a model load; a PackageManager query per icon is
+    // a binder call each, so bursts share one query. The package-change
+    // callback in LauncherAppState invalidates this cache before
+    // checking, so a real pack update is never hidden by the throttle.
+    private static final long STAMP_TTL_MS = 1000;
+
     private static String sLoadedPack;
+    private static String sLoadedStamp = "";
+    private static String sStampCachePack;
+    private static String sStampCacheValue = "";
+    private static long sStampCacheAtMs;
     private static Resources sPackRes;
     private static Map<String, String> sMap = new HashMap<>();
     private static List<String> sIconBacks = new ArrayList<>();
@@ -141,7 +161,7 @@ public final class IconPackManager {
         // after midnight when IconCache re-asks; other apps are not
         // re-asked daily, so this costs them nothing.
         java.util.Calendar now = java.util.Calendar.getInstance();
-        String key = sLoadedPack + '|' + component.flattenToString()
+        String key = sLoadedPack + '|' + sLoadedStamp + '|' + component.flattenToString()
                 + '|' + iconDpi + '|' + lastUpdateTime(context, component.getPackageName())
                 + '|' + now.get(java.util.Calendar.YEAR)
                 + '-' + now.get(java.util.Calendar.DAY_OF_YEAR);
@@ -256,20 +276,59 @@ public final class IconPackManager {
         }
     }
 
+    /**
+     * Stamp identifying the selected pack's current install:
+     * {@code longVersionCode:lastUpdateTime}, or "" when no pack is
+     * selected or the pack cannot be queried (removed mid-update etc.).
+     * Callers treat "" as just another stamp value, so a pack vanishing
+     * or reappearing still registers as a change and falls back safely.
+     * Result is cached for {@link #STAMP_TTL_MS}; see the field comment.
+     */
+    public static synchronized String packStamp(Context context) {
+        String pack = ThemePrefs.iconPack(context);
+        if (TextUtils.isEmpty(pack)) {
+            return "";
+        }
+        long now = SystemClock.uptimeMillis();
+        if (pack.equals(sStampCachePack) && now - sStampCacheAtMs < STAMP_TTL_MS) {
+            return sStampCacheValue;
+        }
+        String stamp = "";
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(pack, 0);
+            // minSdk 30, so getLongVersionCode() (API 28+) always exists.
+            stamp = info.getLongVersionCode() + ":" + info.lastUpdateTime;
+        } catch (Exception e) {
+            Log.w(TAG, "Failed querying icon pack stamp for " + pack, e);
+        }
+        sStampCachePack = pack;
+        sStampCacheValue = stamp;
+        sStampCacheAtMs = now;
+        return stamp;
+    }
+
+    /** Drops the throttled stamp so the next query hits PackageManager. */
+    public static synchronized void invalidateStampCache() {
+        sStampCachePack = null;
+        sStampCacheAtMs = 0;
+    }
+
     /** Loads the selected pack if needed; true when a pack is usable. */
     private static boolean ensureLoaded(Context context) {
         String pack = ThemePrefs.iconPack(context);
         if (TextUtils.isEmpty(pack)) {
             return false;
         }
-        if (!pack.equals(sLoadedPack)) {
-            load(context, pack);
+        String stamp = packStamp(context);
+        if (!pack.equals(sLoadedPack) || !stamp.equals(sLoadedStamp)) {
+            load(context, pack, stamp);
         }
         return sPackRes != null;
     }
 
-    private static void load(Context context, String pack) {
+    private static void load(Context context, String pack, String stamp) {
         sLoadedPack = pack;
+        sLoadedStamp = stamp;
         sPackRes = null;
         sMap = new HashMap<>();
         sIconBacks = new ArrayList<>();
