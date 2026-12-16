@@ -78,13 +78,22 @@ public class LauncherIconProvider extends IconProvider {
         // on change.
         return super.getSystemIconState() + (mSupportsIconTheme ? ",with-theme" : ",no-theme")
                 + ",pack=" + ThemePrefs.iconPack(mContext)
-                + ",style=" + ThemePrefs.iconStyle(mContext);
+                + ",style=" + ThemePrefs.iconStyle(mContext)
+                // Masking marker (v0.5.11): unmapped apps under a pack
+                // with iconback/iconmask now render masked, so icons
+                // cached by older versions must invalidate once.
+                + ",mask=1";
     }
 
     // SLauncher: exactly one icon source is active. A selected external
-    // pack wins over the app icon (apps missing from the pack fall back
-    // to the normal system-shaped/themed icon); otherwise a selected
-    // built-in style restyles the normal icon (see BuiltinIconStyles).
+    // pack wins over the app icon; apps missing from the pack are
+    // rendered into the pack's masking tile when it declares
+    // iconback/iconmask (see IconPackManager), otherwise they fall back
+    // to the normal system-shaped/themed icon. With no pack selected, a
+    // selected built-in style restyles the normal icon instead (see
+    // BuiltinIconStyles). The masked result is a plain bitmap with no
+    // monochrome layer, so themed-icon colors cannot repaint over it,
+    // the same mechanism built-in styles rely on.
     @Override
     public Drawable getIcon(LauncherActivityInfo info, int iconDpi) {
         Drawable packIcon = IconPackManager.getPackIcon(
@@ -92,19 +101,30 @@ public class LauncherIconProvider extends IconProvider {
         if (packIcon != null) {
             return packIcon;
         }
-        return BuiltinIconStyles.apply(mContext, super.getIcon(info, iconDpi),
+        Drawable base = super.getIcon(info, iconDpi);
+        Drawable masked = IconPackManager.getMaskedIcon(
+                mContext, info.getComponentName(), base, iconDpi);
+        if (masked != null) {
+            return masked;
+        }
+        return BuiltinIconStyles.apply(mContext, base,
                 info.getComponentName().getPackageName());
     }
 
     @Override
     public Drawable getIcon(ActivityInfo info, int iconDpi) {
-        Drawable packIcon = IconPackManager.getPackIcon(mContext,
-                new ComponentName(info.packageName, info.name), iconDpi);
+        ComponentName component = new ComponentName(info.packageName, info.name);
+        Drawable packIcon = IconPackManager.getPackIcon(mContext, component, iconDpi);
         if (packIcon != null) {
             return packIcon;
         }
-        return BuiltinIconStyles.apply(mContext, super.getIcon(info, iconDpi),
-                info.packageName);
+        Drawable base = super.getIcon(info, iconDpi);
+        Drawable masked = IconPackManager.getMaskedIcon(
+                mContext, component, base, iconDpi);
+        if (masked != null) {
+            return masked;
+        }
+        return BuiltinIconStyles.apply(mContext, base, info.packageName);
     }
 
     private Map<String, ThemeData> getThemedIconMap() {
