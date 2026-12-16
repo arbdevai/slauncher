@@ -12,6 +12,7 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.DrawableWrapper;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.LruCache;
@@ -55,10 +56,11 @@ import java.util.Map;
 public final class IconPackManager {
     private static final String TAG = "SLauncherIconPack";
 
-    // Rendered masked-icon size; matches the 192px nodpi PNGs packs ship
-    // and BuiltinIconStyles' glyph size. The icon factory scales the
-    // returned drawable into the real icon bitmap size.
-    private static final int MASK_SIZE = 192;
+    // Rendered masked-icon size. Deliberately above the 192px nodpi
+    // PNGs packs ship so the factory never upscales (blurs) the masked
+    // bitmap on high-density grids; it scales the returned drawable
+    // into the real icon bitmap size.
+    private static final int MASK_SIZE = 256;
     private static final float DEFAULT_SCALE = 1f;
 
     private static String sLoadedPack;
@@ -91,7 +93,26 @@ public final class IconPackManager {
         if (TextUtils.isEmpty(drawableName)) {
             return null;
         }
-        return loadPackDrawable(drawableName, iconDpi);
+        Drawable drawable = loadPackDrawable(drawableName, iconDpi);
+        return drawable == null ? null : new FinalIconDrawable(drawable);
+    }
+
+    /**
+     * Marker for a drawable that is already a finished icon tile: a
+     * mapped pack drawable or a rendered masking composite. The pack
+     * tile shape is final, so BaseIconFactory must not wrap it in a
+     * white adaptive tile, shrink it by the legacy-icon factor, or cut
+     * it with the system mask (that double tile/shrink is what made
+     * installed theme icons look wrong); it only applies the same
+     * visible-area normalization every icon gets. VectorDrawable pack
+     * drawables pass through unchanged: they re-render crisply at
+     * whatever bounds the factory sets, intrinsic size comes from the
+     * vector's width/height (density-scaled by getDrawableForDensity).
+     */
+    public static final class FinalIconDrawable extends DrawableWrapper {
+        public FinalIconDrawable(Drawable delegate) {
+            super(delegate);
+        }
     }
 
     /**
@@ -126,7 +147,8 @@ public final class IconPackManager {
                 + '-' + now.get(java.util.Calendar.DAY_OF_YEAR);
         Bitmap cached = sMaskedCache.get(key);
         if (cached != null) {
-            return new BitmapDrawable(context.getResources(), cached);
+            return new FinalIconDrawable(
+                    new BitmapDrawable(context.getResources(), cached));
         }
         try {
             Bitmap rendered = renderMasked(component, base, iconDpi);
@@ -134,7 +156,8 @@ public final class IconPackManager {
                 return null;
             }
             sMaskedCache.put(key, rendered);
-            return new BitmapDrawable(context.getResources(), rendered);
+            return new FinalIconDrawable(
+                    new BitmapDrawable(context.getResources(), rendered));
         } catch (Exception e) {
             Log.w(TAG, "Masking failed for " + component.flattenToString(), e);
             return null;
