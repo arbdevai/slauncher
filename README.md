@@ -117,7 +117,15 @@ loncat ke bentuk sistem. Pack dengan beberapa `iconback`
 deterministik dari hash nama package, aplikasi yang sama selalu
 dapat tile yang sama.
 
-Aplikasi terpetakan tidak berubah sama sekali. Pack tanpa
+Tile pack (terpetakan maupun hasil masking) adalah ikon final:
+tidak dibungkus tile adaptive putih, tidak dikecilkan faktor ikon
+legacy, dan tidak dipotong mask bentuk sistem — hanya normalisasi
+area terlihat yang sama seperti ikon adaptive. Masking hanya untuk
+aplikasi tak terpetakan, dan polesan gaya dinamis S Fresh tidak
+pernah bertumpuk di atas ikon pack/masking. Drawable pack berupa
+VectorDrawable XML didukung (dirender ulang tajam di ukuran target;
+bayangan panjang harus berupa bentuk, VectorDrawable tidak punya
+filter blur). Pack tanpa
 `iconback`/`iconmask` berperilaku seperti sebelumnya (aplikasi tak
 terpetakan jatuh ke ikon bawaan bentuk/tema sistem), dan masking
 yang gagal render (drawable hilang/rusak) juga jatuh aman ke ikon
