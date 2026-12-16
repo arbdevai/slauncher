@@ -103,15 +103,35 @@ Menambah gaya: tambah id + warna di
 dan satu baris `StyleRow` di `SLauncherSettingsActivity.kt`; pratinjau
 di setting dirender dari aplikasi nyata lewat mesin yang sama.
 
-### Rencana fase berikut: icon pack APK terpisah
+### Masking icon pack eksternal (v0.5.11)
 
-Paket ikon APK statis (appfilter) hanya bisa memetakan aplikasi yang
-digambar satu-satu; aplikasi tak terpetakan jatuh ke ikon asli tanpa
-polesan. Karena itu gaya dinamis di dalam launcher didahulukan.
-Fase berikut: APK icon pack terpisah yang drawable-nya memakai hasil
-polesan S Fresh untuk aplikasi populer, dipetakan lewat `appfilter.xml`
-— jalur paket eksternal di SLauncher sudah mendukung format itu, dan
-pengguna launcher lain bisa ikut memakainya.
+Paket ikon eksternal (appfilter `res/xml/appfilter`, fallback
+`assets/appfilter.xml`) sekarang mendukung masking standar
+ADW/Nova: `<iconback img>`, `<iconmask img>`, `<iconupon img>` dan
+`<scale factor>`. Aplikasi yang tidak terpetakan pack dirender
+sebagai ikon aslinya diskala `factor` di atas tile `iconback`,
+dipotong `iconmask`, dengan `iconupon` di lapisan teratas — jadi
+aplikasi langka tetap seragam bentuknya dengan gaya pack, bukan
+loncat ke bentuk sistem. Pack dengan beberapa `iconback`
+(tag berulang atau atribut `img1..imgN`) didukung; tile dipilih
+deterministik dari hash nama package, aplikasi yang sama selalu
+dapat tile yang sama.
+
+Aplikasi terpetakan tidak berubah sama sekali. Pack tanpa
+`iconback`/`iconmask` berperilaku seperti sebelumnya (aplikasi tak
+terpetakan jatuh ke ikon bawaan bentuk/tema sistem), dan masking
+yang gagal render (drawable hilang/rusak) juga jatuh aman ke ikon
+bawaan. Hasil masking berupa bitmap biasa tanpa layer monochrome,
+jadi warna ikon bertema sistem tidak menimpanya. Bitmap di-cache
+dengan kunci pack + komponen (plus dpi dan waktu update aplikasi),
+dan nama pack masuk `getSystemIconState()`, jadi ganti pack tidak
+menampilkan sisa masking pack lama.
+
+Fase berikut: APK icon pack terpisah (S Fresh Pack) yang
+drawable-nya memakai arah squircle gradasi jenuh + glyph putih
+tebal untuk aplikasi populer, dipetakan lewat `appfilter.xml`
+beserta `iconback`/`iconmask`/`scale` sejak v1 — pengguna launcher
+lain bisa ikut memakainya.
 
 ## Widget Ringkasan (v0.5.2)
 
