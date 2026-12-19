@@ -9,6 +9,10 @@
     android:padding="20dp">
 
     <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
         android:id="@+id/widget_date"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -29,6 +33,10 @@
         android:textStyle="bold" />
 
     <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
         android:id="@+id/widget_greeting"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -62,6 +70,10 @@
             android:orientation="vertical">
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:id="@+id/widget_weather_temp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -71,6 +83,10 @@
                 android:textStyle="bold" />
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:id="@+id/widget_weather_cond"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -79,6 +95,10 @@
                 android:textSize="14sp" />
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:id="@+id/widget_weather_city"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -107,6 +127,10 @@
             android:padding="10dp">
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Baterai"
@@ -114,6 +138,10 @@
                 android:textSize="11sp" />
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:id="@+id/widget_battery"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -141,6 +169,10 @@
             android:padding="10dp">
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Suhu hari ini"
@@ -148,6 +180,10 @@
                 android:textSize="11sp" />
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:id="@+id/widget_range"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -156,6 +192,10 @@
                 android:textStyle="bold" />
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:id="@+id/widget_detail"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

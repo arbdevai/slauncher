@@ -453,7 +453,12 @@ class SummaryWidgetProvider : AppWidgetProvider() {
             return bmp
         }
 
-        /** Weather tile: rounded accent gradient (fitXY in layout). */
+        /**
+         * Weather tile: rounded accent gradient (fitXY in layout).
+         * v0.5.15 glass: accent at 43% alpha so the wallpaper
+         * shows through like the other tiles, brighter stroke,
+         * soft top highlight. Accent still follows wallpaper.
+         */
         private fun weatherTile(accent: Accent): Bitmap {
             val key = (accent.tileStart.toLong() shl 32) or
                 (accent.tileEnd.toLong() and 0xFFFFFFFFL)
@@ -465,15 +470,30 @@ class SummaryWidgetProvider : AppWidgetProvider() {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(
                     0f, 0f, w.toFloat(), h.toFloat(),
-                    accent.tileStart, accent.tileEnd, Shader.TileMode.CLAMP
+                    Color.argb(110, Color.red(accent.tileStart),
+                        Color.green(accent.tileStart),
+                        Color.blue(accent.tileStart)),
+                    Color.argb(90, Color.red(accent.tileEnd),
+                        Color.green(accent.tileEnd),
+                        Color.blue(accent.tileEnd)),
+                    Shader.TileMode.CLAMP
                 )
             }
             // Radius proportional so fitXY stretch stays ~26dp.
             canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 72f, 72f, paint)
+            val highlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, 0f, h * 0.45f,
+                    Color.argb(46, 255, 255, 255),
+                    Color.argb(0, 255, 255, 255),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 72f, 72f, highlight)
             val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = 3f
-                color = Color.argb(51, 255, 255, 255)
+                color = Color.argb(140, 255, 255, 255)
             }
             canvas.drawRoundRect(
                 RectF(1.5f, 1.5f, w - 1.5f, h - 1.5f), 72f, 72f, strokePaint

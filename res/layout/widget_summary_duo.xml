@@ -17,6 +17,10 @@
         android:padding="18dp">
 
         <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:id="@+id/widget_date"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -37,6 +41,10 @@
             android:textStyle="bold" />
 
         <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:id="@+id/widget_greeting"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -44,6 +52,10 @@
             android:textSize="13sp" />
 
         <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:id="@+id/widget_battery"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -79,6 +91,10 @@
                 android:src="@drawable/ic_weather_cloud" />
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:id="@+id/widget_weather_temp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -88,6 +104,10 @@
                 android:textStyle="bold" />
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:id="@+id/widget_weather_cond"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -97,6 +117,10 @@
                 android:textSize="13sp" />
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:id="@+id/widget_weather_city"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -105,6 +129,10 @@
                 android:textSize="12sp" />
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:id="@+id/widget_range"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -115,6 +143,10 @@
                 android:textStyle="bold" />
 
             <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
                 android:id="@+id/widget_detail"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

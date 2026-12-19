@@ -21,6 +21,10 @@
     Note: on page change, using accessibility live region lets user know that the title has changed.
     -->
     <TextView
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
         android:id="@+id/recommendations_page_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
