@@ -9,10 +9,23 @@
     android:gravity="center_vertical"
     android:orientation="vertical">
 
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+    <!-- v0.5.18: latar kaca buram (bitmap RemoteViews dari provider
+         saat blur wallpaper aktif); tanpa blur src drawable kaca
+         bening ini yang tampil, persis v0.5.17. -->
+    <ImageView
+        android:id="@+id/widget_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_pill_bg" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/widget_pill_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="20dp"
@@ -83,4 +96,5 @@
             android:textColor="#F2FFFFFF"
             android:textSize="14sp" />
     </LinearLayout>
+    </FrameLayout>
 </LinearLayout>

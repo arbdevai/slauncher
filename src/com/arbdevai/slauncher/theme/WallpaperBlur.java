@@ -1,8 +1,10 @@
 package com.arbdevai.slauncher.theme;
 
 import android.app.WallpaperColors;
+import android.appwidget.AppWidgetManager;
 import android.app.WallpaperManager;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -40,8 +42,10 @@ import java.util.List;
 /**
  * SLauncher v0.5.17: pre-blurred wallpaper for the home glass
  * surfaces (dock pill, search pill, always-open folder panel,
- * folder popup, closed-folder preview). Widgets and the drawer
- * are NOT part of this step.
+ * folder popup, closed-folder preview). v0.5.18 adds the
+ * Ringkasan + Arus widgets (see widget/WidgetBlur.kt, which
+ * composes per-widget RemoteViews bitmaps from this same bitmap).
+ * The drawer is NOT part of this yet.
  *
  * How it works: with the user's explicit all-files-access grant
  * (MANAGE_EXTERNAL_STORAGE, chosen by the user in settings; never
@@ -105,6 +109,9 @@ public final class WallpaperBlur {
     private static final List<WeakReference<View>> LISTENERS = new ArrayList<>();
 
     private static volatile Bitmap sBitmap;
+    /** Bumped every time a new blur bitmap is published; widget
+     *  background caches key on it. */
+    private static volatile int sBitmapVersion;
     private static volatile String sBitmapKey;
     private static volatile Status sStatus = Status.NO_PERMISSION;
     private static volatile boolean sComputing;
@@ -159,6 +166,23 @@ public final class WallpaperBlur {
             sGateOpen = hasPermission() && !isEngineWallpaper(c);
         }
         return sGateOpen;
+    }
+
+    public static int bitmapVersion() {
+        return sBitmapVersion;
+    }
+
+    /** The blurred bitmap, or null when blur must not be shown
+     *  (no permission, engine wallpaper, not computed yet).
+     *  Widget backgrounds compose their crop from this. */
+    public static Bitmap blurBitmap(Context c) {
+        return isActive(c) ? sBitmap : null;
+    }
+
+    /** Full screen bounds in px; the blur bitmap maps onto this
+     *  rect, so widget crops are computed against it. */
+    public static Rect screenBoundsPx(Context c) {
+        return screenBounds(c);
     }
 
     public static void addListener(View v) {
@@ -252,6 +276,39 @@ public final class WallpaperBlur {
         if (sStatus != next) {
             sStatus = next;
             notifyListeners();
+            notifyWidgets();
+        }
+    }
+
+    /**
+     * v0.5.18: Ringkasan + Arus widget backgrounds are RemoteViews
+     * bitmaps, so a blur state change (permission granted, engine
+     * wallpaper switched, recompute finished) must repaint them;
+     * they cannot invalidate like the home glass views. Sent only
+     * on an actual status transition, so widget paint calling
+     * ensure() cannot loop. Component names are strings to keep
+     * this class free of a widget-package dependency.
+     */
+    private static void notifyWidgets() {
+        Context app = sAppContext;
+        if (app == null) return;
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(app);
+            String[] providers = {
+                    "com.arbdevai.slauncher.widget.SummaryWidgetProvider",
+                    "com.arbdevai.slauncher.widget.CurrentWidgetProvider",
+            };
+            for (String name : providers) {
+                ComponentName component = new ComponentName(app, name);
+                int[] ids = mgr.getAppWidgetIds(component);
+                if (ids.length == 0) continue;
+                Intent intent = new Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                        .setComponent(component)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
+                app.sendBroadcast(intent);
+            }
+        } catch (Exception ignored) {
+            // Widgets also repaint on their own tick / resize.
         }
     }
 
@@ -348,6 +405,7 @@ public final class WallpaperBlur {
         if (result != null && key.equals(sBitmapKey)
                 && hasPermission() && !isEngineWallpaper(app)) {
             sBitmap = result;
+            sBitmapVersion++;
             setStatus(Status.ACTIVE);
         } else if (key.equals(sBitmapKey)) {
             sFailedForKey = true;
@@ -358,6 +416,7 @@ public final class WallpaperBlur {
             MAIN.post(() -> ensure(app));
         }
         notifyListeners();
+        notifyWidgets();
     }
 
     private static Bitmap loadDiskCache(Context app, String key) {

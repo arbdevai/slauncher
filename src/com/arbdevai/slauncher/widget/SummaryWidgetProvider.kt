@@ -50,6 +50,16 @@ import kotlin.concurrent.thread
  *   looking at the widget then. No permanent service.
  * - Weather (Open-Meteo, no API key) is cached 30 minutes and only
  *   fetched when the cache is stale and coarse location is granted.
+ *
+ * v0.5.18: every style (Bento/Klasik/Dua Ubin/Strip, incl. small
+ * and large) lays its glass over the pre-blurred wallpaper bitmap
+ * (WidgetBlur) when blur is active, tint alpha x0.62; otherwise
+ * the exact v0.5.17 clear glass. Refresh rides the existing
+ * triggers only: per-minute tick, resize
+ * (onAppWidgetOptionsChanged), wallpaper change, and the explicit
+ * update WallpaperBlur pushes on blur status transitions
+ * (permission granted/revoked, engine wallpaper, recompute done).
+ * No new polling; clock/date/weather/battery behavior unchanged.
  */
 class SummaryWidgetProvider : AppWidgetProvider() {
 
@@ -183,7 +193,7 @@ class SummaryWidgetProvider : AppWidgetProvider() {
                 val opts = mgr.getAppWidgetOptions(id)
                 val w = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320)
                 val h = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160)
-                mgr.updateAppWidget(id, buildViews(ctx, w, h))
+                mgr.updateAppWidget(id, buildViews(ctx, id, w, h))
             }
         }
 
@@ -192,7 +202,9 @@ class SummaryWidgetProvider : AppWidgetProvider() {
             val max: Int, val min: Int, val humidity: Int, val wind: Int
         )
 
-        private fun buildViews(ctx: Context, widthDp: Int, heightDp: Int): RemoteViews {
+        private fun buildViews(
+            ctx: Context, appWidgetId: Int, widthDp: Int, heightDp: Int
+        ): RemoteViews {
             // Style chosen in Settings (default bento); layout adapts
             // to actual widget size within each style. Strip is a
             // centered pill at any height; a too-narrow span falls
@@ -217,6 +229,9 @@ class SummaryWidgetProvider : AppWidgetProvider() {
             val classic = layout == R.layout.widget_summary ||
                 layout == R.layout.widget_summary_large
             val accent = accentColors(ctx)
+            applyGlassBackgrounds(
+                ctx, views, layout, appWidgetId, widthDp, heightDp, accent
+            )
             val dateFmt = if (small || strip) "EEE, d MMM" else "EEEE, d MMMM yyyy"
             views.setTextViewText(
                 R.id.widget_date,
@@ -314,9 +329,6 @@ class SummaryWidgetProvider : AppWidgetProvider() {
                                     else -> "Baterai $pct%"
                                 }
                             )
-                            views.setImageViewBitmap(
-                                R.id.widget_weather_bg, weatherTile(accent)
-                            )
                         }
                         else -> { // bento
                             views.setTextViewText(
@@ -330,9 +342,6 @@ class SummaryWidgetProvider : AppWidgetProvider() {
                             views.setImageViewBitmap(
                                 R.id.widget_battery_ring,
                                 batteryRing(pct.coerceAtLeast(0), accent.light)
-                            )
-                            views.setImageViewBitmap(
-                                R.id.widget_weather_bg, weatherTile(accent)
                             )
                         }
                     }
@@ -359,6 +368,141 @@ class SummaryWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, pending)
             return views
+        }
+
+        // ---- Glass backgrounds (v0.5.18 blur over clear glass) ----
+
+        /** Clear-glass stops of widget_summary_bg / widget_tile_bg /
+         *  widget_pill_bg (alpha 102/89/77 = 40/35/30%); WidgetBlur
+         *  scales alpha x0.62 over the blur (63/55/48). Stroke
+         *  alpha 140 (55% white) unchanged. */
+        private fun glassTint(radiusDp: Float) = WidgetBlur.Tint(
+            intArrayOf(
+                Color.argb(102, 0x4A, 0x55, 0x68),
+                Color.argb(89, 0x3A, 0x45, 0x56),
+                Color.argb(77, 0x2A, 0x34, 0x44)
+            ),
+            Color.argb(140, 255, 255, 255),
+            radiusDp
+        )
+
+        private fun setGlassBg(
+            ctx: Context, views: RemoteViews, viewId: Int, fallbackRes: Int,
+            appWidgetId: Int, widthDp: Int, heightDp: Int,
+            fracX: Float, fracY: Float, fracW: Float, fracH: Float,
+            tint: WidgetBlur.Tint
+        ) {
+            val bmp = WidgetBlur.background(
+                ctx, appWidgetId, widthDp, heightDp,
+                fracX, fracY, fracW, fracH, tint
+            )
+            if (bmp != null) views.setImageViewBitmap(viewId, bmp)
+            else views.setImageViewResource(viewId, fallbackRes)
+        }
+
+        /** Weather tile: accent tint (alpha 110/90 clear, 68/56
+         *  over blur) on the tile's own blur slice; accent still
+         *  follows the wallpaper. Fallback is the v0.5.17 tile. */
+        private fun setWeatherBg(
+            ctx: Context, views: RemoteViews, accent: Accent,
+            appWidgetId: Int, widthDp: Int, heightDp: Int,
+            fracX: Float, fracY: Float, fracW: Float, fracH: Float
+        ) {
+            val tint = WidgetBlur.Tint(
+                intArrayOf(
+                    Color.argb(
+                        110, Color.red(accent.tileStart),
+                        Color.green(accent.tileStart),
+                        Color.blue(accent.tileStart)
+                    ),
+                    Color.argb(
+                        90, Color.red(accent.tileEnd),
+                        Color.green(accent.tileEnd),
+                        Color.blue(accent.tileEnd)
+                    )
+                ),
+                Color.argb(140, 255, 255, 255),
+                26f
+            )
+            val bmp = WidgetBlur.background(
+                ctx, appWidgetId, widthDp, heightDp,
+                fracX, fracY, fracW, fracH, tint
+            )
+            views.setImageViewBitmap(
+                R.id.widget_weather_bg, bmp ?: weatherTile(accent)
+            )
+        }
+
+        /**
+         * One blurred slice per glass surface. Tile fractions
+         * mirror the layout weights (bento 1.55:1 both axes, duo
+         * 1.25:1) plus the 8dp gaps; strip pill is ~64dp tall,
+         * vertically centered. Crop position itself comes from
+         * WidgetBlur (home cell when known, center otherwise).
+         */
+        private fun applyGlassBackgrounds(
+            ctx: Context, views: RemoteViews, layout: Int,
+            appWidgetId: Int, widthDp: Int, heightDp: Int, accent: Accent
+        ) {
+            when (layout) {
+                R.layout.widget_summary_strip -> {
+                    val fracH = minOf(1f, 64f / heightDp)
+                    setGlassBg(
+                        ctx, views, R.id.widget_bg, R.drawable.widget_pill_bg,
+                        appWidgetId, widthDp, heightDp,
+                        0f, (1f - fracH) / 2f, 1f, fracH, glassTint(99f)
+                    )
+                }
+                R.layout.widget_summary_duo -> {
+                    val clockW = 1.25f / 2.25f
+                    val weatherX = minOf(0.95f, clockW + 8f / widthDp)
+                    setGlassBg(
+                        ctx, views, R.id.widget_tile_clock_bg,
+                        R.drawable.widget_tile_bg,
+                        appWidgetId, widthDp, heightDp,
+                        0f, 0f, clockW, 1f, glassTint(26f)
+                    )
+                    setWeatherBg(
+                        ctx, views, accent, appWidgetId, widthDp, heightDp,
+                        weatherX, 0f, 1f - weatherX, 1f
+                    )
+                }
+                R.layout.widget_summary_bento,
+                R.layout.widget_summary_bento_large -> {
+                    val clockW = 1.55f / 2.55f
+                    val rightX = minOf(0.95f, clockW + 8f / widthDp)
+                    val topH = 1.55f / 2.55f
+                    val bottomY = minOf(0.95f, topH + 8f / heightDp)
+                    setGlassBg(
+                        ctx, views, R.id.widget_tile_clock_bg,
+                        R.drawable.widget_tile_bg,
+                        appWidgetId, widthDp, heightDp,
+                        0f, 0f, clockW, topH, glassTint(26f)
+                    )
+                    setWeatherBg(
+                        ctx, views, accent, appWidgetId, widthDp, heightDp,
+                        rightX, 0f, 1f - rightX, topH
+                    )
+                    setGlassBg(
+                        ctx, views, R.id.widget_tile_battery_bg,
+                        R.drawable.widget_tile_bg,
+                        appWidgetId, widthDp, heightDp,
+                        0f, bottomY, clockW, 1f - bottomY, glassTint(26f)
+                    )
+                    setGlassBg(
+                        ctx, views, R.id.widget_tile_range_bg,
+                        R.drawable.widget_tile_bg,
+                        appWidgetId, widthDp, heightDp,
+                        rightX, bottomY, 1f - rightX, 1f - bottomY,
+                        glassTint(26f)
+                    )
+                }
+                else -> setGlassBg(
+                    ctx, views, R.id.widget_bg, R.drawable.widget_summary_bg,
+                    appWidgetId, widthDp, heightDp,
+                    0f, 0f, 1f, 1f, glassTint(24f)
+                )
+            }
         }
 
         // ---- Dynamic accent (follows wallpaper, never locked) ----

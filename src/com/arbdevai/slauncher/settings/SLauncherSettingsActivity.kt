@@ -337,8 +337,8 @@ private fun SettingsScreen() {
             Text(
                 when (blurStatus) {
                     WallpaperBlur.Status.ACTIVE ->
-                        "Aktif · dock, tombol Cari, dan folder memakai " +
-                            "wallpaper buram"
+                        "Aktif · dock, tombol Cari, folder, dan widget " +
+                            "Ringkasan + Arus memakai wallpaper buram"
                     WallpaperBlur.Status.PREPARING ->
                         "Izin aktif · sedang menyiapkan efek buram…"
                     WallpaperBlur.Status.ENGINE_WALLPAPER ->
@@ -365,7 +365,8 @@ private fun SettingsScreen() {
                     else ->
                         "Efek kaca buram membaca wallpaper gambar diam " +
                             "kamu lalu memburamkannya sekali untuk latar " +
-                            "dock, tombol Cari, dan folder. Android hanya " +
+                            "dock, tombol Cari, folder, dan widget " +
+                            "Ringkasan + Arus. Android hanya " +
                             "mengizinkan itu dengan izin akses semua file " +
                             "(izin luas). SLauncher hanya memakainya " +
                             "membaca wallpaper; gambarnya tidak diunggah " +

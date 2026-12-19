@@ -62,6 +62,16 @@ import kotlin.math.abs
  * berubah secepat itu. Beban polling 2x/detik ringan; gambar
  * ulang hanya terjadi saat nilai berubah dan bitmap cincin/latar
  * di-cache. Cincin penuh = 3000 mA (skala dinyatakan di README).
+ *
+ * v0.5.18: latar semua ukuran memakai bitmap wallpaper buram
+ * (WidgetBlur) saat blur aktif, tint gelap alpha 217/204 diturunkan
+ * x0.62 jadi 135/126; tanpa blur persis latar v0.5.17. Keadaan
+ * blur masuk signature paint, jadi izin/wallpaper/rotasi/posisi
+ * berubah langsung menggambar ulang pada tick 500 ms berikutnya
+ * (tanpa polling baru); resize lewat onAppWidgetOptionsChanged,
+ * wallpaper lewat broadcast yang sudah ada, transisi status blur
+ * lewat update eksplisit dari WallpaperBlur. Perilaku data
+ * (500 ms, berhenti layar mati, cincin/angka) tidak berubah.
  */
 class CurrentWidgetProvider : AppWidgetProvider() {
 
@@ -257,7 +267,8 @@ class CurrentWidgetProvider : AppWidgetProvider() {
             val signature = listOf(
                 ids.joinToString(","), r.available, r.milliAmp,
                 Math.round(r.watt * 10), Math.round(r.volt * 10),
-                Math.round(r.tempC * 10), r.percent, r.statusText, accent
+                Math.round(r.tempC * 10), r.percent, r.statusText, accent,
+                WidgetBlur.signature(ctx, ids)
             ).joinToString("|")
             if (!force && signature == lastSignature) return
             lastSignature = signature
@@ -265,12 +276,13 @@ class CurrentWidgetProvider : AppWidgetProvider() {
                 val opts = mgr.getAppWidgetOptions(id)
                 val w = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180)
                 val h = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
-                mgr.updateAppWidget(id, buildViews(ctx, r, accent, w, h))
+                mgr.updateAppWidget(id, buildViews(ctx, id, r, accent, w, h))
             }
         }
 
         private fun buildViews(
-            ctx: Context, r: Reading, accent: Int, widthDp: Int, heightDp: Int
+            ctx: Context, appWidgetId: Int, r: Reading, accent: Int,
+            widthDp: Int, heightDp: Int
         ): RemoteViews {
             // Layout responsif per rentang ukuran (dp dari options):
             // mini 1x1 (w<=110,h<=130), tegak 1x2 (w<=110,h>130),
@@ -286,7 +298,10 @@ class CurrentWidgetProvider : AppWidgetProvider() {
                 else -> R.layout.widget_current
             }
             val views = RemoteViews(ctx.packageName, layout)
-            views.setImageViewBitmap(R.id.current_bg, backgroundBitmap(accent))
+            views.setImageViewBitmap(
+                R.id.current_bg,
+                backgroundBitmap(ctx, appWidgetId, widthDp, heightDp, accent)
+            )
             views.setImageViewBitmap(R.id.current_ring, ringBitmap(r, accent))
             views.setTextViewText(R.id.current_status, r.statusText)
             views.setTextColor(R.id.current_status, accent)
@@ -333,8 +348,31 @@ class CurrentWidgetProvider : AppWidgetProvider() {
         private var bgCacheKey: Int = 0
         private var bgCache: Bitmap? = null
 
-        /** Kartu gradasi gelap bento radius 26 + stroke aksen. */
-        private fun backgroundBitmap(accent: Int): Bitmap {
+        /**
+         * Kartu gradasi gelap bento radius 26 + stroke aksen.
+         * v0.5.18: saat blur aktif, gradasi yang sama (alpha
+         * 217/204 -> 135/126) di atas potongan wallpaper buram
+         * seukuran widget; bitmap buram di-cache WidgetBlur,
+         * jadi tick 500 ms tidak menggambar ulang latar.
+         */
+        private fun backgroundBitmap(
+            ctx: Context, appWidgetId: Int,
+            widthDp: Int, heightDp: Int, accent: Int
+        ): Bitmap {
+            WidgetBlur.background(
+                ctx, appWidgetId, widthDp, heightDp, 0f, 0f, 1f, 1f,
+                WidgetBlur.Tint(
+                    intArrayOf(
+                        Color.argb(217, 42, 46, 51),
+                        Color.argb(204, 18, 20, 23)
+                    ),
+                    Color.argb(
+                        140, Color.red(accent),
+                        Color.green(accent), Color.blue(accent)
+                    ),
+                    26f
+                )
+            )?.let { return it }
             bgCache?.let { if (accent == bgCacheKey) return it }
             val w = 480
             val h = 360

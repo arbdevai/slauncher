@@ -7,11 +7,24 @@
     android:layout_height="match_parent"
     android:orientation="horizontal">
 
-    <LinearLayout
+    <FrameLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1.25"
-        android:background="@drawable/widget_tile_bg"
+        android:layout_weight="1.25">
+
+    <!-- v0.5.18: latar kaca buram (bitmap RemoteViews dari provider
+         saat blur wallpaper aktif); tanpa blur src drawable kaca
+         bening ini yang tampil, persis v0.5.17. -->
+    <ImageView
+        android:id="@+id/widget_tile_clock_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_tile_bg" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="vertical"
         android:padding="18dp">
@@ -64,6 +77,7 @@
             android:textColor="#E6FFFFFF"
             android:textSize="12sp" />
     </LinearLayout>
+    </FrameLayout>
 
     <FrameLayout
         android:layout_width="0dp"
