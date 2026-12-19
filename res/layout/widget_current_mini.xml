@@ -12,7 +12,7 @@
             android:shadowColor="#99000000"
             android:shadowDx="0"
             android:shadowDy="1"
-            android:shadowRadius="3" android:id="@+id/current_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:includeFontPadding="false" android:textColor="#FFB9C0C7" android:textSize="8sp" android:textStyle="bold" android:gravity="center" />
+            android:shadowRadius="3" android:id="@+id/current_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:includeFontPadding="false" android:textColor="#E6FFFFFF" android:textSize="8sp" android:textStyle="bold" android:gravity="center" />
 <TextView
             android:shadowColor="#99000000"
             android:shadowDx="0"
@@ -22,5 +22,5 @@
             android:shadowColor="#99000000"
             android:shadowDx="0"
             android:shadowDy="1"
-            android:shadowRadius="3" android:id="@+id/current_detail" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:includeFontPadding="false" android:textColor="#FFD7DBDE" android:textSize="9sp" android:gravity="center" />
+            android:shadowRadius="3" android:id="@+id/current_detail" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:includeFontPadding="false" android:textColor="#F2FFFFFF" android:textSize="9sp" android:gravity="center" />
 </LinearLayout></FrameLayout>

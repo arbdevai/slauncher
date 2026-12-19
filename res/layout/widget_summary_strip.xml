@@ -80,7 +80,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="14dp"
             android:maxLines="1"
-            android:textColor="#FFD7DBDE"
+            android:textColor="#F2FFFFFF"
             android:textSize="14sp" />
     </LinearLayout>
 </LinearLayout>

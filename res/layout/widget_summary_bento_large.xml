@@ -55,7 +55,7 @@
                 android:id="@+id/widget_greeting"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#FFD7DBDE"
+                android:textColor="#F2FFFFFF"
                 android:textSize="14sp" />
         </LinearLayout>
 
@@ -161,7 +161,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Baterai"
-                    android:textColor="#FFB9C0C7"
+                    android:textColor="#E6FFFFFF"
                     android:textSize="12sp" />
 
                 <TextView
@@ -197,7 +197,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Hari ini"
-                android:textColor="#FFB9C0C7"
+                android:textColor="#E6FFFFFF"
                 android:textSize="12sp" />
 
             <TextView
@@ -222,7 +222,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:textColor="#FFD7DBDE"
+                android:textColor="#F2FFFFFF"
                 android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>

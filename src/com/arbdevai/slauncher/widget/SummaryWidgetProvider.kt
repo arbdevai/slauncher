@@ -222,7 +222,7 @@ class SummaryWidgetProvider : AppWidgetProvider() {
                 R.id.widget_date,
                 SimpleDateFormat(dateFmt, Locale("id", "ID")).format(Date())
             )
-            views.setTextColor(R.id.widget_date, accent.light)
+            views.setTextColor(R.id.widget_date, accent.date)
             if (!small && !strip) {
                 views.setTextViewText(R.id.widget_greeting, greeting())
             }
@@ -363,7 +363,9 @@ class SummaryWidgetProvider : AppWidgetProvider() {
 
         // ---- Dynamic accent (follows wallpaper, never locked) ----
 
-        private data class Accent(val light: Int, val tileStart: Int, val tileEnd: Int)
+        private data class Accent(
+            val light: Int, val date: Int, val tileStart: Int, val tileEnd: Int
+        )
 
         /**
          * Single accent source: ThemePrefs.accentColor() reads the
@@ -385,12 +387,20 @@ class SummaryWidgetProvider : AppWidgetProvider() {
             val light = Color.HSVToColor(
                 floatArrayOf(hsv[0], minOf(hsv[1], 0.55f), maxOf(hsv[2], 0.85f))
             )
+            // v0.5.16: date text sits on thin glass over bright
+            // wallpaper; the accent at V=0.85/S=0.55 (blue on blue
+            // sky) was hard to read. Date variant: full value,
+            // saturation capped low so it stays near-white while
+            // still following the wallpaper hue.
+            val date = Color.HSVToColor(
+                floatArrayOf(hsv[0], minOf(hsv[1], 0.30f), 1.0f)
+            )
             var start = base
             var guard = 0
             while (luminance(start) > 0.16 && guard++ < 40) {
                 start = scaleRgb(start, 0.9f)
             }
-            return Accent(light, start, scaleRgb(start, 0.55f))
+            return Accent(light, date, start, scaleRgb(start, 0.55f))
         }
 
         private fun scaleRgb(color: Int, f: Float): Int = Color.rgb(

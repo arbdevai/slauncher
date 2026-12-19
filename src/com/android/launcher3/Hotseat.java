@@ -126,9 +126,9 @@ public class Hotseat extends CellLayout implements Insettable {
         }
         GradientDrawable glass = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{0x4D3A4048, 0x3D2A2F36, 0x331E2228});
+                new int[]{0x594A5568, 0x4D3A4556, 0x402A3444});
         glass.setCornerRadius(19 * density);
-        glass.setStroke(Math.max(1, Math.round(density)), 0x73FFFFFF);
+        glass.setStroke(Math.max(1, Math.round(density)), 0x8CFFFFFF);
         LayerDrawable inset = new LayerDrawable(new Drawable[]{glass});
         int vInset = Math.round(4 * density);
         inset.setLayerInset(0, 0, vInset, 0, vInset);
@@ -320,7 +320,7 @@ public class Hotseat extends CellLayout implements Insettable {
         if (mDockGlass == null) {
             mDockGlass = new GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
-                    new int[]{0x593A4048, 0x472A2F36, 0x381E2228});
+                    new int[]{0x664A5568, 0x593A4556, 0x4D2A3444});
             mDockGlass.setCornerRadius(30 * density);
             mDockGlass.setStroke(
                     Math.max(1, Math.round(density)), 0x8CFFFFFF);

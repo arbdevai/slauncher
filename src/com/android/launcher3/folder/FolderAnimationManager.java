@@ -183,10 +183,11 @@ public class FolderAnimationManager {
         // Set up the Folder background.
         // SLauncher: folder opacity setting scales both morph colors;
         // read fresh on every open so the slider applies immediately.
-        final int initialColor = ThemePrefs.withFolderOpacity(mContext,
-                Themes.getAttrColor(mContext, R.attr.folderPreviewColor));
-        final int finalColor = ThemePrefs.withFolderOpacity(mContext,
-                Themes.getAttrColor(mContext, R.attr.folderBackgroundColor));
+        // v0.5.16: morph between glass center stops (widget
+        // alpha 35% at the 55% slider default), not the opaque
+        // donor folder colors.
+        final int initialColor = ThemePrefs.withFolderOpacity(mContext, 0x593A4556);
+        final int finalColor = ThemePrefs.withFolderOpacity(mContext, 0x593A4556);
 
         mFolderBackground.mutate();
         applyFolderGradient(mIsOpening ? initialColor : finalColor);
@@ -503,8 +504,17 @@ public class FolderAnimationManager {
 
     private void applyFolderGradient(int centerColor) {
         mFolderBackground.setOrientation(GradientDrawable.Orientation.BL_TR);
+        // Alpha stops 40/35/30% like the widgets: start/end
+        // alphas scale from the center stop alpha.
+        int a = Color.alpha(centerColor);
         mFolderBackground.setColors(new int[]{
-                shade(centerColor, 1.35f), centerColor, shade(centerColor, 0.72f)});
+                withAlpha(shade(centerColor, 1.35f), Math.round(a * 40f / 35f)),
+                centerColor,
+                withAlpha(shade(centerColor, 0.72f), Math.round(a * 30f / 35f))});
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (Math.min(255, alpha) << 24);
     }
 
     private static int shade(int color, float factor) {

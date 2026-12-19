@@ -173,8 +173,9 @@ public class PreviewBackground extends DelegatedCellDrawing {
         // Preview glass: bright white edge around the closed folder.
         mStrokeColor = 0x8CFFFFFF;
         // SLauncher: closed preview follows the folder opacity setting.
-        mBgColor = ThemePrefs.withFolderOpacity(context,
-                ta.getColor(R.styleable.FolderIconPreview_folderPreviewColor, 0));
+        // v0.5.16: glass center stop, same as widget tiles;
+        // the donor attr color was opaque dark grey.
+        mBgColor = ThemePrefs.withFolderOpacity(context, 0x593A4556);
         ta.recycle();
 
         DeviceProfile grid = activity.getDeviceProfile();

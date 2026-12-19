@@ -86,21 +86,41 @@ public final class ThemePrefs {
     }
 
     public static final String KEY_FOLDER_OPACITY_PERCENT = "folder_opacity_percent";
-    // Floor 25%: preview glass folder is mostly transparent; the
-    // dark tint + white stroke keep mini icons readable, and the
-    // user can raise it back if labels wash out on bright wallpaper.
-    // Default 55% (v0.5.13 glass) replaces the old 85% bento panel;
-    // an explicitly saved slider value is untouched.
+    public static final String KEY_FOLDER_GLASS_MIGRATED = "folder_glass_migrated_v0516";
+    // Slider percent is relative to the v0.5.15 glass language:
+    // 55% (default) renders the folder gradient at exactly the
+    // widget stops (alpha 40/35/30%, blue-grey, white stroke 55%).
+    // The slider scales those stop alphas (25% -> ~18/16/14%,
+    // 100% -> ~73/64/55%), it no longer means raw alpha, which
+    // made the folder far more opaque than every other surface.
     public static final int FOLDER_OPACITY_MIN_PERCENT = 25;
     public static final int FOLDER_OPACITY_MAX_PERCENT = 100;
     public static final int FOLDER_OPACITY_DEFAULT_PERCENT = 55;
 
-    /** Folder panel (popup + always-open built-in folder) opacity. */
+    /**
+     * Folder panel (popup + always-open built-in folder) opacity.
+     * One-time v0.5.16 migration: a value saved under the old
+     * raw-alpha semantics above the glass default (e.g. the old
+     * 85% bento default) is capped to 55 so the folder matches
+     * the widgets immediately after update; the user can raise
+     * the slider again afterwards and that choice is kept.
+     */
     public static int folderOpacityPercent(Context c) {
-        int p = prefs(c).getInt(
+        SharedPreferences p = prefs(c);
+        int v = p.getInt(
                 KEY_FOLDER_OPACITY_PERCENT, FOLDER_OPACITY_DEFAULT_PERCENT);
+        if (!p.getBoolean(KEY_FOLDER_GLASS_MIGRATED, false)) {
+            if (p.contains(KEY_FOLDER_OPACITY_PERCENT)
+                    && v > FOLDER_OPACITY_DEFAULT_PERCENT) {
+                v = FOLDER_OPACITY_DEFAULT_PERCENT;
+                p.edit().putInt(KEY_FOLDER_OPACITY_PERCENT, v)
+                        .putBoolean(KEY_FOLDER_GLASS_MIGRATED, true).apply();
+            } else {
+                p.edit().putBoolean(KEY_FOLDER_GLASS_MIGRATED, true).apply();
+            }
+        }
         return Math.max(FOLDER_OPACITY_MIN_PERCENT,
-                Math.min(FOLDER_OPACITY_MAX_PERCENT, p));
+                Math.min(FOLDER_OPACITY_MAX_PERCENT, v));
     }
 
     public static final String KEY_FOLDER_ALWAYS_OPEN = "folder_always_open";
@@ -110,9 +130,16 @@ public final class ThemePrefs {
         return prefs(c).getBoolean(KEY_FOLDER_ALWAYS_OPEN, true);
     }
 
-    /** Scale a color's alpha by the folder opacity setting. */
+    /**
+     * Scale a glass stop color's alpha by the folder slider,
+     * relative to the 55% glass default: at 55 the stop alpha is
+     * unchanged (widget-identical), at 100 it is 100/55x.
+     */
     public static int withFolderOpacity(Context c, int color) {
-        int alpha = Math.round(255f * folderOpacityPercent(c) / 100f);
+        int base = (color >>> 24) & 0xFF;
+        int alpha = Math.min(255, Math.round(base
+                * folderOpacityPercent(c)
+                / (float) FOLDER_OPACITY_DEFAULT_PERCENT));
         return (color & 0x00FFFFFF) | (alpha << 24);
     }
 

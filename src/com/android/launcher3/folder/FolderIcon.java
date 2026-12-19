@@ -281,17 +281,20 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
         invalidate();
     }
 
-    private GradientDrawable panelBackground() {
+    private android.graphics.drawable.Drawable panelBackground() {
         android.content.Context c = getContext();
+        // v0.5.16: same glass stops as the v0.5.15 widgets
+        // (alpha 40/35/30% blue-grey); the folder slider scales
+        // these alphas relative to the 55% default.
         GradientDrawable bg = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{
                         com.arbdevai.slauncher.theme.ThemePrefs.withFolderOpacity(
-                                c, 0xFF3A4048),
+                                c, 0x664A5568),
                         com.arbdevai.slauncher.theme.ThemePrefs.withFolderOpacity(
-                                c, 0xFF2A2F36),
+                                c, 0x593A4556),
                         com.arbdevai.slauncher.theme.ThemePrefs.withFolderOpacity(
-                                c, 0xFF1E2228)});
+                                c, 0x4D2A3444)});
         float radius = 30 * getResources().getDisplayMetrics().density;
         bg.setCornerRadius(radius);
         int accent = com.arbdevai.slauncher.theme.ThemePrefs.accentColor(c);
@@ -304,7 +307,17 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
             bg.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)),
                     0x8CFFFFFF);
         }
-        return bg;
+        // Soft top highlight, same layer as widget_tile_bg.
+        GradientDrawable highlight = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x2EFFFFFF, 0x00FFFFFF, 0x00FFFFFF});
+        highlight.setCornerRadius(radius);
+        android.graphics.drawable.LayerDrawable layers =
+                new android.graphics.drawable.LayerDrawable(
+                        new android.graphics.drawable.Drawable[]{bg, highlight});
+        int inset = Math.max(1, Math.round(getResources().getDisplayMetrics().density));
+        layers.setLayerInset(1, inset, inset, inset, inset);
+        return layers;
     }
 
     /**
@@ -744,7 +757,7 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
     protected void dispatchDraw(Canvas canvas) {
         if (isAlwaysOpenPanel()) {
             Rect bounds = panelBounds();
-            GradientDrawable bg = panelBackground();
+            android.graphics.drawable.Drawable bg = panelBackground();
             bg.setBounds(bounds);
             bg.draw(canvas);
             super.dispatchDraw(canvas);
