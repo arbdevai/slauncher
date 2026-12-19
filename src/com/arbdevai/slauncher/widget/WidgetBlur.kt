@@ -51,10 +51,10 @@ object WidgetBlur {
 
     /** Clear-glass tint to lay over the blur. [colors] are the
      *  existing clear-glass ARGB gradient stops; their alpha is
-     *  scaled by WallpaperBlur.BLUR_TINT_FACTOR (x0.62, same as
+     *  scaled by WallpaperBlur.BLUR_TINT_FACTOR (x0.18, same as
      *  the v0.5.17 home surfaces) so the blur shows through.
      *  [strokeColor] and the top highlight keep the clear-glass
-     *  look (highlight alpha also x0.62). */
+     *  look (highlight alpha also x0.18). */
     class Tint(
         val colors: IntArray,
         val strokeColor: Int,
@@ -211,7 +211,7 @@ object WidgetBlur {
             ), bounds,
             Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         )
-        // Existing glass tint, alpha x0.62 over the blur.
+        // Existing glass tint, alpha x0.18 over the blur.
         val tintColors = IntArray(tint.colors.size) { i ->
             val c = tint.colors[i]
             Color.argb(
@@ -226,7 +226,7 @@ object WidgetBlur {
             )
         }
         canvas.drawRect(bounds, tintPaint)
-        // Soft top highlight, same x0.62 (clear glass: alpha 46).
+        // Soft top highlight, same x0.18 (clear glass: alpha 46).
         val highlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, 0f, bmpH * 0.45f,

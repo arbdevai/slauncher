@@ -222,7 +222,7 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
 
     /**
      * SLauncher v0.5.19: long-press popup on the pre-blurred
-     * wallpaper. The glass tint alpha drops x0.62 from the
+     * wallpaper. The glass tint alpha drops x0.18 from the
      * v0.5.16 glass (dark 55% -> 34%, light 70% -> 43%) so the
      * blurred crop shows through while menu text stays readable.
      * The clear color is the exact color the popup already used,

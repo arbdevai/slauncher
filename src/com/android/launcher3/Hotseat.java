@@ -135,7 +135,7 @@ public class Hotseat extends CellLayout implements Insettable {
         // (35/30/25% -> 22/19/15%) so the wallpaper shows through.
         BlurGlassDrawable glass = new BlurGlassDrawable(19 * density,
                 new int[]{0x594A5568, 0x4D3A4556, 0x402A3444},
-                new int[]{0x384A5568, 0x303A4556, 0x262A3444},
+                new int[]{0x24FFFFFF, 0x1FFFFFFF, 0x19FFFFFF},
                 Math.max(1, Math.round(density)), 0x8CFFFFFF);
         glass.setHostView(pill);
         LayerDrawable inset = new LayerDrawable(new Drawable[]{glass});
@@ -359,7 +359,7 @@ public class Hotseat extends CellLayout implements Insettable {
             mDockGlassBlur = blur;
             mDockGlass = new GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
-                    blur ? new int[]{0x404A5568, 0x383A4556, 0x302A3444}
+                    blur ? new int[]{0x2BFFFFFF, 0x24FFFFFF, 0x1CFFFFFF}
                             : new int[]{0x664A5568, 0x593A4556, 0x4D2A3444});
             mDockGlass.setCornerRadius(30 * density);
             mDockGlass.setStroke(

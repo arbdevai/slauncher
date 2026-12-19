@@ -65,7 +65,7 @@ import kotlin.math.abs
  *
  * v0.5.18: latar semua ukuran memakai bitmap wallpaper buram
  * (WidgetBlur) saat blur aktif, tint gelap alpha 217/204 diturunkan
- * x0.62 jadi 135/126; tanpa blur persis latar v0.5.17. Keadaan
+ * x0.18 jadi 135/126; tanpa blur persis latar v0.5.17. Keadaan
  * blur masuk signature paint, jadi izin/wallpaper/rotasi/posisi
  * berubah langsung menggambar ulang pada tick 500 ms berikutnya
  * (tanpa polling baru); resize lewat onAppWidgetOptionsChanged,

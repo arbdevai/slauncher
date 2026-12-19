@@ -343,7 +343,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         com.arbdevai.slauncher.theme.BlurGlassDrawable glass =
                 new com.arbdevai.slauncher.theme.BlurGlassDrawable(28 * density,
                         new int[]{0x664A5568, 0x593A4556, 0x4D2A3444},
-                        new int[]{0x3F4A5568, 0x373A4556, 0x302A3444},
+                        new int[]{0x26FFFFFF, 0x1FFFFFFF, 0x19FFFFFF},
                         Math.max(1, Math.round(density)), 0x8CFFFFFF);
         glass.setHostView(mSearchContainer);
         GradientDrawable highlight = new GradientDrawable(

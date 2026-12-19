@@ -52,8 +52,8 @@ import java.util.List;
  * How it works: with the user's explicit all-files-access grant
  * (MANAGE_EXTERNAL_STORAGE, chosen by the user in settings; never
  * requested at startup) the static system wallpaper is read once,
- * downscaled to about 1/8 of the screen, saturated slightly and
- * box-blurred once on a background thread. The small bitmap is
+ * downscaled to about 1/4 of the screen, lifted toward white
+ * (v0.5.20 preview-light glass) and box-blurred once on a background thread. The small bitmap is
  * cached in memory and in internal storage; glass surfaces draw
  * the crop that matches their on-screen position under the tint /
  * stroke / highlight they already had. No realtime blur, no
@@ -95,17 +95,19 @@ public final class WallpaperBlur {
 
     /** Tint alpha multiplier while blur is active, so the blurred
      *  wallpaper shows through the existing glass tint. */
-    public static final float BLUR_TINT_FACTOR = 0.62f;
+    public static final float BLUR_TINT_FACTOR = 0.18f;
 
     private static final String PREFS = "slauncher_blur";
-    private static final String KEY_META = "cache_meta_v1";
+    private static final String KEY_META = "cache_meta_v2";
     private static final String CACHE_FILE = "wallpaper_blur.png";
     /** Downscale divisor versus the full screen. */
-    private static final int DOWNSCALE = 8;
-    /** Box blur radius in downscaled pixels (~40px on screen). */
-    private static final int BLUR_RADIUS = 5;
-    private static final int BLUR_PASSES = 3;
-    private static final float SATURATION = 1.12f;
+    private static final int DOWNSCALE = 4;
+    /** Box blur radius in downscaled pixels (~8px on screen,
+     *  mild like the preview; v0.5.19 used 5x3 passes at 1/8
+     *  scale and flattened the wallpaper into solid color). */
+    private static final int BLUR_RADIUS = 2;
+    private static final int BLUR_PASSES = 2;
+    private static final float SATURATION = 1.0f;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final List<WeakReference<View>> LISTENERS = new ArrayList<>();
@@ -470,6 +472,18 @@ public final class WallpaperBlur {
             Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
             ColorMatrix matrix = new ColorMatrix();
             matrix.setSaturation(SATURATION);
+            // v0.5.20 preview glass is LIGHT: lift the blurred
+            // wallpaper toward white (c*0.82 + 46, an 18% white
+            // veil baked in) instead of saturating it. v0.5.19
+            // saturated +12% and laid a dark blue-grey tint over
+            // an opaque, over-blurred crop, which read as solid
+            // blue/brown panels on the user's phone.
+            ColorMatrix lift = new ColorMatrix(new float[]{
+                    0.82f, 0, 0, 0, 46,
+                    0, 0.82f, 0, 0, 46,
+                    0, 0, 0.82f, 0, 46,
+                    0, 0, 0, 1, 0});
+            matrix.postConcat(lift);
             paint.setColorFilter(new ColorMatrixColorFilter(matrix));
             // Center-crop the source to the screen aspect, matching
             // how ImageWallpaper presents a static picture on one
@@ -556,7 +570,7 @@ public final class WallpaperBlur {
     }
 
     /** Separable sliding-window box blur, in place. Three passes
-     *  approximate a Gaussian well enough at 1/8 scale. */
+     *  approximate a Gaussian well enough at 1/4 scale. */
     private static void boxBlur(Bitmap bmp, int radius, int passes) {
         int w = bmp.getWidth();
         int h = bmp.getHeight();

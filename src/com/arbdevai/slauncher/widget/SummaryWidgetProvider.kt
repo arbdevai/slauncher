@@ -53,7 +53,7 @@ import kotlin.concurrent.thread
  *
  * v0.5.18: every style (Bento/Klasik/Dua Ubin/Strip, incl. small
  * and large) lays its glass over the pre-blurred wallpaper bitmap
- * (WidgetBlur) when blur is active, tint alpha x0.62; otherwise
+ * (WidgetBlur) when blur is active, tint alpha x0.18; otherwise
  * the exact v0.5.17 clear glass. Refresh rides the existing
  * triggers only: per-minute tick, resize
  * (onAppWidgetOptionsChanged), wallpaper change, and the explicit
@@ -374,7 +374,7 @@ class SummaryWidgetProvider : AppWidgetProvider() {
 
         /** Clear-glass stops of widget_summary_bg / widget_tile_bg /
          *  widget_pill_bg (alpha 102/89/77 = 40/35/30%); WidgetBlur
-         *  scales alpha x0.62 over the blur (63/55/48). Stroke
+         *  scales alpha x0.18 over the blur (63/55/48). Stroke
          *  alpha 140 (55% white) unchanged. */
         private fun glassTint(radiusDp: Float) = WidgetBlur.Tint(
             intArrayOf(
