@@ -200,6 +200,30 @@ public final class ThemePrefs {
         return WIDGET_STYLE_BENTO;
     }
 
+    // Blur status bridge for the Kotlin settings screen. CI run
+    // 50537791422 showed the Kotlin compiler intermittently
+    // failing to resolve WallpaperBlur (Java) directly while
+    // ThemePrefs resolves fine, so settings reads the status
+    // through here as plain ints.
+    public static final int BLUR_NO_PERMISSION = 0;
+    public static final int BLUR_ENGINE_WALLPAPER = 1;
+    public static final int BLUR_PREPARING = 2;
+    public static final int BLUR_ACTIVE = 3;
+    public static final int BLUR_UNAVAILABLE = 4;
+
+    /** Ensure blur state is current, then return its status. */
+    public static int blurStatus(Context c) {
+        WallpaperBlur.ensure(c);
+        switch (WallpaperBlur.status(c)) {
+            case ENGINE_WALLPAPER: return BLUR_ENGINE_WALLPAPER;
+            case PREPARING: return BLUR_PREPARING;
+            case ACTIVE: return BLUR_ACTIVE;
+            case UNAVAILABLE: return BLUR_UNAVAILABLE;
+            case NO_PERMISSION:
+            default: return BLUR_NO_PERMISSION;
+        }
+    }
+
     /** Read-only system accent (dynamic color), for our own settings UI. */
     public static int accentColor(Context c) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
