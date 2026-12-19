@@ -22,18 +22,24 @@ import static com.android.launcher3.util.MultiTranslateDelegate.INDEX_BUBBLE_ADJ
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
+import android.app.SearchManager;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.Gravity;
-import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewDebug;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import com.android.launcher3.util.HorizontalInsettableView;
 import com.android.launcher3.util.MultiTranslateDelegate;
@@ -71,7 +77,13 @@ public class Hotseat extends CellLayout implements Insettable {
     public Hotseat(Context context, AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
 
-        mQsb = LayoutInflater.from(context).inflate(R.layout.search_container_hotseat, this, false);
+        // SLauncher v0.5.14: the hosted Google QSB widget (wide,
+        // below the dock, stuck to it) is replaced by a small
+        // glass search pill ABOVE the dock, like the preview
+        // theme. It occupies the old QSB slot, so state alpha /
+        // translation handling keeps applying to it. Tapping it
+        // opens the same global search the QSB opened.
+        mQsb = createSearchPill(context);
         addView(mQsb);
     }
 
@@ -87,6 +99,72 @@ public class Hotseat extends CellLayout implements Insettable {
      */
     public int getCellYFromOrder(int rank) {
         return mHasVerticalHotseat ? (getCountY() - (rank + 1)) : 0;
+    }
+
+    /**
+     * SLauncher v0.5.14: small translucent glass pill with a
+     * magnifier and "Cari", centered above the dock. Visual
+     * height is the QSB slot height minus 4dp insets top/bottom
+     * (46dp slot -> 38dp pill), leaving a clear gap to the dock
+     * pill below and to the workspace above.
+     */
+    private View createSearchPill(Context context) {
+        float density = context.getResources().getDisplayMetrics().density;
+        TextView pill = new TextView(context);
+        pill.setText("Cari");
+        pill.setTextColor(0xE6FFFFFF);
+        pill.setTextSize(14);
+        pill.setGravity(Gravity.CENTER);
+        pill.setCompoundDrawablePadding(Math.round(6 * density));
+        Drawable icon = context.getDrawable(R.drawable.ic_allapps_search);
+        if (icon != null) {
+            icon = icon.mutate();
+            int iconSize = Math.round(18 * density);
+            icon.setBounds(0, 0, iconSize, iconSize);
+            icon.setTint(0xE6FFFFFF);
+            pill.setCompoundDrawables(icon, null, null, null);
+        }
+        GradientDrawable glass = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0x4D3A4048, 0x3D2A2F36, 0x331E2228});
+        glass.setCornerRadius(19 * density);
+        glass.setStroke(Math.max(1, Math.round(density)), 0x73FFFFFF);
+        LayerDrawable inset = new LayerDrawable(new Drawable[]{glass});
+        int vInset = Math.round(4 * density);
+        inset.setLayerInset(0, 0, vInset, 0, vInset);
+        pill.setBackground(inset);
+        pill.setClickable(true);
+        pill.setFocusable(true);
+        pill.setContentDescription("Cari");
+        pill.setOnClickListener(v -> launchSearch(context));
+        return pill;
+    }
+
+    /** Same destination the old QSB tap opened: global search. */
+    private void launchSearch(Context context) {
+        try {
+            SearchManager searchManager =
+                    context.getSystemService(SearchManager.class);
+            ComponentName globalSearch = searchManager != null
+                    ? searchManager.getGlobalSearchActivity() : null;
+            Intent intent;
+            if (globalSearch != null) {
+                intent = new Intent(Intent.ACTION_MAIN)
+                        .setComponent(globalSearch);
+            } else {
+                intent = new Intent(Intent.ACTION_WEB_SEARCH);
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            try {
+                context.startActivity(new Intent(Intent.ACTION_WEB_SEARCH)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (ActivityNotFoundException ignored) {
+                // No search provider installed; pill stays inert
+                // rather than crashing the launcher.
+            }
+        }
     }
 
     public void resetLayout(boolean hasVerticalHotseat) {
@@ -230,11 +308,12 @@ public class Hotseat extends CellLayout implements Insettable {
         }
         float density = getResources().getDisplayMetrics().density;
         int marginX = Math.round(10 * density);
-        int top = Math.round(3 * density);
-        // Icon row height; the QSB sits below this in the same bar
-        // and keeps its own pill, outside the glass dock.
-        int bottom = Math.min(getHeight() - Math.round(2 * density),
-                dp.hotseatCellHeightPx + Math.round(8 * density));
+        // SLauncher v0.5.14: icon row sits below the search pill;
+        // the glass dock wraps just the icon row.
+        int top = getPaddingTop() - Math.round(6 * density);
+        int bottom = Math.min(getHeight() - Math.round(4 * density),
+                getPaddingTop() + dp.hotseatCellHeightPx
+                        + Math.round(6 * density));
         if (bottom <= top) {
             return;
         }
@@ -303,9 +382,13 @@ public class Hotseat extends CellLayout implements Insettable {
         // (workspacePadding resolves to 0 on phone grids, which made the
         // pill span edge to edge). onLayout centers it, so the margin is
         // equal on both sides.
-        int qsbSideMargin = getResources().getDimensionPixelSize(R.dimen.qsb_side_margin);
-        int qsbWidth = dp.hotseatQsbWidth > 0 ? dp.hotseatQsbWidth
-                : getMeasuredWidth() - 2 * qsbSideMargin;
+        // SLauncher v0.5.14: compact centered pill, ~44% of the
+        // screen width (preview theme), never full width.
+        float density = getResources().getDisplayMetrics().density;
+        int qsbWidth = Math.round(getMeasuredWidth() * 0.44f);
+        qsbWidth = Math.max(Math.round(140 * density),
+                Math.min(Math.round(220 * density), qsbWidth));
+        qsbWidth = Math.min(qsbWidth, getMeasuredWidth());
         mQsb.measure(MeasureSpec.makeMeasureSpec(Math.max(0, qsbWidth), MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(dp.hotseatQsbHeight, MeasureSpec.EXACTLY));
     }

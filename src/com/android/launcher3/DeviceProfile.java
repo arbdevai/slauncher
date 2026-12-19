@@ -1801,10 +1801,14 @@ public class DeviceProfile {
         } else if (mIsScalableGrid) {
             int iconExtraSpacePx = iconSizePx - getIconVisibleSizePx(iconSizePx);
             int sideSpacing = (availableWidthPx - (hotseatQsbWidth + iconExtraSpacePx)) / 2;
+            // SLauncher v0.5.14: search pill sits ABOVE the dock row
+            // (preview theme), so icons start below pill + gap and
+            // the bottom padding is just the dock bottom space.
             hotseatBarPadding.set(sideSpacing,
-                    0,
+                    hotseatQsbHeight + hotseatQsbSpace,
                     sideSpacing,
-                    getHotseatBarBottomPadding());
+                    Math.max(0, hotseatBarBottomSpacePx
+                            - (hotseatCellHeightPx - iconSizePx) / 2));
         } else {
             // We want the edges of the hotseat to line up with the edges of the workspace, but the
             // icons in the hotseat are a different size, and so don't line up perfectly. To account
@@ -1813,13 +1817,15 @@ public class DeviceProfile {
             float workspaceCellWidth = (float) widthPx / inv.numColumns;
             float hotseatCellWidth = (float) widthPx / numShownHotseatIcons;
             int hotseatAdjustment = Math.round((workspaceCellWidth - hotseatCellWidth) / 2);
+            // SLauncher v0.5.14: search pill above the dock row.
             hotseatBarPadding.set(
                     hotseatAdjustment + workspacePadding.left + cellLayoutPaddingPx.left
                             + mInsets.left,
-                    0,
+                    hotseatQsbHeight + hotseatQsbSpace,
                     hotseatAdjustment + workspacePadding.right + cellLayoutPaddingPx.right
                             + mInsets.right,
-                    getHotseatBarBottomPadding());
+                    Math.max(0, hotseatBarBottomSpacePx
+                            - (hotseatCellHeightPx - iconSizePx) / 2));
         }
         return hotseatBarPadding;
     }
@@ -1880,7 +1886,9 @@ public class DeviceProfile {
         } else if (isTaskbarPresent) { // QSB on top
             return hotseatBarSizePx - hotseatQsbHeight + hotseatQsbShadowHeight;
         } else {
-            return hotseatBarBottomSpacePx - hotseatQsbShadowHeight;
+            // SLauncher v0.5.14: pill at the TOP of the hotseat bar,
+            // above the dock icons (was: QSB below the dock).
+            return hotseatBarSizePx - hotseatQsbHeight + hotseatQsbShadowHeight;
         }
     }
 

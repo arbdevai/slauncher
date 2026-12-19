@@ -396,7 +396,7 @@
         @*android:dimen/rounded_corner_content_padding
     </dimen>
     <dimen name="taskbar_stashed_size">0dp</dimen>
-    <dimen name="qsb_widget_height">56dp</dimen>
+    <dimen name="qsb_widget_height">46dp</dimen>
     <dimen name="qsb_shadow_height">0dp</dimen>
     <!-- SLauncher: side margin of the hotseat QSB pill on phone grids,
          where hotseatQsbWidth is not calculated (non-scalable grid). -->
