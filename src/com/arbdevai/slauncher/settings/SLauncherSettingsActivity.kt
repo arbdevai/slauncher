@@ -376,10 +376,10 @@ private fun SettingsScreen() {
                 },
                 valueRange = ThemePrefs.FOLDER_OPACITY_MIN_PERCENT.toFloat()..
                     ThemePrefs.FOLDER_OPACITY_MAX_PERCENT.toFloat(),
-                steps = 11,
+                steps = 14,
             )
             Row(Modifier.fillMaxWidth()) {
-                Text("40%", fontSize = 12.sp, color = T.muted)
+                Text("25% kaca", fontSize = 12.sp, color = T.muted)
                 Spacer(Modifier.weight(1f))
                 Text("100%", fontSize = 12.sp, color = T.muted)
             }
@@ -465,8 +465,14 @@ private fun SettingsScreen() {
             gridOptions.forEachIndexed { i, opt ->
                 if (i > 0) HorizontalDivider(color = T.divider)
                 SelectRow(
-                    "${opt.numColumns} × ${opt.numRows}",
-                    if (opt.name == gridName) "Dipakai sekarang" else "Ketuk untuk memakai",
+                    if (opt.numColumns == 4 && opt.numRows == 4)
+                        "4 × 4 · Preview" else "${opt.numColumns} × ${opt.numRows}",
+                    when {
+                        opt.name == gridName -> "Dipakai sekarang"
+                        opt.numColumns == 4 && opt.numRows == 4 ->
+                            "Ikon besar ala preview, drawer 4 kolom"
+                        else -> "Ketuk untuk memakai"
+                    },
                     R.drawable.ic_apps, T.catGrid, opt.name == gridName,
                 ) {
                     if (opt.name != gridName) {
@@ -479,6 +485,12 @@ private fun SettingsScreen() {
                     }
                 }
             }
+            Text(
+                "Layout tiap grid tersimpan terpisah: pindah ke 4 × 4 " +
+                    "mulai dari layout bawaan grid itu, dan balik ke " +
+                    "5 × 5 layout lamamu utuh seperti semula.",
+                fontSize = 13.sp, color = T.muted,
+            )
             Spacer(Modifier.height(24.dp))
 
             Section("Ukuran ikon")
@@ -510,14 +522,14 @@ private fun SettingsScreen() {
                 },
                 valueRange = ThemePrefs.ICON_SIZE_MIN_PERCENT.toFloat()..
                     ThemePrefs.ICON_SIZE_MAX_PERCENT.toFloat(),
-                steps = 7,
+                steps = 11,
             )
             Row(Modifier.fillMaxWidth()) {
                 Text("80%", fontSize = 12.sp, color = T.muted)
                 Spacer(Modifier.weight(1f))
-                Text("100%", fontSize = 12.sp, color = T.muted)
+                Text("110%", fontSize = 12.sp, color = T.muted)
                 Spacer(Modifier.weight(1f))
-                Text("120%", fontSize = 12.sp, color = T.muted)
+                Text("140%", fontSize = 12.sp, color = T.muted)
             }
             Spacer(Modifier.height(24.dp))
 

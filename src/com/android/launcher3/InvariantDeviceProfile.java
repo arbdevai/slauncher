@@ -363,6 +363,20 @@ public class InvariantDeviceProfile {
         return new InvariantDeviceProfile().initGrid(context, null);
     }
 
+    /** SLauncher: copy capped at maxDp per entry (see initGrid). */
+    private static float[] cappedCopy(float[] sizes, float maxDp) {
+        float[] copy = null;
+        for (int i = 0; i < sizes.length; i++) {
+            if (sizes[i] > maxDp) {
+                if (copy == null) {
+                    copy = sizes.clone();
+                }
+                copy[i] = maxDp;
+            }
+        }
+        return copy != null ? copy : sizes;
+    }
+
     /** SLauncher: scaled copy of a grid size array (see initGrid). */
     private static float[] scaledCopy(float[] sizes, float factor) {
         if (factor == 1f) {
@@ -419,6 +433,18 @@ public class InvariantDeviceProfile {
         float iconSizeFactor =
                 com.arbdevai.slauncher.theme.ThemePrefs.iconSizeFactor(context);
         iconSize = scaledCopy(displayOption.iconSizes, iconSizeFactor);
+        // SLauncher v0.5.13 anti-collision guard: the icon-size slider
+        // now reaches 140%, which on a narrow grid would make icons
+        // wider than their cell (overlap/clipped labels). Cap the
+        // effective size at 92% of the portrait cell width; the
+        // stored percent is untouched, so a wider grid (4 columns)
+        // still gets the full large icon.
+        float portraitWidthDp = Math.min(displayInfo.currentSize.x,
+                displayInfo.currentSize.y) / metrics.density;
+        if (numColumns > 0 && portraitWidthDp > 0) {
+            float maxIconDp = portraitWidthDp / numColumns * 0.92f;
+            iconSize = cappedCopy(iconSize, maxIconDp);
+        }
         float maxIconSize = iconSize[0];
         for (int i = 1; i < iconSize.length; i++) {
             maxIconSize = Math.max(maxIconSize, iconSize[i]);
@@ -451,6 +477,11 @@ public class InvariantDeviceProfile {
         allAppsCellSize = displayOption.allAppsCellSize;
         allAppsBorderSpaces = displayOption.allAppsBorderSpaces;
         allAppsIconSize = scaledCopy(displayOption.allAppsIconSizes, iconSizeFactor);
+        if (numAllAppsColumns > 0 && portraitWidthDp > 0) {
+            float maxAllAppsIconDp =
+                    portraitWidthDp / numAllAppsColumns * 0.92f;
+            allAppsIconSize = cappedCopy(allAppsIconSize, maxAllAppsIconDp);
+        }
         allAppsIconTextSize = displayOption.allAppsIconTextSizes;
 
         inlineQsb = closestProfile.inlineQsb;

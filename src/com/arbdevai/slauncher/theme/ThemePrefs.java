@@ -27,7 +27,7 @@ public final class ThemePrefs {
     public static final String KEY_ICON_STYLE = "icon_style";
     public static final String KEY_ICON_SIZE_PERCENT = "icon_size_percent";
     public static final int ICON_SIZE_MIN_PERCENT = 80;
-    public static final int ICON_SIZE_MAX_PERCENT = 120;
+    public static final int ICON_SIZE_MAX_PERCENT = 140;
     public static final int ICON_SIZE_DEFAULT_PERCENT = 100;
     public static final int DEFAULT_ACCENT = 0xFF1A73E8;
 
@@ -86,12 +86,14 @@ public final class ThemePrefs {
     }
 
     public static final String KEY_FOLDER_OPACITY_PERCENT = "folder_opacity_percent";
-    // Floor 40% like the drawer: folder labels are light text on the
-    // dark panel; below this a bright wallpaper washes them out.
-    // Default 85% = the v0.5.3 bento-tile gradient alpha (0xD9).
-    public static final int FOLDER_OPACITY_MIN_PERCENT = 40;
+    // Floor 25%: preview glass folder is mostly transparent; the
+    // dark tint + white stroke keep mini icons readable, and the
+    // user can raise it back if labels wash out on bright wallpaper.
+    // Default 55% (v0.5.13 glass) replaces the old 85% bento panel;
+    // an explicitly saved slider value is untouched.
+    public static final int FOLDER_OPACITY_MIN_PERCENT = 25;
     public static final int FOLDER_OPACITY_MAX_PERCENT = 100;
-    public static final int FOLDER_OPACITY_DEFAULT_PERCENT = 85;
+    public static final int FOLDER_OPACITY_DEFAULT_PERCENT = 55;
 
     /** Folder panel (popup + always-open built-in folder) opacity. */
     public static int folderOpacityPercent(Context c) {

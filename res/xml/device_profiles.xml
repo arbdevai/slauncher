@@ -50,6 +50,11 @@
 
     </grid-option>
 
+    <!-- SLauncher v0.5.13: 4x4 is the preview grid: 62dp icons
+         (~17% of a 360dp-wide phone, like the reference theme),
+         drawer follows at 4 columns (numAllAppsColumns defaults
+         to numColumns). Own dbFile, so the 5x5 layout stays intact
+         and switching back restores it exactly. -->
     <grid-option
         launcher:name="4_by_4"
         launcher:numRows="4"
@@ -67,50 +72,50 @@
             launcher:name="Short Stubby"
             launcher:minWidthDps="275"
             launcher:minHeightDps="420"
-            launcher:iconImageSize="48"
+            launcher:iconImageSize="62"
             launcher:iconTextSize="13.0"
-            launcher:allAppsBorderSpace="16"
-            launcher:allAppsCellHeight="104"
+            launcher:allAppsBorderSpace="10"
+            launcher:allAppsCellHeight="112"
             launcher:canBeDefault="true" />
 
         <display-option
             launcher:name="Stubby"
             launcher:minWidthDps="255"
             launcher:minHeightDps="450"
-            launcher:iconImageSize="48"
+            launcher:iconImageSize="62"
             launcher:iconTextSize="13.0"
-            launcher:allAppsBorderSpace="16"
-            launcher:allAppsCellHeight="104"
+            launcher:allAppsBorderSpace="10"
+            launcher:allAppsCellHeight="112"
             launcher:canBeDefault="true" />
 
         <display-option
             launcher:name="Nexus S"
             launcher:minWidthDps="296"
             launcher:minHeightDps="491.33"
-            launcher:iconImageSize="48"
+            launcher:iconImageSize="62"
             launcher:iconTextSize="13.0"
-            launcher:allAppsBorderSpace="16"
-            launcher:allAppsCellHeight="104"
+            launcher:allAppsBorderSpace="10"
+            launcher:allAppsCellHeight="112"
             launcher:canBeDefault="true" />
 
         <display-option
             launcher:name="Nexus 4"
             launcher:minWidthDps="359"
             launcher:minHeightDps="567"
-            launcher:iconImageSize="54"
+            launcher:iconImageSize="62"
             launcher:iconTextSize="13.0"
-            launcher:allAppsBorderSpace="16"
-            launcher:allAppsCellHeight="104"
+            launcher:allAppsBorderSpace="10"
+            launcher:allAppsCellHeight="112"
             launcher:canBeDefault="true" />
 
         <display-option
             launcher:name="Nexus 5"
             launcher:minWidthDps="335"
             launcher:minHeightDps="567"
-            launcher:iconImageSize="54"
+            launcher:iconImageSize="62"
             launcher:iconTextSize="13.0"
-            launcher:allAppsBorderSpace="16"
-            launcher:allAppsCellHeight="104"
+            launcher:allAppsBorderSpace="10"
+            launcher:allAppsCellHeight="112"
             launcher:canBeDefault="true" />
 
     </grid-option>

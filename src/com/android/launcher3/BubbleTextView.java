@@ -37,6 +37,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.icu.text.MessageFormat;
@@ -620,8 +621,44 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         super.onDraw(canvas);
     }
 
+    // SLauncher v0.5.13: soft icon shadow, fake-glass style. Two
+    // translucent rounded rects offset downward (no blur filter, no
+    // allocation per draw) read as a soft drop shadow under the tile
+    // on home/dock/drawer/folder and stay cheap while the drawer
+    // scrolls on the Helio G35. Static paints: draw is single-threaded.
+    private static final Paint ICON_SHADOW_PAINT =
+            new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final RectF ICON_SHADOW_RECT = new RectF();
+    private static final Rect ICON_SHADOW_BOUNDS = new Rect();
+
+    private void drawIconShadow(Canvas canvas) {
+        if (!mIsIconVisible || mIcon == null || mLayoutHorizontal
+                || mIconSize <= 0) {
+            return;
+        }
+        getIconBounds(mIconSize, ICON_SHADOW_BOUNDS);
+        float inset = mIconSize * 0.04f;
+        float radius = mIconSize * 0.24f;
+        // Wide faint layer, then a tighter darker one.
+        ICON_SHADOW_PAINT.setColor(0x1A000000);
+        ICON_SHADOW_RECT.set(ICON_SHADOW_BOUNDS.left + inset,
+                ICON_SHADOW_BOUNDS.top + mIconSize * 0.06f,
+                ICON_SHADOW_BOUNDS.right - inset,
+                ICON_SHADOW_BOUNDS.bottom + mIconSize * 0.10f);
+        canvas.drawRoundRect(ICON_SHADOW_RECT, radius, radius,
+                ICON_SHADOW_PAINT);
+        ICON_SHADOW_PAINT.setColor(0x2E000000);
+        ICON_SHADOW_RECT.set(ICON_SHADOW_BOUNDS.left + inset * 1.6f,
+                ICON_SHADOW_BOUNDS.top + mIconSize * 0.05f,
+                ICON_SHADOW_BOUNDS.right - inset * 1.6f,
+                ICON_SHADOW_BOUNDS.bottom + mIconSize * 0.055f);
+        canvas.drawRoundRect(ICON_SHADOW_RECT, radius, radius,
+                ICON_SHADOW_PAINT);
+    }
+
     @Override
     public void onDraw(Canvas canvas) {
+        drawIconShadow(canvas);
         super.onDraw(canvas);
         drawDotIfNecessary(canvas);
     }

@@ -279,15 +279,13 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
         mBackground = (GradientDrawable) ResourcesCompat.getDrawable(getResources(),
                 R.drawable.round_rect_folder, getContext().getTheme());
-        // SLauncher: folder surface matches the Ringkasan bento tiles --
-        // radius 26 and a thin stroke tinted with the same dynamic accent
-        // the widget reads (ThemePrefs.accentColor, system dynamic color),
-        // at low alpha so it reads as a highlight, not a colored frame.
+        // SLauncher v0.5.13: preview glass folder -- translucent
+        // gradient (round_rect_folder), radius 26, bright white edge.
         mBackground.mutate();
         mBackground.setCornerRadius(
                 getResources().getDimension(R.dimen.folder_corner_radius));
-        int accent = ThemePrefs.accentColor(getContext());
-        int stroke = (accent & 0x00FFFFFF) | (0x59 << 24);
+        // Preview glass: bright white edge (was low-alpha accent).
+        int stroke = 0x8CFFFFFF;
         mBackground.setStroke(
                 Math.max(1, Math.round(getResources().getDisplayMetrics().density)), stroke);
 

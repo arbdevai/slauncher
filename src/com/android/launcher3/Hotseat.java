@@ -23,6 +23,8 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.Gravity;
@@ -52,6 +54,11 @@ public class Hotseat extends CellLayout implements Insettable {
     private boolean mSendTouchToWorkspace;
 
     private final View mQsb;
+
+    // SLauncher v0.5.13: fake-glass dock pill (cached drawable,
+    // bounds refreshed in onDraw; no blur, Helio G35 friendly).
+    private GradientDrawable mDockGlass;
+    private final Rect mDockGlassBounds = new Rect();
 
     public Hotseat(Context context) {
         this(context, null);
@@ -203,6 +210,51 @@ public class Hotseat extends CellLayout implements Insettable {
         setPadding(padding.left, padding.top, padding.right, padding.bottom);
         setLayoutParams(lp);
         InsettableFrameLayout.dispatchInsets(this, insets);
+    }
+
+    /**
+     * SLauncher v0.5.13: floating glass pill behind the dock icon
+     * row, like the preview theme -- translucent dark gradient,
+     * thin bright stroke, rounded ends, side/top/bottom margins.
+     * Pure background: cell layout, drag, long-press and the QSB
+     * below keep their exact donor behaviour. Alpha follows the
+     * icons so state transitions fade the pill with them.
+     */
+    @Override
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        DeviceProfile dp = mActivity.getDeviceProfile();
+        if (dp.isVerticalBarLayout() || dp.isTaskbarPresent
+                || getWidth() <= 0 || getHeight() <= 0) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        int marginX = Math.round(10 * density);
+        int top = Math.round(3 * density);
+        // Icon row height; the QSB sits below this in the same bar
+        // and keeps its own pill, outside the glass dock.
+        int bottom = Math.min(getHeight() - Math.round(2 * density),
+                dp.hotseatCellHeightPx + Math.round(8 * density));
+        if (bottom <= top) {
+            return;
+        }
+        if (mDockGlass == null) {
+            mDockGlass = new GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    new int[]{0x593A4048, 0x472A2F36, 0x381E2228});
+            mDockGlass.setCornerRadius(30 * density);
+            mDockGlass.setStroke(
+                    Math.max(1, Math.round(density)), 0x8CFFFFFF);
+        }
+        Rect bounds = mDockGlassBounds;
+        if (bounds.left != marginX || bounds.top != top
+                || bounds.right != getWidth() - marginX
+                || bounds.bottom != bottom) {
+            bounds.set(marginX, top, getWidth() - marginX, bottom);
+            mDockGlass.setBounds(bounds);
+        }
+        mDockGlass.setAlpha(Math.round(255 * getIconsAlpha()));
+        mDockGlass.draw(canvas);
     }
 
     public void setWorkspace(Workspace<?> w) {

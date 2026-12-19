@@ -66,11 +66,11 @@
     <color name="folder_hint_text_color_light">#C4C7C5</color>
     <color name="folder_hint_text_color_dark">#C4C7C5</color>
 
-    <color name="folder_background_light">#D9121417</color>
-    <color name="folder_background_dark">#D9121417</color>
+    <color name="folder_background_light">#FF23272D</color>
+    <color name="folder_background_dark">#FF23272D</color>
 
-    <color name="folder_preview_light">#CC1B1E22</color>
-    <color name="folder_preview_dark">#CC1B1E22</color>
+    <color name="folder_preview_light">#FF2E333A</color>
+    <color name="folder_preview_dark">#FF2E333A</color>
 
     <color name="folder_pagination_color_light">#0B57D0</color>
     <color name="folder_pagination_color_dark">#A8C7FA</color>

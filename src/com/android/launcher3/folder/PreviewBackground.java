@@ -170,7 +170,8 @@ public class PreviewBackground extends DelegatedCellDrawing {
         // SLauncher: stroke from the same dynamic accent as the widget
         // (ThemePrefs), low alpha highlight; donor attr was colorPrimary
         // (near-black in the dark theme, invisible) and stroke was off.
-        mStrokeColor = (ThemePrefs.accentColor(context) & 0x00FFFFFF) | (0x59 << 24);
+        // Preview glass: bright white edge around the closed folder.
+        mStrokeColor = 0x8CFFFFFF;
         // SLauncher: closed preview follows the folder opacity setting.
         mBgColor = ThemePrefs.withFolderOpacity(context,
                 ta.getColor(R.styleable.FolderIconPreview_folderPreviewColor, 0));

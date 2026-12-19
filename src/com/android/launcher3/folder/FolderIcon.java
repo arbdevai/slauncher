@@ -287,12 +287,12 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{
                         com.arbdevai.slauncher.theme.ThemePrefs.withFolderOpacity(
-                                c, 0xFF2A2E33),
+                                c, 0xFF3A4048),
                         com.arbdevai.slauncher.theme.ThemePrefs.withFolderOpacity(
-                                c, 0xFF1B1E22),
+                                c, 0xFF2A2F36),
                         com.arbdevai.slauncher.theme.ThemePrefs.withFolderOpacity(
-                                c, 0xFF121417)});
-        float radius = 26 * getResources().getDisplayMetrics().density;
+                                c, 0xFF1E2228)});
+        float radius = 30 * getResources().getDisplayMetrics().density;
         bg.setCornerRadius(radius);
         int accent = com.arbdevai.slauncher.theme.ThemePrefs.accentColor(c);
         if (mPanelDragHighlight) {
@@ -300,8 +300,9 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
                     * getResources().getDisplayMetrics().density)),
                     (accent & 0x00FFFFFF) | 0xFF000000);
         } else {
+            // Preview glass: bright white edge, not an accent frame.
             bg.setStroke(Math.max(1, Math.round(getResources().getDisplayMetrics().density)),
-                    (accent & 0x00FFFFFF) | 0x59000000);
+                    0x8CFFFFFF);
         }
         return bg;
     }
