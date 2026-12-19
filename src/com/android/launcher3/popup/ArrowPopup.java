@@ -119,6 +119,7 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
 
     private final GradientDrawable mRoundedTop;
     private final GradientDrawable mRoundedBottom;
+    private final float mSmallerRadius;
 
     private RunnableList mOnCloseCallbacks = new RunnableList();
 
@@ -155,6 +156,7 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
         mArrowPointRadius = resources.getDimensionPixelSize(R.dimen.popup_arrow_corner_radius);
 
         int smallerRadius = resources.getDimensionPixelSize(R.dimen.popup_smaller_radius);
+        mSmallerRadius = smallerRadius;
         mRoundedTop = new GradientDrawable();
         int popupPrimaryColor = Themes.getAttrColor(context, R.attr.popupColorPrimary);
         mRoundedTop.setColor(popupPrimaryColor);
@@ -219,6 +221,42 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
     }
 
     /**
+     * SLauncher v0.5.19: long-press popup on the pre-blurred
+     * wallpaper. The glass tint alpha drops x0.62 from the
+     * v0.5.16 glass (dark 55% -> 34%, light 70% -> 43%) so the
+     * blurred crop shows through while menu text stays readable.
+     * The clear color is the exact color the popup already used,
+     * so if blur stops while the popup is open it falls back to
+     * the previous surface; without blur at open time nothing
+     * here is installed and the popup is exactly v0.5.18.
+     * Returns the blur tint color, or 0 when blur is inactive.
+     */
+    private int popupBlurTint(int clearColor) {
+        if (!com.arbdevai.slauncher.theme.WallpaperBlur.isActive(getContext())) {
+            return 0;
+        }
+        boolean dark = Themes.getAttrBoolean(getContext(), R.attr.isMainColorDark);
+        int baseAlpha = dark ? 0x8C : 0xB3;
+        int blurAlpha = Math.round(baseAlpha
+                * com.arbdevai.slauncher.theme.WallpaperBlur.BLUR_TINT_FACTOR);
+        return (clearColor & 0x00FFFFFF) | (blurAlpha << 24);
+    }
+
+    private void setPopupBlurBackground(View view, float[] radii, int clearColor) {
+        int tint = popupBlurTint(clearColor);
+        com.arbdevai.slauncher.theme.BlurGlassDrawable glass =
+                new com.arbdevai.slauncher.theme.BlurGlassDrawable(radii,
+                        new int[]{clearColor, clearColor},
+                        new int[]{tint, tint}, 0, 0);
+        glass.setHostView(view);
+        view.setBackground(glass);
+    }
+
+    private float[] popupRadii(float top, float bottom) {
+        return new float[]{top, top, top, top, bottom, bottom, bottom, bottom};
+    }
+
+    /**
      * @param backgroundColor When Color.TRANSPARENT, we get color from {@link #mColorIds}.
      *                        Otherwise, we will use this color for all child views.
      */
@@ -254,8 +292,19 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
                 mlp.bottomMargin = 0;
 
                 if (colors != null && isShortcutContainer(view)) {
-                    setChildColor(view, colors[0], colorAnimator);
-                    mArrowColor = colors[0];
+                    // v0.5.19: blurred crop under the tint; the
+                    // items inside stay transparent over it, as
+                    // before. Arrow keeps the tint color (its
+                    // shape is too small for its own crop).
+                    int tint = popupBlurTint(colors[0]);
+                    if (tint != 0) {
+                        setPopupBlurBackground(view,
+                                popupRadii(mOutlineRadius, mOutlineRadius), colors[0]);
+                        mArrowColor = tint;
+                    } else {
+                        setChildColor(view, colors[0], colorAnimator);
+                        mArrowColor = colors[0];
+                    }
                 }
 
                 if (view instanceof ViewGroup && isShortcutContainer(view)) {
@@ -264,7 +313,33 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
                 }
 
                 if (isShortcutOrWrapper(view)) {
-                    if (totalVisibleShortcuts == 1) {
+                    // v0.5.19: options popup items carry their own
+                    // background color (no container behind them),
+                    // so each item gets its own blurred crop with
+                    // the same corner radii as the donor drawable.
+                    // Inside a shortcut container backgroundColor
+                    // is TRANSPARENT and the container blur shows.
+                    int tint = backgroundColor != Color.TRANSPARENT
+                            ? popupBlurTint(backgroundColor) : 0;
+                    if (tint != 0) {
+                        float[] radii;
+                        if (totalVisibleShortcuts <= 1) {
+                            float r = getResources().getDimension(
+                                    R.dimen.popup_single_item_radius);
+                            radii = popupRadii(r, r);
+                        } else if (numVisibleShortcut == 0) {
+                            radii = popupRadii(mOutlineRadius, mSmallerRadius);
+                        } else if (numVisibleShortcut == (totalVisibleShortcuts - 1)) {
+                            radii = popupRadii(mSmallerRadius, mOutlineRadius);
+                        } else {
+                            radii = popupRadii(mSmallerRadius, mSmallerRadius);
+                        }
+                        setPopupBlurBackground(view, radii, backgroundColor);
+                        mArrowColor = tint;
+                        if (totalVisibleShortcuts > 1) {
+                            numVisibleShortcut++;
+                        }
+                    } else if (totalVisibleShortcuts == 1) {
                         view.setBackgroundResource(R.drawable.single_item_primary);
                     } else if (totalVisibleShortcuts > 1) {
                         if (numVisibleShortcut == 0) {

@@ -45,7 +45,9 @@ import java.util.List;
  * folder popup, closed-folder preview). v0.5.18 adds the
  * Ringkasan + Arus widgets (see widget/WidgetBlur.kt, which
  * composes per-widget RemoteViews bitmaps from this same bitmap).
- * The drawer is NOT part of this yet.
+ * v0.5.19 adds the drawer background + its search pill and the
+ * long-press popup (ArrowPopup). Settings and the widget picker
+ * deliberately stay unblurred for readability.
  *
  * How it works: with the user's explicit all-files-access grant
  * (MANAGE_EXTERNAL_STORAGE, chosen by the user in settings; never

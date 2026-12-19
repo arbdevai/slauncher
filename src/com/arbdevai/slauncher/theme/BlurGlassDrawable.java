@@ -2,6 +2,7 @@ package com.arbdevai.slauncher.theme;
 
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -23,21 +24,44 @@ import java.lang.ref.WeakReference;
 public final class BlurGlassDrawable extends Drawable {
 
     private final float mRadiusPx;
+    /** Per-corner radii (8 values) when non-null, else uniform. */
+    private final float[] mRadii;
     private final int[] mClearColors;
     private final int[] mBlurColors;
     private final GradientDrawable mTint;
     private final RectF mBoundsF = new RectF();
+    private final Path mClipPath = new Path();
+    private final int[] mScreenPos = new int[2];
     private int mAlpha = 255;
     private WeakReference<View> mHostView;
 
     public BlurGlassDrawable(float radiusPx,
                              int[] clearColors, int[] blurColors,
                              int strokeWidthPx, int strokeColor) {
+        this(radiusPx, null, clearColors, blurColors, strokeWidthPx, strokeColor);
+    }
+
+    /** v0.5.19: per-corner radii for the long-press popup items
+     *  (rounded outer corners, small inner corners). */
+    public BlurGlassDrawable(float[] radii,
+                             int[] clearColors, int[] blurColors,
+                             int strokeWidthPx, int strokeColor) {
+        this(0f, radii, clearColors, blurColors, strokeWidthPx, strokeColor);
+    }
+
+    private BlurGlassDrawable(float radiusPx, float[] radii,
+                              int[] clearColors, int[] blurColors,
+                              int strokeWidthPx, int strokeColor) {
         mRadiusPx = radiusPx;
+        mRadii = radii;
         mClearColors = clearColors;
         mBlurColors = blurColors;
         mTint = new GradientDrawable(GradientDrawable.Orientation.TL_BR, clearColors);
-        mTint.setCornerRadius(radiusPx);
+        if (radii != null) {
+            mTint.setCornerRadii(radii);
+        } else {
+            mTint.setCornerRadius(radiusPx);
+        }
         mTint.setStroke(strokeWidthPx, strokeColor);
     }
 
@@ -58,7 +82,15 @@ public final class BlurGlassDrawable extends Drawable {
             mBoundsF.set(bounds);
             // The drawable may be inset inside its view (search
             // pill), so the crop uses bounds in view coordinates.
-            blur = WallpaperBlur.drawBlur(canvas, view, mBoundsF, mRadiusPx, mAlpha);
+            if (mRadii != null) {
+                view.getLocationOnScreen(mScreenPos);
+                mClipPath.reset();
+                mClipPath.addRoundRect(mBoundsF, mRadii, Path.Direction.CW);
+                blur = WallpaperBlur.drawBlurClipped(canvas, view.getContext(),
+                        mScreenPos[0], mScreenPos[1], mBoundsF, mClipPath, mAlpha);
+            } else {
+                blur = WallpaperBlur.drawBlur(canvas, view, mBoundsF, mRadiusPx, mAlpha);
+            }
         }
         mTint.setColors(blur ? mBlurColors : mClearColors);
         mTint.setBounds(bounds);

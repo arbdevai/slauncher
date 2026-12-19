@@ -36,6 +36,9 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.Path;
 import android.graphics.Path.Direction;
 import android.graphics.Point;
@@ -184,6 +187,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     private boolean mHasPrivateApps;
     private float[] mBottomSheetCornerRadii;
     private ScrimView mScrimView;
+    // SLauncher v0.5.19: drawer pre-blur tint paint + bounds,
+    // reused so scrolling never allocates or re-blurs.
+    private final Paint mDrawerBlurTintPaint = new Paint();
+    private final RectF mDrawerBlurBounds = new RectF();
     private int mHeaderColor;
     private int mBottomSheetBackgroundColor;
     private float mBottomSheetAlpha = 1f;
@@ -314,7 +321,41 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 Themes.getAttrColor(getContext(), R.attr.materialColorSurfaceDim);
         updateBackgroundVisibility(mActivityContext.getDeviceProfile());
         mSearchUiManager.initializeSearch(this);
+        installSearchPillGlass();
         applySearchPillOpacity();
+    }
+
+    /**
+     * SLauncher v0.5.19: drawer search pill on the pre-blurred
+     * wallpaper, same glass language as bg_all_apps_searchbox
+     * (gradient alpha 40/35/30%, white stroke 55%, top highlight).
+     * While blur is active the pill draws its blurred crop under
+     * the tint and the tint alpha drops x0.62 (40/35/30% ->
+     * 25/22/19%); without blur it renders the v0.5.18 pill.
+     * applySearchPillOpacity still scales the whole drawable by
+     * the user drawer slider, exactly as before.
+     */
+    private void installSearchPillGlass() {
+        if (mSearchContainer == null) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        com.arbdevai.slauncher.theme.BlurGlassDrawable glass =
+                new com.arbdevai.slauncher.theme.BlurGlassDrawable(28 * density,
+                        new int[]{0x664A5568, 0x593A4556, 0x4D2A3444},
+                        new int[]{0x3F4A5568, 0x373A4556, 0x302A3444},
+                        Math.max(1, Math.round(density)), 0x8CFFFFFF);
+        glass.setHostView(mSearchContainer);
+        GradientDrawable highlight = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x2EFFFFFF, 0x00FFFFFF, 0x00FFFFFF});
+        highlight.setCornerRadius(28 * density);
+        LayerDrawable layers = new LayerDrawable(new Drawable[]{glass, highlight});
+        int inset = Math.max(1, Math.round(density));
+        layers.setLayerInset(1, inset, inset, inset, inset);
+        mSearchContainer.setBackground(layers);
+        // Repaint the pill when the blur state changes.
+        com.arbdevai.slauncher.theme.WallpaperBlur.addListener(mSearchContainer);
     }
 
     @Override
@@ -1408,6 +1449,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     public void setScrimView(ScrimView scrimView) {
         mScrimView = scrimView;
+        // SLauncher v0.5.19: repaint the drawer background when
+        // the blur state changes (permission, wallpaper switch).
+        if (scrimView != null) {
+            com.arbdevai.slauncher.theme.WallpaperBlur.addListener(scrimView);
+        }
     }
 
     @Override
@@ -1436,6 +1482,37 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mTmpPath.reset();
             mTmpPath.addRoundRect(mTmpRectF, mBottomSheetCornerRadii, Direction.CW);
             canvas.drawPath(mTmpPath, mHeaderPaint);
+        }
+
+        // SLauncher v0.5.19: drawer background on the pre-blurred
+        // wallpaper (phone layout; the tablet bottom sheet above
+        // keeps its own panel). This runs inside ScrimView.onDraw,
+        // after its background color was drawn, so the opaque
+        // blurred bitmap covers that tint and the same tint is
+        // repainted on top: the user drawer slider keeps deciding
+        // exactly how strong the tint over the blur is (no forced
+        // value, no migration). The scrim background color is the
+        // animated transition color, so its alpha drives both the
+        // tint and the blur fade-in/out. Without blur nothing here
+        // draws and the drawer is exactly v0.5.18. Scrolling only
+        // redraws this one finished bitmap crop, never re-blurs.
+        if (!hasBottomSheet && mScrimView != null) {
+            int tintColor = mScrimView.getBackgroundColor();
+            int tintAlpha = Color.alpha(tintColor);
+            if (tintAlpha > 0) {
+                float targetAlpha = 255f * com.arbdevai.slauncher.theme.ThemePrefs
+                        .drawerOpacityPercent(getContext()) / 100f;
+                float progress = targetAlpha <= 0f ? 1f
+                        : Math.min(1f, tintAlpha / targetAlpha);
+                mDrawerBlurBounds.set(0, 0, canvas.getWidth(), canvas.getHeight());
+                boolean blur = com.arbdevai.slauncher.theme.WallpaperBlur.drawBlur(
+                        canvas, mScrimView, mDrawerBlurBounds, 0f,
+                        Math.round(255f * progress));
+                if (blur) {
+                    mDrawerBlurTintPaint.setColor(tintColor);
+                    canvas.drawRect(mDrawerBlurBounds, mDrawerBlurTintPaint);
+                }
+            }
         }
 
         if (DEBUG_HEADER_PROTECTION) {

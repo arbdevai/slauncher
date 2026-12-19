@@ -337,8 +337,9 @@ private fun SettingsScreen() {
             Text(
                 when (blurStatus) {
                     WallpaperBlur.Status.ACTIVE ->
-                        "Aktif · dock, tombol Cari, folder, dan widget " +
-                            "Ringkasan + Arus memakai wallpaper buram"
+                        "Aktif · dock, tombol Cari, folder, widget " +
+                            "Ringkasan + Arus, latar drawer, dan menu " +
+                            "tekan lama memakai wallpaper buram"
                     WallpaperBlur.Status.PREPARING ->
                         "Izin aktif · sedang menyiapkan efek buram…"
                     WallpaperBlur.Status.ENGINE_WALLPAPER ->
@@ -365,8 +366,9 @@ private fun SettingsScreen() {
                     else ->
                         "Efek kaca buram membaca wallpaper gambar diam " +
                             "kamu lalu memburamkannya sekali untuk latar " +
-                            "dock, tombol Cari, folder, dan widget " +
-                            "Ringkasan + Arus. Android hanya " +
+                            "dock, tombol Cari, folder, widget " +
+                            "Ringkasan + Arus, drawer, dan menu tekan " +
+                            "lama. Android hanya " +
                             "mengizinkan itu dengan izin akses semua file " +
                             "(izin luas). SLauncher hanya memakainya " +
                             "membaca wallpaper; gambarnya tidak diunggah " +
@@ -419,7 +421,8 @@ private fun SettingsScreen() {
                 fontSize = 15.sp, color = T.ink,
             )
             Text(
-                "Makin kecil makin tembus wallpaper; minimal 40% agar label tetap terbaca",
+                "Makin kecil makin tembus wallpaper; minimal 40% agar label tetap terbaca. " +
+                    "Saat kaca buram aktif, slider ini mengatur kepekatan tint di atas blur drawer",
                 fontSize = 13.sp, color = T.muted,
             )
             Slider(
