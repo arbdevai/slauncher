@@ -5,6 +5,15 @@
     xmlns:tools="http://schemas.android.com/tools">
 <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- v0.5.17 pre-blur glass: Android 14 only lets an app read
+         the static wallpaper bitmap with all-files access. The
+         user explicitly chose this route in SLauncher settings
+         ("Kaca buram (blur wallpaper)"); it is never requested at
+         startup, only from that settings entry, and without the
+         grant the glass stays clear exactly as v0.5.16. The
+         blurred bitmap stays in internal storage, never uploaded. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />

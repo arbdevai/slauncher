@@ -78,6 +78,10 @@ public abstract class BaseDraggingActivity extends BaseActivity
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         updateTheme();
+        // SLauncher v0.5.17: rotation / screen size change makes
+        // the cached blur crop stale; ensure() recomputes only
+        // when the size actually changed.
+        com.arbdevai.slauncher.theme.WallpaperBlur.ensure(this);
     }
 
     private void updateTheme() {

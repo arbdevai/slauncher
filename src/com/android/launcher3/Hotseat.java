@@ -32,6 +32,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -44,6 +45,8 @@ import android.widget.TextView;
 import com.android.launcher3.util.HorizontalInsettableView;
 import com.android.launcher3.util.MultiTranslateDelegate;
 import com.android.launcher3.views.ActivityContext;
+import com.arbdevai.slauncher.theme.BlurGlassDrawable;
+import com.arbdevai.slauncher.theme.WallpaperBlur;
 
 /**
  * View class that represents the bottom row of the home screen.
@@ -65,6 +68,8 @@ public class Hotseat extends CellLayout implements Insettable {
     // bounds refreshed in onDraw; no blur, Helio G35 friendly).
     private GradientDrawable mDockGlass;
     private final Rect mDockGlassBounds = new Rect();
+    private final RectF mDockGlassBoundsF = new RectF();
+    private boolean mDockGlassBlur;
 
     public Hotseat(Context context) {
         this(context, null);
@@ -124,11 +129,15 @@ public class Hotseat extends CellLayout implements Insettable {
             icon.setTint(0xE6FFFFFF);
             pill.setCompoundDrawables(icon, null, null, null);
         }
-        GradientDrawable glass = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0x594A5568, 0x4D3A4556, 0x402A3444});
-        glass.setCornerRadius(19 * density);
-        glass.setStroke(Math.max(1, Math.round(density)), 0x8CFFFFFF);
+        // v0.5.17: same clear-glass gradient/stroke as v0.5.16;
+        // while the pre-blurred wallpaper is active the pill draws
+        // its blurred crop underneath and the tint alpha drops
+        // (35/30/25% -> 22/19/15%) so the wallpaper shows through.
+        BlurGlassDrawable glass = new BlurGlassDrawable(19 * density,
+                new int[]{0x594A5568, 0x4D3A4556, 0x402A3444},
+                new int[]{0x384A5568, 0x303A4556, 0x262A3444},
+                Math.max(1, Math.round(density)), 0x8CFFFFFF);
+        glass.setHostView(pill);
         LayerDrawable inset = new LayerDrawable(new Drawable[]{glass});
         int vInset = Math.round(4 * density);
         inset.setLayerInset(0, 0, vInset, 0, vInset);
@@ -165,6 +174,27 @@ public class Hotseat extends CellLayout implements Insettable {
                 // rather than crashing the launcher.
             }
         }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        WallpaperBlur.addListener(this);
+        WallpaperBlur.ensure(getContext());
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        WallpaperBlur.removeListener(this);
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    public void invalidate() {
+        super.invalidate();
+        // The search pill is a child with its own display list;
+        // blur state changes must repaint it too.
+        if (mQsb != null) mQsb.invalidate();
     }
 
     public void resetLayout(boolean hasVerticalHotseat) {
@@ -317,21 +347,25 @@ public class Hotseat extends CellLayout implements Insettable {
         if (bottom <= top) {
             return;
         }
-        if (mDockGlass == null) {
+        Rect bounds = mDockGlassBounds;
+        bounds.set(marginX, top, getWidth() - marginX, bottom);
+        // v0.5.17: blurred wallpaper crop under the tint while
+        // active; tint alpha then drops 40/35/30% -> 25/22/19%.
+        // Without blur this is exactly the v0.5.16 dock pill.
+        mDockGlassBoundsF.set(bounds);
+        boolean blur = WallpaperBlur.drawBlur(canvas, this, mDockGlassBoundsF,
+                30 * density, Math.round(255 * getIconsAlpha()));
+        if (mDockGlass == null || blur != mDockGlassBlur) {
+            mDockGlassBlur = blur;
             mDockGlass = new GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
-                    new int[]{0x664A5568, 0x593A4556, 0x4D2A3444});
+                    blur ? new int[]{0x404A5568, 0x383A4556, 0x302A3444}
+                            : new int[]{0x664A5568, 0x593A4556, 0x4D2A3444});
             mDockGlass.setCornerRadius(30 * density);
             mDockGlass.setStroke(
                     Math.max(1, Math.round(density)), 0x8CFFFFFF);
         }
-        Rect bounds = mDockGlassBounds;
-        if (bounds.left != marginX || bounds.top != top
-                || bounds.right != getWidth() - marginX
-                || bounds.bottom != bottom) {
-            bounds.set(marginX, top, getWidth() - marginX, bottom);
-            mDockGlass.setBounds(bounds);
-        }
+        mDockGlass.setBounds(bounds);
         mDockGlass.setAlpha(Math.round(255 * getIconsAlpha()));
         mDockGlass.draw(canvas);
     }

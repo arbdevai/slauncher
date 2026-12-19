@@ -37,6 +37,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Region;
 import android.graphics.Shader;
 import android.util.Property;
@@ -52,6 +53,7 @@ import com.android.launcher3.celllayout.DelegatedCellDrawing;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.ActivityContext;
 import com.arbdevai.slauncher.theme.ThemePrefs;
+import com.arbdevai.slauncher.theme.WallpaperBlur;
 
 /**
  * This object represents a FolderIcon preview background. It stores drawing / measurement
@@ -85,6 +87,10 @@ public class PreviewBackground extends DelegatedCellDrawing {
     private int mStrokeAlpha = MAX_BG_OPACITY;
     private int mShadowAlpha = 255;
     private View mInvalidateDelegate;
+    private Context mContext;
+    private final int[] mTmpScreenPos = new int[2];
+    private final Path mTmpClipPath = new Path();
+    private final RectF mTmpBounds = new RectF();
 
     int previewSize;
     int basePreviewOffsetX;
@@ -163,6 +169,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
 
     public void setup(Context context, ActivityContext activity, View invalidateDelegate,
                       int availableSpaceX, int topPadding) {
+        mContext = context;
         mInvalidateDelegate = invalidateDelegate;
 
         TypedArray ta = context.getTheme().obtainStyledAttributes(R.styleable.FolderIconPreview);
@@ -248,6 +255,11 @@ public class PreviewBackground extends DelegatedCellDrawing {
     }
 
     public int getBgColor() {
+        // v0.5.17: read fresh so the folder slider and the blur
+        // tint reduction apply without waiting for the next setup.
+        if (mContext != null) {
+            mBgColor = ThemePrefs.withFolderOpacity(mContext, 0x593A4556);
+        }
         return mBgColor;
     }
 
@@ -256,6 +268,23 @@ public class PreviewBackground extends DelegatedCellDrawing {
     }
 
     public void drawBackground(Canvas canvas) {
+        // v0.5.17: blurred wallpaper crop clipped to the folder
+        // shape, under the tint. The delegate view (FolderIcon)
+        // anchors the on-screen position; canvas coordinates here
+        // are FolderIcon-local in both the direct and the
+        // CellLayout-delegated paths. No blur -> v0.5.16 preview.
+        if (mContext != null && mInvalidateDelegate != null) {
+            mInvalidateDelegate.getLocationOnScreen(mTmpScreenPos);
+            mTmpClipPath.reset();
+            getShape().addToPath(mTmpClipPath, getOffsetX(), getOffsetY(),
+                    getScaledRadius());
+            mTmpBounds.set(getOffsetX(), getOffsetY(),
+                    getOffsetX() + 2f * getScaledRadius(),
+                    getOffsetY() + 2f * getScaledRadius());
+            WallpaperBlur.drawBlurClipped(canvas, mContext,
+                    mTmpScreenPos[0], mTmpScreenPos[1],
+                    mTmpBounds, mTmpClipPath, 255);
+        }
         mPaint.setStyle(Paint.Style.FILL);
         mPaint.setColor(getBgColor());
 

@@ -1268,6 +1268,12 @@ public class Launcher extends StatefulActivity<LauncherState>
         }
 
         DragView.removeAllViews(this);
+        // SLauncher v0.5.17: re-check blur state on every resume
+        // (permission granted/revoked in system settings, engine
+        // <-> static wallpaper switch). Cheap check; the actual
+        // blur compute only runs when something changed. Never
+        // requests permission here.
+        com.arbdevai.slauncher.theme.WallpaperBlur.ensure(this);
         TraceHelper.INSTANCE.endSection();
     }
 

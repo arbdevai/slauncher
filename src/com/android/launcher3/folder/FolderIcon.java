@@ -754,9 +754,28 @@ public class FolderIcon extends FrameLayout implements FolderListener, IconLabel
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        com.arbdevai.slauncher.theme.WallpaperBlur.addListener(this);
+        com.arbdevai.slauncher.theme.WallpaperBlur.ensure(getContext());
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        com.arbdevai.slauncher.theme.WallpaperBlur.removeListener(this);
+        super.onDetachedFromWindow();
+    }
+
+    @Override
     protected void dispatchDraw(Canvas canvas) {
         if (isAlwaysOpenPanel()) {
             Rect bounds = panelBounds();
+            // v0.5.17: blurred wallpaper crop under the panel tint
+            // (tint alpha lowered via ThemePrefs.withFolderOpacity
+            // while blur is active). No blur -> v0.5.16 panel.
+            com.arbdevai.slauncher.theme.WallpaperBlur.drawBlur(
+                    canvas, this, new android.graphics.RectF(bounds),
+                    30 * getResources().getDisplayMetrics().density, 255);
             android.graphics.drawable.Drawable bg = panelBackground();
             bg.setBounds(bounds);
             bg.draw(canvas);

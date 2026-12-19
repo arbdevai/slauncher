@@ -4,6 +4,8 @@ import android.app.WallpaperColors;
 import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 
 /**
@@ -123,6 +125,35 @@ public final class ThemePrefs {
                 Math.min(FOLDER_OPACITY_MAX_PERCENT, v));
     }
 
+    /**
+     * Folder popup glass gradient from its center stop: alpha
+     * stops 40/35/30% (scaled from the center alpha, so the
+     * folder slider and the blur tint reduction flow through),
+     * start lightened, end darkened. Shared by the open/close
+     * morph (FolderAnimationManager) and the settled popup
+     * (Folder) so both render the identical surface.
+     */
+    public static void applyFolderGlassGradient(
+            GradientDrawable bg, int centerColor) {
+        bg.setOrientation(GradientDrawable.Orientation.BL_TR);
+        int a = Color.alpha(centerColor);
+        bg.setColors(new int[]{
+                withAlpha(shade(centerColor, 1.35f), Math.round(a * 40f / 35f)),
+                centerColor,
+                withAlpha(shade(centerColor, 0.72f), Math.round(a * 30f / 35f))});
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (Math.min(255, alpha) << 24);
+    }
+
+    private static int shade(int color, float factor) {
+        return Color.argb(Color.alpha(color),
+                Math.min(255, Math.round(Color.red(color) * factor)),
+                Math.min(255, Math.round(Color.green(color) * factor)),
+                Math.min(255, Math.round(Color.blue(color) * factor)));
+    }
+
     public static final String KEY_FOLDER_ALWAYS_OPEN = "folder_always_open";
 
     /** Built-in folders render always-open as large panels (default). */
@@ -134,12 +165,22 @@ public final class ThemePrefs {
      * Scale a glass stop color's alpha by the folder slider,
      * relative to the 55% glass default: at 55 the stop alpha is
      * unchanged (widget-identical), at 100 it is 100/55x.
+     *
+     * v0.5.17: while the pre-blurred wallpaper is active under
+     * the folder surfaces (panel, popup, closed preview -- the
+     * only consumers of this method), the tint alpha is lowered
+     * by WallpaperBlur.BLUR_TINT_FACTOR so the blurred wallpaper
+     * shows through; the slider stays relative exactly as before.
+     * Without blur the result is identical to v0.5.16.
      */
     public static int withFolderOpacity(Context c, int color) {
         int base = (color >>> 24) & 0xFF;
-        int alpha = Math.min(255, Math.round(base
-                * folderOpacityPercent(c)
-                / (float) FOLDER_OPACITY_DEFAULT_PERCENT));
+        float factor = folderOpacityPercent(c)
+                / (float) FOLDER_OPACITY_DEFAULT_PERCENT;
+        if (WallpaperBlur.isActive(c)) {
+            factor *= WallpaperBlur.BLUR_TINT_FACTOR;
+        }
+        int alpha = Math.min(255, Math.round(base * factor));
         return (color & 0x00FFFFFF) | (alpha << 24);
     }
 

@@ -32,7 +32,6 @@ import android.animation.ValueAnimator;
 import android.animation.TimeInterpolator;
 import android.content.Context;
 import android.content.res.Resources;
-import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.util.Property;
@@ -503,24 +502,6 @@ public class FolderAnimationManager {
     }
 
     private void applyFolderGradient(int centerColor) {
-        mFolderBackground.setOrientation(GradientDrawable.Orientation.BL_TR);
-        // Alpha stops 40/35/30% like the widgets: start/end
-        // alphas scale from the center stop alpha.
-        int a = Color.alpha(centerColor);
-        mFolderBackground.setColors(new int[]{
-                withAlpha(shade(centerColor, 1.35f), Math.round(a * 40f / 35f)),
-                centerColor,
-                withAlpha(shade(centerColor, 0.72f), Math.round(a * 30f / 35f))});
-    }
-
-    private static int withAlpha(int color, int alpha) {
-        return (color & 0x00FFFFFF) | (Math.min(255, alpha) << 24);
-    }
-
-    private static int shade(int color, float factor) {
-        return Color.argb(Color.alpha(color),
-                Math.min(255, Math.round(Color.red(color) * factor)),
-                Math.min(255, Math.round(Color.green(color) * factor)),
-                Math.min(255, Math.round(Color.blue(color) * factor)));
+        ThemePrefs.applyFolderGlassGradient(mFolderBackground, centerColor);
     }
 }

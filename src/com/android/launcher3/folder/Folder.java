@@ -243,6 +243,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     private KeyboardInsetAnimationCallback mKeyboardInsetAnimationCallback;
 
     private GradientDrawable mBackground;
+    private int mAppliedCenterColor;
 
     /**
      * Used to inflate the Workspace from XML.
@@ -469,10 +470,13 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         requestFocus();
         super.onAttachedToWindow();
         mFolderName.addOnFocusChangeListener(this);
+        com.arbdevai.slauncher.theme.WallpaperBlur.addListener(this);
+        com.arbdevai.slauncher.theme.WallpaperBlur.ensure(getContext());
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        com.arbdevai.slauncher.theme.WallpaperBlur.removeListener(this);
         super.onDetachedFromWindow();
         mFolderName.removeOnFocusChangeListener(this);
     }
@@ -1659,13 +1663,36 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        // v0.5.17: blurred wallpaper crop under the popup tint
+        // (tint alpha lowered via ThemePrefs.withFolderOpacity in
+        // FolderAnimationManager while blur is active). During the
+        // open/close morph the view is translated/scaled, so the
+        // crop is approximate until it settles. No blur -> the
+        // exact v0.5.16 popup.
+        if (mState == STATE_OPEN) {
+            // Settled popup: keep the tint in sync if blur (or the
+            // folder slider) changed while it was open. The morph
+            // animator owns the gradient in every other state.
+            int center = ThemePrefs.withFolderOpacity(getContext(), 0x593A4556);
+            if (center != mAppliedCenterColor) {
+                mAppliedCenterColor = center;
+                ThemePrefs.applyFolderGlassGradient(mBackground, center);
+            }
+        }
+        android.graphics.RectF bounds =
+                new android.graphics.RectF(0, 0, getWidth(), getHeight());
+        float radius = getResources().getDimension(R.dimen.folder_corner_radius);
         if (mClipPath != null) {
             int count = canvas.save();
             canvas.clipPath(mClipPath);
+            com.arbdevai.slauncher.theme.WallpaperBlur.drawBlur(
+                    canvas, this, bounds, radius, 255);
             mBackground.draw(canvas);
             canvas.restoreToCount(count);
             super.dispatchDraw(canvas);
         } else {
+            com.arbdevai.slauncher.theme.WallpaperBlur.drawBlur(
+                    canvas, this, bounds, radius, 255);
             mBackground.draw(canvas);
             super.dispatchDraw(canvas);
         }

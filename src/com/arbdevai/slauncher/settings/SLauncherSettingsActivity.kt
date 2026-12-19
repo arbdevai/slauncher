@@ -51,8 +51,10 @@ import com.android.launcher3.util.SettingsCache
 import com.arbdevai.slauncher.backup.LayoutBackup
 import com.arbdevai.slauncher.theme.BuiltinIconStyles
 import com.arbdevai.slauncher.theme.ThemePrefs
+import com.arbdevai.slauncher.theme.WallpaperBlur
 import com.arbdevai.slauncher.update.SLauncherUpdater
 import com.arbdevai.slauncher.widget.SummaryWidgetProvider
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -222,6 +224,30 @@ private fun SettingsScreen() {
             ).show()
         }
     }
+    // Kaca buram (blur wallpaper) v0.5.17: status re-read on every
+    // resume (returning from the system all-files-access page) and
+    // polled briefly while the blur bitmap is being prepared.
+    var blurTick by remember { mutableIntStateOf(0) }
+    val blurStatus = remember(blurTick) {
+        WallpaperBlur.ensure(ctx)
+        WallpaperBlur.status(ctx)
+    }
+    DisposableEffect(ctx) {
+        val activity = ctx as? ComponentActivity
+        val observer = object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onResume(owner: androidx.lifecycle.LifecycleOwner) {
+                blurTick++
+            }
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
+    }
+    LaunchedEffect(blurStatus) {
+        if (blurStatus == WallpaperBlur.Status.PREPARING) {
+            delay(700)
+            blurTick++
+        }
+    }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -305,6 +331,85 @@ private fun SettingsScreen() {
             ) { v ->
                 mono = v
                 launcherPrefs.put(LauncherPrefs.THEMED_ICONS, v)
+            }
+            Spacer(Modifier.height(24.dp))
+            Section("Kaca buram (blur wallpaper)")
+            Text(
+                when (blurStatus) {
+                    WallpaperBlur.Status.ACTIVE ->
+                        "Aktif · dock, tombol Cari, dan folder memakai " +
+                            "wallpaper buram"
+                    WallpaperBlur.Status.PREPARING ->
+                        "Izin aktif · sedang menyiapkan efek buram…"
+                    WallpaperBlur.Status.ENGINE_WALLPAPER ->
+                        "Wallpaper engine terdeteksi · blur tidak bisa " +
+                            "mengambil gambarnya, kaca tetap bening"
+                    WallpaperBlur.Status.UNAVAILABLE ->
+                        "Izin aktif, tapi wallpaper belum terbaca · " +
+                            "kaca tetap bening"
+                    WallpaperBlur.Status.NO_PERMISSION ->
+                        "Belum aktif · perlu izin akses semua file"
+                },
+                fontSize = 15.sp, color = T.ink,
+            )
+            Text(
+                when (blurStatus) {
+                    WallpaperBlur.Status.ENGINE_WALLPAPER ->
+                        "Wallpaper yang sedang jalan dirender engine " +
+                            "(live wallpaper), jadi gambarnya tidak bisa " +
+                            "diambil untuk diburamkan. Izin akses semua " +
+                            "file tidak akan mengaktifkan blur selama " +
+                            "engine ini aktif. Ganti ke wallpaper gambar " +
+                            "diam lewat Wallpaper & gaya kalau mau efek " +
+                            "buram; kaca tetap bening seperti sekarang."
+                    else ->
+                        "Efek kaca buram membaca wallpaper gambar diam " +
+                            "kamu lalu memburamkannya sekali untuk latar " +
+                            "dock, tombol Cari, dan folder. Android hanya " +
+                            "mengizinkan itu dengan izin akses semua file " +
+                            "(izin luas). SLauncher hanya memakainya " +
+                            "membaca wallpaper; gambarnya tidak diunggah " +
+                            "atau dibagikan. Tanpa izin, kaca tetap bening."
+                },
+                fontSize = 13.sp, color = T.muted,
+            )
+            Spacer(Modifier.height(T.gap))
+            Button(onClick = {
+                // System all-files-access page for this package.
+                val opened = try {
+                    ctx.startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            android.net.Uri.parse("package:" + ctx.packageName),
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    true
+                } catch (e: Exception) {
+                    false
+                }
+                if (!opened) {
+                    try {
+                        ctx.startActivity(
+                            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (e: Exception) {
+                        Toast.makeText(
+                            ctx, "Halaman izin tidak ditemukan",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+            }) {
+                Text(
+                    when (blurStatus) {
+                        WallpaperBlur.Status.ACTIVE,
+                        WallpaperBlur.Status.PREPARING,
+                        WallpaperBlur.Status.UNAVAILABLE ->
+                            "Kelola izin akses semua file"
+                        else -> "Izinkan akses semua file"
+                    }
+                )
             }
             Spacer(Modifier.height(24.dp))
             Section("Latar drawer")
