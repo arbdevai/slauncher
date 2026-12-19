@@ -458,7 +458,7 @@ public final class WallpaperBlur {
                     }
                 }
             }
-        } catch (IOException | RuntimeException ignored) // incl. SecurityException {
+        } catch (IOException | RuntimeException ignored) { // incl. SecurityException
             // Fall through to getDrawable / clear-glass fallback.
         }
         try {
@@ -481,7 +481,7 @@ public final class WallpaperBlur {
             drawable.setBounds(0, 0, bw, bh);
             drawable.draw(canvas);
             return bmp;
-        } catch (RuntimeException ignored) // incl. SecurityException {
+        } catch (RuntimeException ignored) { // incl. SecurityException
             return null;
         }
     }

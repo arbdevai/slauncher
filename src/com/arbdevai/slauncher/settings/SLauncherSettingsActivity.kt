@@ -51,6 +51,7 @@ import com.android.launcher3.util.SettingsCache
 import com.arbdevai.slauncher.backup.LayoutBackup
 import com.arbdevai.slauncher.theme.BuiltinIconStyles
 import com.arbdevai.slauncher.theme.ThemePrefs
+import com.arbdevai.slauncher.theme.WallpaperBlur
 import com.arbdevai.slauncher.update.SLauncherUpdater
 import com.arbdevai.slauncher.widget.SummaryWidgetProvider
 import kotlinx.coroutines.delay
@@ -227,7 +228,10 @@ private fun SettingsScreen() {
     // resume (returning from the system all-files-access page) and
     // polled briefly while the blur bitmap is being prepared.
     var blurTick by remember { mutableIntStateOf(0) }
-    val blurStatus = remember(blurTick) { ThemePrefs.blurStatus(ctx) }
+    val blurStatus = remember(blurTick) {
+        WallpaperBlur.ensure(ctx)
+        WallpaperBlur.status(ctx)
+    }
     DisposableEffect(ctx) {
         val activity = ctx as? ComponentActivity
         val observer = object : androidx.lifecycle.DefaultLifecycleObserver {
@@ -239,7 +243,7 @@ private fun SettingsScreen() {
         onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
     LaunchedEffect(blurStatus) {
-        if (blurStatus == ThemePrefs.BLUR_PREPARING) {
+        if (blurStatus == WallpaperBlur.Status.PREPARING) {
             delay(700)
             blurTick++
         }
@@ -332,25 +336,25 @@ private fun SettingsScreen() {
             Section("Kaca buram (blur wallpaper)")
             Text(
                 when (blurStatus) {
-                    ThemePrefs.BLUR_ACTIVE ->
+                    WallpaperBlur.Status.ACTIVE ->
                         "Aktif · dock, tombol Cari, dan folder memakai " +
                             "wallpaper buram"
-                    ThemePrefs.BLUR_PREPARING ->
+                    WallpaperBlur.Status.PREPARING ->
                         "Izin aktif · sedang menyiapkan efek buram…"
-                    ThemePrefs.BLUR_ENGINE_WALLPAPER ->
+                    WallpaperBlur.Status.ENGINE_WALLPAPER ->
                         "Wallpaper engine terdeteksi · blur tidak bisa " +
                             "mengambil gambarnya, kaca tetap bening"
-                    ThemePrefs.BLUR_UNAVAILABLE ->
+                    WallpaperBlur.Status.UNAVAILABLE ->
                         "Izin aktif, tapi wallpaper belum terbaca · " +
                             "kaca tetap bening"
-                    else ->
+                    WallpaperBlur.Status.NO_PERMISSION ->
                         "Belum aktif · perlu izin akses semua file"
                 },
                 fontSize = 15.sp, color = T.ink,
             )
             Text(
                 when (blurStatus) {
-                    ThemePrefs.BLUR_ENGINE_WALLPAPER ->
+                    WallpaperBlur.Status.ENGINE_WALLPAPER ->
                         "Wallpaper yang sedang jalan dirender engine " +
                             "(live wallpaper), jadi gambarnya tidak bisa " +
                             "diambil untuk diburamkan. Izin akses semua " +
@@ -399,9 +403,9 @@ private fun SettingsScreen() {
             }) {
                 Text(
                     when (blurStatus) {
-                        ThemePrefs.BLUR_ACTIVE,
-                        ThemePrefs.BLUR_PREPARING,
-                        ThemePrefs.BLUR_UNAVAILABLE ->
+                        WallpaperBlur.Status.ACTIVE,
+                        WallpaperBlur.Status.PREPARING,
+                        WallpaperBlur.Status.UNAVAILABLE ->
                             "Kelola izin akses semua file"
                         else -> "Izinkan akses semua file"
                     }
