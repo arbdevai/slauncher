@@ -1313,13 +1313,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         // 24dp bottom margin) plus clearance, so the last app row can
         // scroll fully above it. The switch itself sits above insets.
         final int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight)
-                + (mUsingTabs ? Math.round(88 * density) : 0);
+                + (mUsingTabs ? Math.round(120 * density) : 0);
         if (mUsingTabs) {
             View tabs = findViewById(R.id.tabs);
             if (tabs != null && tabs.getLayoutParams() instanceof LayoutParams) {
                 LayoutParams lp = (LayoutParams) tabs.getLayoutParams();
                 int margin = Math.max(mInsets.bottom, mNavBarScrimHeight)
-                        + Math.round(24 * density);
+                        + Math.round(28 * density);
                 if (lp.bottomMargin != margin) {
                     lp.bottomMargin = margin;
                     tabs.setLayoutParams(lp);
