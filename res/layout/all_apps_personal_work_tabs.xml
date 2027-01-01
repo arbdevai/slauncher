@@ -14,8 +14,9 @@
   ~ limitations under the License.
 -->
 
-<!-- SLauncher v0.5.21: donor personal/work tab strip restyled as a floating
-     capsule switch anchored to the bottom of the drawer (design C). The
+<!-- SLauncher v0.5.21: donor personal/work tab strip restyled as a segmented
+     glass switch directly under the search pill (user correction
+     2027-01-02: not floating at the bottom). The
      donor IDs and PageIndicator wiring stay; only placement and skin move.
      Selected-half background/text are set programmatically from the dynamic
      accent in PersonalWorkSlidingTabStrip. -->
@@ -23,12 +24,12 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tabs"
     android:layout_width="match_parent"
-    android:layout_height="52dp"
-    android:layout_alignParentBottom="true"
+    android:layout_height="44dp"
+    android:layout_below="@id/search_container_all_apps"
     android:layout_centerHorizontal="true"
-    android:layout_marginStart="32dp"
-    android:layout_marginEnd="32dp"
-    android:layout_marginBottom="28dp"
+    android:layout_marginStart="16dp"
+    android:layout_marginEnd="16dp"
+    android:layout_marginTop="8dp"
     android:background="@drawable/slauncher_switch_capsule"
     android:elevation="8dp"
     android:orientation="horizontal"
