@@ -284,7 +284,7 @@ versionCode lebih tinggi, dan tanda tangan yang sama dengan aplikasi
 terpasang sebelum menawarkan pemasangan lewat FileProvider +
 installer sistem.
 
-## Saklar ruang Pribadi/Kerja melayang (v0.5.21)
+## Saklar ruang Pribadi/Kerja melayang (v0.5.21, diperbaiki v0.5.22)
 
 Bila profil kerja/ruang ganda aktif, tab Pribadi/Kerja di drawer
 bukan lagi dua pil raksasa kosong di bawah pencarian (label donor
@@ -296,3 +296,11 @@ tampil (ikon koper kecil di Kerja), grid diberi padding bawah
 agar baris terakhir tidak tertutup. Tanpa profil kerja drawer
 persis seperti sebelumnya; pencarian tetap dalam ruang aktif dan
 saklar sembunyi saat mencari.
+
+Perbaikan v0.5.22 dari screenshot pengguna: ikon koper dan teks Kerja
+sejajar tengah separuhnya, pil aktif aksen kaca pucat bergradasi
+mengikuti wallpaper dan tidak meluber keluar kapsul, tombol jeda
+profil kerja donor tidak lagi menimpa saklar (duduk di atasnya
+sebagai pil kaca gelap), padding bawah grid diperbesar agar baris
+terakhir bisa scroll penuh di atas saklar, dan baris pertama tab
+Kerja tidak lagi terpotong clip header.
