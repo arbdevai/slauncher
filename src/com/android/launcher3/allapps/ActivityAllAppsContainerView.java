@@ -1308,13 +1308,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
-        int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight);
+        float density = getResources().getDisplayMetrics().density;
+        // SLauncher v0.5.21: floating Pribadi/Kerja switch (52dp tall,
+        // 24dp bottom margin) plus clearance, so the last app row can
+        // scroll fully above it. The switch itself sits above insets.
+        final int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight)
+                + (mUsingTabs ? Math.round(88 * density) : 0);
         if (mUsingTabs) {
-            // SLauncher v0.5.21: floating Pribadi/Kerja switch (52dp tall,
-            // 24dp bottom margin) plus clearance, so the last app row can
-            // scroll fully above it. The switch itself sits above insets.
-            float density = getResources().getDisplayMetrics().density;
-            bottomPadding += Math.round(88 * density);
             View tabs = findViewById(R.id.tabs);
             if (tabs != null && tabs.getLayoutParams() instanceof LayoutParams) {
                 LayoutParams lp = (LayoutParams) tabs.getLayoutParams();
