@@ -796,7 +796,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         // SLauncher v0.5.21: reserve grid bottom space for the floating switch.
         applyAdapterSideAndBottomPaddings(mActivityContext.getDeviceProfile());
 
-        int padding = mHeader.getMaxTranslation();
+        int padding = mHeader.getMaxTranslation()
+                // SLauncher v0.5.23: segmented switch (44dp + 8dp gap)
+                // sits under the search pill; grid starts below it.
+                + (mUsingTabs ? Math.round(52 * getResources()
+                        .getDisplayMetrics().density) : 0);
         mAH.forEach(adapterHolder -> {
             adapterHolder.mPadding.top = padding;
             adapterHolder.applyPadding();
@@ -1308,24 +1312,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
-        float density = getResources().getDisplayMetrics().density;
-        // SLauncher v0.5.21: floating Pribadi/Kerja switch (52dp tall,
-        // 24dp bottom margin) plus clearance, so the last app row can
-        // scroll fully above it. The switch itself sits above insets.
-        final int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight)
-                + (mUsingTabs ? Math.round(120 * density) : 0);
-        if (mUsingTabs) {
-            View tabs = findViewById(R.id.tabs);
-            if (tabs != null && tabs.getLayoutParams() instanceof LayoutParams) {
-                LayoutParams lp = (LayoutParams) tabs.getLayoutParams();
-                int margin = Math.max(mInsets.bottom, mNavBarScrimHeight)
-                        + Math.round(28 * density);
-                if (lp.bottomMargin != margin) {
-                    lp.bottomMargin = margin;
-                    tabs.setLayoutParams(lp);
-                }
-            }
-        }
+        final int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight);
         mAH.forEach(adapterHolder -> {
             adapterHolder.mPadding.bottom = bottomPadding;
             adapterHolder.mPadding.left = grid.allAppsPadding.left;
