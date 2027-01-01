@@ -289,8 +289,8 @@ installer sistem.
 Bila profil kerja/ruang ganda aktif, tab Pribadi/Kerja di drawer
 bukan lagi dua pil raksasa kosong di bawah pencarian (label donor
 bisa kosong di profil clone karena string enterprise tanpa
-fallback — diperbaiki di akarnya). Sekarang saklar kapsul kaca
-gelap melayang di bagian bawah drawer: separuh aktif aksen kaca
+fallback — diperbaiki di akarnya). Sekarang saklar segmented glass
+tepat di bawah pill pencarian: separuh aktif aksen kaca
 dinamis mengikuti wallpaper, label "Pribadi"/"Kerja" selalu
 tampil (ikon koper kecil di Kerja), grid diberi padding bawah
 agar baris terakhir tidak tertutup. Tanpa profil kerja drawer
@@ -304,3 +304,9 @@ profil kerja donor tidak lagi menimpa saklar (duduk di atasnya
 sebagai pil kaca gelap), padding bawah grid diperbesar agar baris
 terakhir bisa scroll penuh di atas saklar, dan baris pertama tab
 Kerja tidak lagi terpotong clip header.
+
+Koreksi v0.5.23: posisi saklar di atas di bawah pencarian, bukan
+melayang di bawah (ditolak pengguna). Semua perbaikan v0.5.22
+(label, ikon koper sejajar, pil tidak meluber, aksen kaca, baris
+pertama tidak terpotong) dipertahankan dalam bentuk segmented glass
+44dp; grid mulai di bawahnya.
