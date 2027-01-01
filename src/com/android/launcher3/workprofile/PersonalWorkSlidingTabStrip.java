@@ -68,17 +68,27 @@ public class PersonalWorkSlidingTabStrip extends LinearLayout implements PageInd
         float density = getResources().getDisplayMetrics().density;
         double luminance = (0.299 * Color.red(accent) + 0.587 * Color.green(accent)
                 + 0.114 * Color.blue(accent)) / 255.0;
-        int activeText = luminance > 0.55 ? 0xFF06283D : Color.WHITE;
+        int activeText = 0xFF06283D; // pale glass pill always takes dark text
         for (int i = 0; i < getChildCount(); i++) {
             Button tab = (Button) getChildAt(i);
             boolean selected = i == pos;
             tab.setSelected(selected);
             if (selected) {
-                GradientDrawable bg = new GradientDrawable();
+                // Glass accent: lighten the wallpaper accent toward white
+                // (mockup C pale glass) instead of the dull solid
+                // system_accent1_600, with a diagonal gradient.
+                int light = Color.rgb(
+                        Color.red(accent) + (255 - Color.red(accent)) * 55 / 100,
+                        Color.green(accent) + (255 - Color.green(accent)) * 55 / 100,
+                        Color.blue(accent) + (255 - Color.blue(accent)) * 55 / 100);
+                GradientDrawable bg = new GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        new int[]{Color.argb(0xE6, Color.red(light), Color.green(light),
+                                Color.blue(light)),
+                                Color.argb(0xB8, Color.red(accent), Color.green(accent),
+                                        Color.blue(accent))});
                 bg.setShape(GradientDrawable.RECTANGLE);
                 bg.setCornerRadius(99 * density);
-                bg.setColor(Color.argb(0xD9, Color.red(accent), Color.green(accent),
-                        Color.blue(accent)));
                 bg.setStroke(Math.max(1, Math.round(density)), 0x66FFFFFF);
                 tab.setBackground(bg);
                 tab.setTextColor(activeText);
@@ -87,6 +97,29 @@ public class PersonalWorkSlidingTabStrip extends LinearLayout implements PageInd
                 tab.setBackgroundColor(Color.TRANSPARENT);
                 tab.setTextColor(0xFFF2F5F7);
                 tab.setCompoundDrawableTintList(ColorStateList.valueOf(0xFFF2F5F7));
+            }
+        }
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        // Button does not centre compound-drawable+text as a group at
+        // match_parent width (briefcase stuck at the half's left edge in
+        // the user screenshot). Centre the group manually via start
+        // padding on any tab carrying a start drawable.
+        for (int i = 0; i < getChildCount(); i++) {
+            Button tab = (Button) getChildAt(i);
+            android.graphics.drawable.Drawable icon =
+                    tab.getCompoundDrawablesRelative()[0];
+            if (icon == null) continue;
+            int group = icon.getIntrinsicWidth() + tab.getCompoundDrawablePadding()
+                    + Math.round(tab.getPaint().measureText(tab.getText().toString()));
+            int pad = Math.max(0, (tab.getWidth() - group) / 2);
+            if (tab.getPaddingStart() != pad) {
+                tab.setGravity(android.view.Gravity.START
+                        | android.view.Gravity.CENTER_VERTICAL);
+                tab.setPaddingRelative(pad, 0, 0, 0);
             }
         }
     }
