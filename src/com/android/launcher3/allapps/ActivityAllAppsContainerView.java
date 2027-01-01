@@ -791,7 +791,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 mAH.get(AdapterHolder.WORK).mRecyclerView,
                 (SearchRecyclerView) mAH.get(SEARCH).mRecyclerView,
                 getCurrentPage(),
-                tabsHidden);
+                tabsHidden,
+                (android.view.ViewGroup) findViewById(R.id.tabs));
+        // SLauncher v0.5.21: reserve grid bottom space for the floating switch.
+        applyAdapterSideAndBottomPaddings(mActivityContext.getDeviceProfile());
 
         int padding = mHeader.getMaxTranslation();
         mAH.forEach(adapterHolder -> {
@@ -1306,6 +1309,23 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
         int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight);
+        if (mUsingTabs) {
+            // SLauncher v0.5.21: floating Pribadi/Kerja switch (52dp tall,
+            // 24dp bottom margin) plus clearance, so the last app row can
+            // scroll fully above it. The switch itself sits above insets.
+            float density = getResources().getDisplayMetrics().density;
+            bottomPadding += Math.round(88 * density);
+            View tabs = findViewById(R.id.tabs);
+            if (tabs != null && tabs.getLayoutParams() instanceof LayoutParams) {
+                LayoutParams lp = (LayoutParams) tabs.getLayoutParams();
+                int margin = Math.max(mInsets.bottom, mNavBarScrimHeight)
+                        + Math.round(24 * density);
+                if (lp.bottomMargin != margin) {
+                    lp.bottomMargin = margin;
+                    tabs.setLayoutParams(lp);
+                }
+            }
+        }
         mAH.forEach(adapterHolder -> {
             adapterHolder.mPadding.bottom = bottomPadding;
             adapterHolder.mPadding.left = grid.allAppsPadding.left;
@@ -1316,11 +1336,19 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     private void setDeviceManagementResources() {
         if (mActivityContext.getStringCache() != null) {
+            // SLauncher v0.5.21 root fix: on dual-space/clone profiles the
+            // enterprise StringCache can hand back empty tab labels, which
+            // blanked the donor pills in the user screenshot. Never let an
+            // empty enterprise string erase the layout label.
             Button personalTab = findViewById(R.id.tab_personal);
-            personalTab.setText(mActivityContext.getStringCache().allAppsPersonalTab);
+            String personal = mActivityContext.getStringCache().allAppsPersonalTab;
+            personalTab.setText(personal == null || personal.trim().isEmpty()
+                    ? getContext().getString(R.string.all_apps_personal_tab) : personal);
 
             Button workTab = findViewById(R.id.tab_work);
-            workTab.setText(mActivityContext.getStringCache().allAppsWorkTab);
+            String work = mActivityContext.getStringCache().allAppsWorkTab;
+            workTab.setText(work == null || work.trim().isEmpty()
+                    ? getContext().getString(R.string.all_apps_work_tab) : work);
         }
     }
 
