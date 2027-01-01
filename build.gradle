@@ -16,8 +16,8 @@ android {
         applicationId "com.arbdevai.slauncher"
         minSdk 30
         targetSdk 34
-        versionCode 35
-        versionName "0.5.21"
+        versionCode 36
+        versionName "0.5.22"
         vectorDrawables.useSupportLibrary = true
     }
 
