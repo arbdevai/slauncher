@@ -16,7 +16,10 @@
 package com.android.launcher3.workprofile;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -46,13 +49,45 @@ public class PersonalWorkSlidingTabStrip extends LinearLayout implements PageInd
         typedArray.recycle();
     }
 
+    @Override
+    protected void onFinishInflate() {
+        super.onFinishInflate();
+        updateTabTextColor(mLastActivePage);
+    }
+
     /**
-     * Highlights tab with index pos
+     * Highlights tab with index pos.
+     *
+     * SLauncher v0.5.21: floating capsule switch skin. The active half is
+     * dynamic-accent glass (never a locked solid blue), the inactive half
+     * stays transparent over the dark glass capsule, and label/icon tint
+     * flips by accent luminance so it reads on light and dark wallpapers.
      */
     public void updateTabTextColor(int pos) {
+        int accent = com.arbdevai.slauncher.theme.ThemePrefs.accentColor(getContext());
+        float density = getResources().getDisplayMetrics().density;
+        double luminance = (0.299 * Color.red(accent) + 0.587 * Color.green(accent)
+                + 0.114 * Color.blue(accent)) / 255.0;
+        int activeText = luminance > 0.55 ? 0xFF06283D : Color.WHITE;
         for (int i = 0; i < getChildCount(); i++) {
             Button tab = (Button) getChildAt(i);
-            tab.setSelected(i == pos);
+            boolean selected = i == pos;
+            tab.setSelected(selected);
+            if (selected) {
+                GradientDrawable bg = new GradientDrawable();
+                bg.setShape(GradientDrawable.RECTANGLE);
+                bg.setCornerRadius(99 * density);
+                bg.setColor(Color.argb(0xD9, Color.red(accent), Color.green(accent),
+                        Color.blue(accent)));
+                bg.setStroke(Math.max(1, Math.round(density)), 0x66FFFFFF);
+                tab.setBackground(bg);
+                tab.setTextColor(activeText);
+                tab.setCompoundDrawableTintList(ColorStateList.valueOf(activeText));
+            } else {
+                tab.setBackgroundColor(Color.TRANSPARENT);
+                tab.setTextColor(0xFFF2F5F7);
+                tab.setCompoundDrawableTintList(ColorStateList.valueOf(0xFFF2F5F7));
+            }
         }
     }
 
