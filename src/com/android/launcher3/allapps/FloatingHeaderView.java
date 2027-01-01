@@ -328,7 +328,7 @@ public class FloatingHeaderView extends LinearLayout implements
         }
 
         // SLauncher v0.5.21: the floating switch does not ride header scroll.
-        int clipTop = getPaddingTop();
+        int clipTop = 0; // v0.5.22: header padding clip cut the work first row
         mRVClip.top = clipTop;
         mHeaderClip.top = clipTop;
         // clipping on a draw might cause additional redraw
