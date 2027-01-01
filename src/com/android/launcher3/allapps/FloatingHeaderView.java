@@ -128,7 +128,9 @@ public class FloatingHeaderView extends LinearLayout implements
     @Override
     protected void onFinishInflate() {
         super.onFinishInflate();
-        mTabLayout = findViewById(R.id.tabs);
+        // SLauncher v0.5.21: the personal/work switch is no longer a header
+        // child; it floats at the drawer bottom and is handed in via setup().
+        mTabLayout = null;
 
         // Find all floating header rows.
         ArrayList<FloatingHeaderRow> rows = new ArrayList<>();
@@ -179,7 +181,7 @@ public class FloatingHeaderView extends LinearLayout implements
     @Override
     public void onPluginConnected(AllAppsRow allAppsRowPlugin, Context context) {
         PluginHeaderRow headerRow = new PluginHeaderRow(allAppsRowPlugin, this);
-        addView(headerRow.mView, indexOfChild(mTabLayout));
+        addView(headerRow.mView);
         mPluginRows.put(allAppsRowPlugin, headerRow);
         recreateAllRowsArray();
         allAppsRowPlugin.setOnHeightUpdatedListener(this);
@@ -221,7 +223,8 @@ public class FloatingHeaderView extends LinearLayout implements
     }
 
     void setup(AllAppsRecyclerView mainRV, AllAppsRecyclerView workRV, SearchRecyclerView searchRV,
-            int activeRV, boolean tabsHidden) {
+            int activeRV, boolean tabsHidden, ViewGroup tabLayout) {
+        mTabLayout = tabLayout;
         for (FloatingHeaderRow row : mAllRows) {
             row.setup(this, mAllRows, tabsHidden);
         }
@@ -255,7 +258,9 @@ public class FloatingHeaderView extends LinearLayout implements
 
     /** Update tab visibility to the given state, only if tabs are active (work profile exists). */
     void maybeSetTabVisibility(int visibility) {
-        mTabLayout.setVisibility(mTabsHidden ? GONE : visibility);
+        if (mTabLayout != null) {
+            mTabLayout.setVisibility(mTabsHidden ? GONE : visibility);
+        }
     }
 
     private void updateExpectedHeight() {
@@ -265,10 +270,8 @@ public class FloatingHeaderView extends LinearLayout implements
             return;
         }
         mMaxTranslation += mFloatingRowsHeight;
-        if (!mTabsHidden) {
-            mMaxTranslation += mTabsAdditionalPaddingBottom
-                    + getResources().getDimensionPixelSize(R.dimen.all_apps_tabs_margin_top);
-        }
+        // SLauncher v0.5.21: tabs float at the drawer bottom, so they no
+        // longer reserve header height under the search pill.
     }
 
     int getMaxTranslation() {
@@ -324,14 +327,9 @@ public class FloatingHeaderView extends LinearLayout implements
             }
         }
 
-        mTabLayout.setTranslationY(mTranslationY);
-
-        int clipTop = getPaddingTop() - mTabsAdditionalPaddingTop;
-        if (mTabsHidden) {
-            // Add back spacing that is otherwise covered by the tabs.
-            clipTop += mTabsAdditionalPaddingTop;
-        }
-        mRVClip.top = mTabsHidden || mFloatingRowsCollapsed ? clipTop : 0;
+        // SLauncher v0.5.21: the floating switch does not ride header scroll.
+        int clipTop = getPaddingTop();
+        mRVClip.top = clipTop;
         mHeaderClip.top = clipTop;
         // clipping on a draw might cause additional redraw
         setClipBounds(mHeaderClip);
@@ -469,12 +467,8 @@ public class FloatingHeaderView extends LinearLayout implements
      * Returns visible height of FloatingHeaderView contents requiring header protection
      */
     int getPeripheralProtectionHeight() {
-        // we only want to show protection when work tab is available and header is either
-        // collapsed or animating to/from collapsed state
-        if (mTabsHidden || mFloatingRowsCollapsed || !mHeaderCollapsed) {
-            return 0;
-        }
-        return Math.max(0,
-                getTabLayout().getBottom() - getPaddingTop() + getPaddingBottom() + mTranslationY);
+        // SLauncher v0.5.21: tabs float at the drawer bottom; no header
+        // protection band is needed for them anymore.
+        return 0;
     }
 }
