@@ -107,7 +107,10 @@ public class WorkModeSwitch extends LinearLayout implements Insettable,
                 bottomMargin += dp.taskbarHeight;
             }
 
-            lp.bottomMargin = bottomMargin;
+            // SLauncher v0.5.22: sit above the floating Pribadi/Kerja
+            // switch (52dp + 28dp margin + clearance) instead of
+            // overlapping its right half as a light-blue blob.
+            lp.bottomMargin = bottomMargin + Utilities.dpToPx(92);
         }
     }
 
@@ -121,7 +124,7 @@ public class WorkModeSwitch extends LinearLayout implements Insettable,
                 - (allAppsPadding.left + allAppsPadding.right);
         int tabWidth = getTabWidth(getContext(), size);
         int shift = (size - tabWidth) / 2 + (isRtl ? allAppsPadding.left : allAppsPadding.right);
-        setTranslationX(isRtl ? shift : -shift);
+        setTranslationX(0); // v0.5.22: donor shift pushed it off-capsule
     }
 
     @Override
