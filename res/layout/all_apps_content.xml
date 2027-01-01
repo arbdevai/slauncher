@@ -41,9 +41,11 @@
 
         <include layout="@layout/floating_header_content" />
 
-        <include layout="@layout/all_apps_personal_work_tabs" />
-
     </com.android.launcher3.allapps.FloatingHeaderView>
+
+    <!-- SLauncher v0.5.21: personal/work switch floats at the drawer
+         bottom instead of taking a header row under search. -->
+    <include layout="@layout/all_apps_personal_work_tabs" />
 
     <include layout="@layout/all_apps_fast_scroller" />
 </merge>
