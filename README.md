@@ -283,3 +283,16 @@ progres ke `cacheDir/updates`, lalu memverifikasi ukuran, nama paket,
 versionCode lebih tinggi, dan tanda tangan yang sama dengan aplikasi
 terpasang sebelum menawarkan pemasangan lewat FileProvider +
 installer sistem.
+
+## Saklar ruang Pribadi/Kerja melayang (v0.5.21)
+
+Bila profil kerja/ruang ganda aktif, tab Pribadi/Kerja di drawer
+bukan lagi dua pil raksasa kosong di bawah pencarian (label donor
+bisa kosong di profil clone karena string enterprise tanpa
+fallback — diperbaiki di akarnya). Sekarang saklar kapsul kaca
+gelap melayang di bagian bawah drawer: separuh aktif aksen kaca
+dinamis mengikuti wallpaper, label "Pribadi"/"Kerja" selalu
+tampil (ikon koper kecil di Kerja), grid diberi padding bawah
+agar baris terakhir tidak tertutup. Tanpa profil kerja drawer
+persis seperti sebelumnya; pencarian tetap dalam ruang aktif dan
+saklar sembunyi saat mencari.
